@@ -1,0 +1,19 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    container_name: cut-db
+    environment:
+      POSTGRES_DB: cut
+      POSTGRES_USER: cutuser
+      POSTGRES_PASSWORD: cutpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+
+volumes:
+  pg_data:
