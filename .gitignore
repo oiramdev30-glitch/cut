@@ -1,11 +1,8 @@
 # Ignore all .env files
-.env
+.env*
 
 # But don't ignore .env.example (it's committed as a template)
 !.env.example
-
-# Ignore local overrides
-!.env.local
 
 # Next.js
 .next/
