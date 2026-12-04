@@ -1,20 +1,6 @@
-import { db } from "./index";
-import { migrationsTableName, migrate } from "drizzle-orm/postgres-js";
-import { eq } from "drizzle-orm";
 import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import * as schema from "./schema";
 
-const migrationClient = postgres(process.env.DATABASE_URL!);
-
-async function main() {
-  await migrate(migrationClient, {
-    migrationsFolder: "./src/db/migrations",
-  });
-  console.log("Migration completed successfully");
-}
-
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    console.error("Migration failed:", err);
-    process.exit(1);
-  });
+export const client = postgres(process.env.DATABASE_URL!);
+export const db = drizzle(client, { schema });

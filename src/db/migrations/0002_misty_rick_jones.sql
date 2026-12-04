@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "clientes_barberia_telefono_unique" ON "clientes" USING btree ("barberia_id","telefono_e164");

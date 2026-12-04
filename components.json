@@ -2,14 +2,14 @@
   "style": "new-york",
   "rsc": true,
   "tailwind": {
-    "config": "tailwind.config.ts",
-    "css": "src/app/global.css",
+    "config": "",
+    "css": "src/app/globals.css",
     "cssVariables": true,
     "prefix": ""
   },
   "aliases": {
     "components": "@/components",
-    "utils": "@/lib"
+    "utils": "@/lib/utils"
   },
   "defaultComponent": "button"
 }

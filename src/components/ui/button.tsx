@@ -5,6 +5,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cn } from "@/lib/utils";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  asChild?: boolean;
   variant?: "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
   size?: "default" | "sm" | "lg" | "icon";
 }
@@ -28,13 +29,13 @@ const sizeClasses = {
 };
 
 export function Button(props: ButtonProps) {
-  const { className, variant = "default", size = "default", ...attrs } = props;
+  const { className, variant = "default", size = "default", asChild = false, ...attrs } = props;
   const variantClass = variantClasses[variant] || variantClasses.default;
   const sizeClass = sizeClasses[size] || sizeClasses.default;
+  const Comp = asChild ? Slot : "button";
 
   return (
-    <Slot
-      as="button"
+    <Comp
       className={cn(
         baseClasses,
         variantClass,
