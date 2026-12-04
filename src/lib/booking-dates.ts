@@ -39,10 +39,6 @@ function dateAtNoonUtc(value: string): Date {
   return new Date(`${value}T12:00:00.000Z`);
 }
 
-/**
- * Genera la tira de fechas visibles. Incluye hoy y los siguientes
- * `days - 1` días, siempre a partir de la fecha local de la barbería.
- */
 export function buildDateStrip(todayLocal: string, days: number): DateOption[] {
   const count = Math.max(0, Math.floor(days));
 

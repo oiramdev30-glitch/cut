@@ -17,6 +17,7 @@ import {
   getServicio,
   getServicioForBarber,
   listBarberos,
+  listBarberosPorServicio,
   listServicios,
 } from "../src/server/queries";
 import { hashToken, generateToken } from "../src/server/tokens";
@@ -137,6 +138,22 @@ describe("catálogo por tenant", () => {
       sql`UPDATE barberos SET archived_at = now() WHERE id = ${BARBERO_A2}`
     );
     expect((await listBarberos(BARBERIA_A, db)).map((b) => b.id)).toEqual([
+      BARBERO_A1,
+    ]);
+  });
+
+  it("agrupa los barberos activos por servicio", async () => {
+    const mapa = await listBarberosPorServicio(BARBERIA_A, db);
+
+    expect(mapa[SERVICIO_CORTE_A]).toEqual([BARBERO_A1, BARBERO_A2]);
+    expect(mapa[SERVICIO_BARBA_A]).toEqual([BARBERO_A1, BARBERO_A2]);
+    expect(mapa[SERVICIO_CORTE_B]).toBeUndefined();
+
+    await db.execute(
+      sql`UPDATE barberos SET activo = false WHERE id = ${BARBERO_A2}`
+    );
+
+    expect((await listBarberosPorServicio(BARBERIA_A, db))[SERVICIO_CORTE_A]).toEqual([
       BARBERO_A1,
     ]);
   });

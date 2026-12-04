@@ -89,6 +89,51 @@ export async function getServicio(
   return row ?? null;
 }
 
+export async function listBarberosPorServicio(
+  barberiaId: string,
+  database: Database
+): Promise<Record<string, string[]>> {
+  const rows = await database
+    .select({
+      servicioId: barbero_servicios.servicioId,
+      barberoId: barbero_servicios.barberoId,
+    })
+    .from(barbero_servicios)
+    .innerJoin(
+      barberos,
+      and(
+        eq(barberos.id, barbero_servicios.barberoId),
+        eq(barberos.barberiaId, barberiaId)
+      )
+    )
+    .innerJoin(
+      servicios,
+      and(
+        eq(servicios.id, barbero_servicios.servicioId),
+        eq(servicios.barberiaId, barberiaId)
+      )
+    )
+    .where(
+      and(
+        eq(barberos.activo, true),
+        isNull(barberos.archivedAt),
+        eq(servicios.activo, true),
+        isNull(servicios.archivedAt)
+      )
+    )
+    .orderBy(asc(barberos.orden), asc(barberos.id));
+
+  const result: Record<string, string[]> = {};
+
+  for (const row of rows) {
+    const current = result[row.servicioId] ?? [];
+    current.push(row.barberoId);
+    result[row.servicioId] = current;
+  }
+
+  return result;
+}
+
 export interface EffectiveService {
   servicio: Servicio;
   duracionMin: number;

@@ -156,6 +156,59 @@
 - `pnpm typecheck` y `pnpm lint`: sin errores.
 - No se agregaron autenticación ni pantallas; `getBarberiaById` queda listo para recibir el tenant desde la sesión en el siguiente prompt.
 
+## Prompt 3 - Página pública de reservas y cancelación
+
+### UI y dependencias
+- Componentes shadcn instalados: `button`, `card`, `input`, `label`. Los imports de `cn` se cambiaron de el paquete `cn` a `@/lib/utils`; se eliminó la dependencia `cn` y se agregó `class-variance-authority`.
+- `src/app/globals.css` incluye las variables de tema shadcn para Tailwind v4 (claro y oscuro por `prefers-color-scheme`).
+- `src/app/layout.tsx` usa `lang="es"`, metadata base y `viewport` con `theme-color`.
+- La portada `/` es una pantalla informativa en español; no contiene enlaces hardcodeados a una barbería.
+
+### Conexión a base de datos
+- `src/server/db.ts` exporta `getDatabase()`: instancia lazy de `postgres-js` + Drizzle, cacheada en `globalThis` para no crear un pool por cada recarga en desarrollo.
+- `max: 10`, `idle_timeout: 20`, `connect_timeout: 10`. Si falta `DATABASE_URL` lanza un error explícito.
+- Las consultas y acciones siguen recibiendo `Database` por parámetro; solo las Server Actions y los Server Components llaman a `getDatabase()`.
+
+### Flujo de reserva
+- `src/app/(public)/[slug]/page.tsx` resuelve la barbería por slug y carga servicios y barberos con las consultas del Prompt 2. El acceso a `params` y a la base de datos ocurre dentro de `<Suspense>` por `cacheComponents`.
+- `booking-flow.tsx` es cliente y concentra los pasos: servicio, barbero, fecha/hora, datos y confirmación. La lógica de negocio sigue en el servidor; el cliente solo valida teléfono y arma la entrada.
+- `listBarberosPorServicio` entrega al cliente solo los barberos activos que ofrecen cada servicio; al cambiar de servicio, si el barbero elegido no aplica, se vuelve a "Cualquiera disponible".
+- La disponibilidad se recarga al cambiar servicio, barbero o fecha y al reintentar. Un contador de petición descarta respuestas viejas.
+- `SLOT_TOMADO` y `SLOT_NO_DISPONIBLE` muestran un mensaje humano y recargan horarios automáticamente.
+- La tira de fechas se genera en el servidor desde la fecha local de la barbería (`utcToLocal(now(), timezone)`) y usa `buildDateStrip(todayLocal, anticipacionMaxDias)`. Incluye hoy y los siguientes `anticipacionMaxDias - 1` días.
+- Los horarios se muestran con `utcToLocal(..., barberia.timezone)`; nunca se usa la zona del navegador.
+- El resumen muestra el precio base del servicio. El total real se calcula al reservar porque puede existir `precioCentavosOverride` por barbero; la confirmación muestra el total guardado en la cita.
+- El teléfono se valida en cliente y servidor con `normalizeMxPhone`; el mensaje de error es "Escribe un WhatsApp válido de 10 dígitos.".
+
+### Token y confirmación
+- La Server Action `createBookingAction` guarda el token en una cookie `httpOnly` (`cut_booking_token`), `sameSite=lax`, `secure` en producción y `maxAge` de 10 minutos. Así el token no aparece en la URL de confirmación ni en el historial.
+- `/[slug]/cita/confirmada` lee la cookie, hashea el token y busca la cita filtrando por `barberiaId`; si no hay cookie o cita muestra un estado genérico sin revelar datos.
+- La página de confirmación tiene `robots: noindex` y ofrece WhatsApp con mensaje prellenado y enlace a `/cancelar/<token>`.
+
+### Cancelación
+- `/cancelar/[token]` es la única pantalla que busca una cita sin `barberiaId`, porque el token es la capacidad de acceso. La consulta `getCitaByTokenHashGlobal` está documentada como excepción; a partir del resultado se usa el `barberiaId` encontrado.
+- `cancelBookingAction` reutiliza `cancelBookingByToken`, que ya valida estado y `horasLimiteCancelacion`.
+- La cancelación es en dos pasos dentro de la página (sin `confirm()`): "Cancelar mi cita" y luego "Sí, cancelar" / "No, volver".
+- `FUERA_DE_PLAZO` muestra el enlace de WhatsApp de la barbería. Tras cancelar se llama `router.refresh()` para que el resumen refleje el nuevo estado.
+
+### Seguridad y anti-abuso
+- Honeypot `website` oculto: si viene lleno, `createBookingAction` responde éxito falso sin crear cita.
+- Rate limiting en memoria con ventana deslizante: disponibilidad 120/minuto y reserva 10/hora por IP (`x-forwarded-for` o `x-real-ip`).
+- Limitación conocida: en serverless cada instancia tiene su propia memoria; antes de producción se reemplazará por Turnstile/Redis. Queda anotado aquí.
+- Los errores de servidor se traducen con `bookingErrorMessage` / `cancelErrorMessage`; no se exponen detalles internos.
+
+### Pruebas y evidencia
+- `tests/booking-helpers.test.ts`: formato MXN, tira de fechas, fecha/hora local, honeypot, WhatsApp, estados y mensajes de error.
+- `tests/rate-limit.test.ts`: límite, ventana, llaves separadas y reset.
+- `tests/citas-query.test.ts`: búsqueda por token con filtro de tenant, aislamiento entre barberías, búsqueda global y token desconocido.
+- `pnpm test`: 7 archivos, **106 pruebas passing** (85 previas + 21 nuevas).
+- `pnpm typecheck` y `pnpm lint`: sin errores.
+- `pnpm build`: compila con Next 16.5.0; `/[slug]`, `/[slug]/cita/confirmada` y `/cancelar/[token]` quedan como rutas parcialmente prerenderizadas.
+
+### Alcance
+- No se agregaron autenticación, panel del dueño, reprogramación, WhatsApp automático, Supabase ni despliegue.
+
 ## Próximos pasos pendientes
 - Autenticación / sesión y obtención real de `barberiaId` por tenant.
-- UI de agenda y flujo de reservas.
+- Panel del dueño: agenda, bloqueos y cancelación por negocio.
+- Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.

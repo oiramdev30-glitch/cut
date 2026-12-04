@@ -67,13 +67,6 @@ export async function getCitaByTokenHash(
   return row ?? null;
 }
 
-/**
- * Búsqueda por token para la página pública de cancelación.
- *
- * Es la única consulta que no recibe `barberiaId` porque el token es la
- * capacidad de acceso y su hash es único globalmente. A partir del resultado
- * todas las operaciones usan el `barberiaId` encontrado.
- */
 export async function getCitaByTokenHashGlobal(
   tokenHash: string,
   database: Database

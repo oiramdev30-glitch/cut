@@ -14,13 +14,6 @@ interface RateLimiterOptions {
   now?: () => number;
 }
 
-/**
- * Rate limiter en memoria con ventana deslizante.
- *
- * Solo sirve como defensa básica en un proceso local. En Vercel (serverless)
- * cada instancia tiene su propia memoria, por lo que se reemplazará por
- * Turnstile/Redis antes de producción.
- */
 export function createRateLimiter({
   limit,
   windowMs,
