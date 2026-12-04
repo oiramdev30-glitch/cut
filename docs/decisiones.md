@@ -208,7 +208,62 @@
 ### Alcance
 - No se agregaron autenticación, panel del dueño, reprogramación, WhatsApp automático, Supabase ni despliegue.
 
+## Prompt 4 - Autenticación y alta de barbería
+
+### Configuración y dependencias
+- `@supabase/supabase-js` se usa para el cliente de Auth (registro, login, logout y `getUser`). `@supabase/ssr` es necesario para que la sesión viaje en cookies `httpOnly` y se refresque desde el servidor en App Router.
+- `src/config/env.ts` valida con Zod `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. `src/instrumentation.ts` importa el módulo al arrancar el runtime Node para fallar temprano si faltan. No se valida `DATABASE_URL` en ese archivo porque también se importa desde el cliente; `getDatabase()` sigue lanzando un error explícito si falta.
+- `.env.example` documenta las variables con placeholders. `.env.local` sigue ignorado por `.gitignore` (`.env*`); nunca se imprimen sus valores.
+- Next 16 renombró `middleware` a `proxy`. Se usa `src/proxy.ts` con `matcher: ["/panel/:path*"]`; las rutas públicas `/[slug]` y `/cancelar/*` no pasan por la protección.
+- En el servidor la sesión se valida siempre con `supabase.auth.getUser()`; nunca con `getSession()` ni confiando en cookies sin verificar.
+
+### Sesión y tenant (`src/server/session.ts`)
+- `getSessionUser()` valida la sesión, hace upsert de `usuarios` con el id de Supabase y devuelve `{ id, nombre, email }`. El nombre sale de `user_metadata.nombre`, luego `full_name`, luego la parte local del correo.
+- `getSessionContext()` devuelve `{ usuario, membresia } | null`. Si no hay sesión o no hay membresía devuelve `null`; el panel distingue ambos casos llamando primero a `getSessionUser()`.
+- `membresias.rol` es integer en el esquema: `0 -> "dueno"` y `1 -> "barbero"`. Si hubiera varias membresías se elige la de menor rol y luego la más antigua.
+- **`barberiaId` sale exclusivamente de la membresía consultada en el servidor.** Ninguna acción del panel lo recibe por parámetro, formulario o cookie. `getPanelBarberia(context, database)` recibe el contexto ya resuelto y filtra por tenant.
+- `getSessionUser` y `getSessionContext` usan `cache` de React para deduplicar la lectura durante un mismo render.
+
+### Login, registro y logout
+- `/login` y `/registro` usan Server Actions con `useActionState`; la contraseña exige mínimo 8 caracteres.
+- Los errores de credenciales son genéricos ("Correo o contraseña incorrectos.") y no revelan si un correo existe. El registro tampoco distingue correos ya registrados.
+- El parámetro `next` solo se acepta si empieza con `/` y no con `//`, para evitar redirecciones abiertas.
+- Si Supabase devuelve sesión al registrarse, se redirige a `/panel`; si el proyecto exige confirmar el correo, se muestra un aviso para revisar la bandeja.
+- `cerrarSesionAction` llama a `signOut()` y redirige a `/login`.
+- No se agregó callback de confirmación de correo. Si el proyecto de Supabase tiene la confirmación activada, el usuario debe confirmar desde el enlace antes de iniciar sesión; para la prueba manual se puede desactivar o confirmar el correo desde el panel de Supabase.
+
+### Alta de barbería (`crearBarberia`)
+- `src/lib/slug.ts` centraliza el formato: minúsculas, números y guiones, 3 a 40 caracteres, sin guion al inicio o final. Las mayúsculas se normalizan a minúsculas. La lista de reservados incluye `admin`, `api`, `panel`, `login`, `registro`, `cancelar`, `demo-admin`, `_next`, `static`, `app`, `www`, entre otros.
+- `src/server/actions/barberia.ts` valida con Zod, normaliza el WhatsApp con `normalizeMxPhone` y crea en una sola transacción la barbería, la membresía `dueno` (`rol = 0`) y un barbero con el nombre del dueño (`usuarioId` del dueño).
+- La barbería se crea con zona `America/Mexico_City` y los defaults del esquema.
+- Un usuario solo puede tener una barbería por ahora. Para evitar que dos solicitudes simultáneas del mismo usuario creen dos, la transacción bloquea la fila de `usuarios` con `SELECT ... FOR UPDATE` antes de revisar la membresía.
+- El slug duplicado se detecta con un chequeo previo y, como garantía final, se captura la violación `23505` de `barberias_slug_unique` y se devuelve el error tipado `SLUG_EN_USO`.
+- Errores tipados: `DATOS_INVALIDOS`, `TELEFONO_INVALIDO`, `SLUG_RESERVADO`, `SLUG_EN_USO`, `YA_TIENE_BARBERIA`, `USUARIO_NO_ENCONTRADO` y `ERROR_INTERNO`.
+
+### Panel
+- `/panel/nueva` pide nombre, slug, WhatsApp y dirección opcional. Si el usuario ya tiene membresía redirige a `/panel`; si no tiene sesión redirige a `/login`.
+- `/panel` muestra el nombre de la barbería, el correo del usuario, el enlace público `/<slug>` con botón para copiar, navegación móvil-first con Agenda, Servicios, Barberos y Horarios deshabilitados como "Próximamente", y el botón de salir.
+- Tras crear la barbería se redirige a `/panel?creada=<slug>` para mostrar el aviso de enlace listo.
+- No se implementaron CRUD de servicios/barberos/horarios, agenda, invitaciones, reprogramación, pagos ni despliegue.
+
+### Pruebas y evidencia
+- `tests/barberia.test.ts`: 21 pruebas de formato/límites/reservados de slug, alta transaccional, slug duplicado, segunda barbería del mismo usuario, teléfono inválido, usuario inexistente y slugs concurrentes idénticos (exactamente uno gana).
+- `tests/session.test.ts`: 8 pruebas de upsert de usuario, membresía, roles, usuario sin membresía, origen del `barberiaId` y aislamiento entre barberías.
+- `pnpm typecheck` y `pnpm lint`: sin errores.
+- `pnpm test`: 9 archivos, **135 pruebas passing** (106 previas + 29 nuevas).
+- `pnpm build`: compila con Next 16.5.0; `/login`, `/panel` y `/panel/nueva` quedan como rutas parcialmente prerenderizadas y `/registro` como estática.
+- `src/proxy.ts` aparece en el build como "Proxy (Middleware)".
+
+### Prueba manual guiada
+1. `pnpm dev` y abrir `http://localhost:3000/registro`.
+2. Registrarse con un correo y contraseña de 8+ caracteres. Si Supabase pide confirmar el correo, confirmarlo y luego iniciar sesión.
+3. Al entrar, caer en `/panel/nueva` y crear la barbería con nombre, slug, WhatsApp y dirección.
+4. Verificar que redirige a `/panel`, que aparece el enlace público y que el botón "Copiar enlace" copia `http://localhost:3000/<slug>`.
+5. Abrir `/<slug>` en otra ventana y comprobar que carga la página pública.
+6. Pulsar "Salir" y comprobar que `/panel` redirige a `/login`.
+
 ## Próximos pasos pendientes
-- Autenticación / sesión y obtención real de `barberiaId` por tenant.
 - Panel del dueño: agenda, bloqueos y cancelación por negocio.
+- CRUD de servicios, barberos y horarios.
+- Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
