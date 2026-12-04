@@ -77,6 +77,42 @@
 - El host tenía el disco C: lleno (~18 MB libres), lo que provocó errores de I/O en Docker (`input/output error`). Se limpió la caché de npm (`npm cache clean --force`, ~25 GB liberados) y se reinició Docker Desktop para recuperar el daemon.
 - Los contenedores `mlb-*` no fueron tocados durante esta etapa; `cut-db` se movió a 5433 para no interferir con el puerto 5432 de `mlb-postgres`.
 
+## Prompt 1 - Motor de disponibilidad
+
+### Limpieza
+- `.env.local` ya no está trackeado; `.gitignore` ignora `.env*` excepto `.env.example`.
+- Las pruebas multi-tenant de `citas` (barbero y cliente de otra barbería) ya estaban presentes desde el Prompt 0 y siguen pasando.
+
+### Contrato y defaults
+- `getAvailableSlots` es pura: recibe `now` inyectado y no accede a base de datos, reloj ni variables globales.
+- `stepMin`, `bufferMin`, `minLeadMin` y `maxAdvanceDays` son opcionales en el tipo y usan defaults 15, 0, 60 y 30 respectivamente. Se validan con Zod; una entrada inválida lanza `ZodError` (no devuelve `[]` en silencio).
+- Fechas `YYYY-MM-DD` y horas `HH:mm` se validan también como fechas reales (rechaza, por ejemplo, `2026-02-30`).
+- Todos los intervalos son semiabiertos `[inicio, fin)`: tocar el borde no es traslape.
+
+### Reglas implementadas
+- Slots desde el inicio de cada intervalo de trabajo, avanzando de `stepMin` en `stepMin`.
+- El slot ocupa `[t, t + duración + buffer)`; el servicio debe caber en el intervalo, pero el buffer puede sobresalir del fin.
+- Se excluyen traslapes con bloqueos y citas; se exige `t >= now + minLead`; la fecha local debe estar entre hoy y hoy + `maxAdvanceDays`.
+- Fecha pasada -> `[]`; sin horarios -> `[]`; servicio más largo que el intervalo -> `[]`.
+- Conversión local->UTC exclusivamente con `localToUtc`; las sumas de minutos se hacen sobre milisegundos UTC. Sin offsets manuales.
+
+### Interpretación del buffer (ambigüedad resuelta)
+- El contrato indica que el `end` de las citas existentes ya incluye buffer. Por tanto, el buffer del input se aplica al slot candidato (después del servicio), no se vuelve a sumar a las citas existentes.
+- Consecuencia: un slot que empieza exactamente al terminar una cita es válido; el buffer restringe slots anteriores que se acercarían a una cita posterior y puede sobresalir del fin del intervalo.
+
+### Cualquier barbero
+- `getAvailableSlotsForBarbers` une slots por instante; `barberIds` se ordena por `order` y, para empates, por id (orden estable).
+- `pickBarber` asume que `barberIds` viene ordenado por `order`; elige el menor conteo y en empate conserva el primero (menor `order`). Sin barberos -> `null`.
+- Ambas funciones son puras y no mutan sus inputs.
+
+### Pruebas
+- `tests/availability.test.ts`: 21 pruebas, incluyendo día normal, descansos, bloqueos, citas, borde exacto, traslape de 1 minuto, buffer, servicio largo, minLead, fecha pasada, anticipación máxima, sin horarios, México enero/julio, New York DST marzo 2026, validación, inmutabilidad, cualquier barbero y propiedad aleatoria con semilla fija `20260115` (200 escenarios).
+- Total del proyecto: 58 pruebas passing (37 previas + 21 nuevas).
+- `pnpm typecheck` y `pnpm lint` sin errores.
+
+### Alcance
+- No se agregaron consultas a base de datos, creación de reservas, auth ni pantallas.
+
 ## Próximos pasos pendientes
 - Autenticación / sesión y obtención real de `barberiaId` por tenant.
 - UI de agenda y flujo de reservas.
