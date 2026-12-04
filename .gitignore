@@ -16,3 +16,6 @@ out/
 
 # Turbopack cache
 .turbodata/
+
+# Logs
+*.log
