@@ -424,10 +424,22 @@ describe("cualquier barbero", () => {
 
   it("pickBarber elige al de menos citas y desempata por order", () => {
     expect(
-      pickBarber(["barber-b", "barber-a"], { "barber-a": 2, "barber-b": 5 })
+      pickBarber(
+        [
+          { barberId: "barber-a", order: 2 },
+          { barberId: "barber-b", order: 1 },
+        ],
+        { "barber-a": 2, "barber-b": 5 }
+      )
     ).toBe("barber-a");
     expect(
-      pickBarber(["barber-b", "barber-a"], { "barber-a": 3, "barber-b": 3 })
+      pickBarber(
+        [
+          { barberId: "barber-a", order: 2 },
+          { barberId: "barber-b", order: 1 },
+        ],
+        { "barber-a": 3, "barber-b": 3 }
+      )
     ).toBe("barber-b");
     expect(pickBarber([], {})).toBeNull();
   });

@@ -12,32 +12,37 @@ docker compose up -d
 pnpm db:migrate
 ```
 
-### 3. Desarrollar en modo local
+### 3. Cargar datos de demostración (opcional)
+```bash
+pnpm db:seed
+```
+
+### 4. Desarrollar en modo local
 ```bash
 pnpm dev
 ```
 
-### 4. Ver documentación Drizzle Studio
+### 5. Ver documentación Drizzle Studio
 ```bash
 pnpm db:studio
 ```
 
-### 5. Generar nuevas migraciones
+### 6. Generar nuevas migraciones
 ```bash
 pnpm db:generate
 ```
 
-### 6. Verificar tipoTypeScript
+### 7. Verificar tipoTypeScript
 ```bash
 pnpm typecheck
 ```
 
-### 7. Lint
+### 8. Lint
 ```bash
 pnpm lint
 ```
 
-### 8. Ejecutar pruebas
+### 9. Ejecutar pruebas
 ```bash
 pnpm test
 ```

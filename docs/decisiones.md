@@ -113,6 +113,49 @@
 ### Alcance
 - No se agregaron consultas a base de datos, creación de reservas, auth ni pantallas.
 
+## Prompt 2 - Capa de servidor (consultas, reservas y cancelación)
+
+### Estructura
+- `src/server/db.ts`: tipo `Database` sobre `PostgresJsDatabase<typeof schema>`.
+- `src/server/tenant.ts`: `tenantFilter(barberiaId, columna, condición?)` combina el filtro de tenant con `AND`.
+- `src/server/validation.ts`: esquemas Zod de fecha calendario, UUID, ISO UTC y zona IANA.
+- `src/server/tokens.ts`: token de 32 bytes en base64url y hash SHA-256.
+- `src/server/queries/`: barberías, catálogo, datos del día y disponibilidad.
+- `src/server/actions/`: creación de reserva y cancelación por token o por negocio.
+- `scripts/seed.ts` (`pnpm db:seed`): seed idempotente de una barbería demo.
+- `tests/helpers/server-fixtures.ts`: barberías A/B, barberos, servicios, overrides y horarios.
+- `tests/server.test.ts`: 27 pruebas de integración contra `cut_test`.
+
+### Consultas
+- Todas las consultas de negocio reciben la conexión y filtran por `barberiaId` con `tenantFilter`; no hay `barberiaId` hardcodeado.
+- `getBarberiaBySlug` solo devuelve barberías activas; `getBarberiaById` se usa para el tenant ya resuelto.
+- `listServicios` y `listBarberos` excluyen `activo = false` y `archivedAt` distinto de null, y ordenan por `orden` y nombre.
+- `getServicioForBarber` valida que barbero y servicio pertenezcan a la barbería y aplica `duracionMinOverride` / `precioCentavosOverride`.
+- `getDayData` combina horarios del barbero y globales (`barberoId` null), deduplica intervalos y trae bloqueos y citas `confirmada`/`completada` que tocan el día local `[inicio, fin)`. La conversión local->UTC usa exclusivamente `localToUtc`.
+- `getAvailability` valida la entrada con Zod y usa la configuración de la barbería (`pasoAgendaMin`, `bufferMin`, `antelacionMinMin`, `anticipacionMaxDias`). Tiene dos sobrecargas: barbero concreto devuelve `Date[]`; `"any"` devuelve `AvailableSlot[]` con `barberIds` ordenados por `orden`. Lanza error ante barbería, servicio o barbero inexistente.
+
+### Reservas
+- `createBooking` valida datos, normaliza el teléfono mexicano, verifica que el inicio esté disponible y crea la cita en una transacción.
+- El token se genera con 32 bytes aleatorios (base64url); en base de datos solo se guarda `sha256(token)`.
+- El cliente se hace upsert por `(barberiaId, telefonoE164)`, actualizando el nombre.
+- Se permite un máximo de 3 citas futuras `confirmada` por cliente y barbería (`LIMITE_CITAS`).
+- La cita guarda el total y el snapshot del servicio en `cita_servicios` (nombre, duración y precio efectivos).
+- Con `"any"`, se prueban los barberos candidatos en orden; si la constraint de exclusión rechaza el hueco (`23P01`), se intenta el siguiente y finalmente se devuelve `SLOT_TOMADO`. La constraint `citas_sin_traslape` sigue siendo la garantía final ante concurrencia.
+- `fin` incluye el `bufferMin` de la barbería, consistente con la interpretación del Prompt 1.
+
+### Cancelación
+- `cancelBookingByToken` busca por hash del token, valida estado y respeta `horasLimiteCancelacion`; marca `cancelada_cliente`.
+- `cancelBookingByBusiness` filtra por `barberiaId`, no aplica plazo (lo decide el negocio) y marca `cancelada_negocio`.
+- Estados no cancelables: ya cancelada, completada, `no_asistio` o cualquier estado distinto de `confirmada`.
+- Ambas actualizaciones incluyen `estado = 'confirmada'` en el `WHERE` para evitar dobles cancelaciones concurrentes.
+
+### Pruebas y evidencia
+- `tests/server.test.ts`: 27 pruebas. Cubren aislamiento por tenant, filtros de catálogo, overrides, datos del día, disponibilidad con bloqueos y `"any"`, creación de reserva, teléfono, límite de 3, tokens, concurrencia, cancelación por token/negocio, plazo y estados no cancelables.
+- `fileParallelism: false` en Vitest porque todos los archivos comparten `cut_test` y hacen `TRUNCATE`.
+- `pnpm test`: 4 archivos, **85 pruebas passing** (58 previas + 27 nuevas).
+- `pnpm typecheck` y `pnpm lint`: sin errores.
+- No se agregaron autenticación ni pantallas; `getBarberiaById` queda listo para recibir el tenant desde la sesión en el siguiente prompt.
+
 ## Próximos pasos pendientes
 - Autenticación / sesión y obtención real de `barberiaId` por tenant.
 - UI de agenda y flujo de reservas.

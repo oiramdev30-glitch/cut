@@ -50,22 +50,26 @@ export function getAvailableSlotsForBarbers(
 /**
  * Elige el barbero con menos citas ese día.
  *
- * `barberIds` debe venir ordenado por `order`; en empate se conserva el
- * primero, que es el de menor `order`. Devuelve null si no hay barberos.
+ * Ordena internamente por `order` (y por id como desempate estable), sin
+ * asumir el orden de entrada. En empate de citas gana el menor `order`.
+ * Devuelve null si no hay barberos.
  */
 export function pickBarber(
-  barberIds: string[],
+  barbers: { barberId: string; order: number }[],
   appointmentCountsByBarber: Record<string, number>
 ): string | null {
-  if (barberIds.length === 0) {
+  if (barbers.length === 0) {
     return null;
   }
 
-  let selected = barberIds[0];
+  const sorted = [...barbers].sort(
+    (a, b) => a.order - b.order || a.barberId.localeCompare(b.barberId)
+  );
+  let selected = sorted[0].barberId;
   let selectedCount = appointmentCountsByBarber[selected] ?? 0;
 
-  for (let index = 1; index < barberIds.length; index += 1) {
-    const barberId = barberIds[index];
+  for (let index = 1; index < sorted.length; index += 1) {
+    const barberId = sorted[index].barberId;
     const count = appointmentCountsByBarber[barberId] ?? 0;
 
     if (count < selectedCount) {

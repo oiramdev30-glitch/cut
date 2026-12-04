@@ -51,3 +51,13 @@ export function utcToLocal(
 export function now(): Date {
   return new Date();
 }
+
+/**
+ * Suma días a una fecha local "YYYY-MM-DD" usando aritmética de calendario.
+ * No depende de la zona horaria porque solo opera sobre la fecha.
+ */
+export function addDaysToDateString(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const result = new Date(Date.UTC(year, month - 1, day + days));
+  return result.toISOString().slice(0, 10);
+}
