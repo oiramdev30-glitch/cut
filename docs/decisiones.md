@@ -262,8 +262,57 @@
 5. Abrir `/<slug>` en otra ventana y comprobar que carga la página pública.
 6. Pulsar "Salir" y comprobar que `/panel` redirige a `/login`.
 
+## Prompt 5 - CRUD del panel del dueño
+
+### Autorización y aislamiento
+- Toda acción de escritura recibe el `SessionContext` ya resuelto en el servidor y pasa por `requireDueno()` (`src/server/panel-context.ts`). Si no hay sesión o el rol no es `dueno`, devuelve `{ ok: false, code: "NO_AUTORIZADO" }`.
+- **Ninguna acción acepta `barberiaId` desde el cliente.** El tenant sale de `context.membresia.barberiaId` y se aplica con `tenantFilter` en cada lectura/escritura por id.
+- Todo recurso ajeno responde `NO_ENCONTRADO`: se filtra por `id` **y** `barberiaId`, nunca solo por id.
+- Las acciones devuelven uniones discriminadas `{ ok: true, ... } | { ok: false, code }`; no lanzan excepciones de negocio. Las Server Actions de `src/app/panel/*/actions.ts` traducen los códigos a mensajes en español.
+
+### Servicios (`src/server/actions/servicios.ts`)
+- Campos: nombre 1–60, duración 5–480 y múltiplo de `barberia.pasoAgendaMin`, precio en pesos y orden.
+- `src/lib/money.ts` convierte `"150"`, `"150.5"` y `"150.50"` a centavos enteros. Rechaza negativos, separadores de miles y más de dos decimales con `PRECIO_INVALIDO`.
+- Crear un servicio lo asigna en la misma transacción a todos los barberos activos y no archivados (`barbero_servicios`). Los barberos inactivos no reciben la asignación.
+- Editar nombre, duración, precio u orden **no toca `cita_servicios`**: los snapshots de citas existentes conservan nombre, duración y precio originales.
+- Desactivar es reversible; archivar solo marca `archived_at` y `activo = false`. No hay borrado físico, así que restaurar conserva el histórico y las asignaciones.
+
+### Barberos (`src/server/actions/barberos.ts`)
+- Crear/editar nombre y orden; desactivar/activar, archivar/restaurar.
+- Antes de desactivar o archivar se cuentan las citas `confirmada` con `inicio >= now`. Si hay, devuelve `TIENE_CITAS_FUTURAS` con `count`.
+- Si el barbero está activo y es el último activo no archivado de la barbería, devuelve `ULTIMO_BARBERO`.
+- `asignarServiciosBarbero` reemplaza el conjunto completo de `barbero_servicios` del barbero en una transacción. Valida que cada servicio sea del tenant, esté activo y no archivado (`SERVICIO_INVALIDO`), que los overrides de duración respeten el paso de agenda (`DURACION_INVALIDA`) y que los precios no sean negativos (`PRECIO_INVALIDO`).
+- Las pruebas pueden inyectar `now` para que el cálculo de citas futuras sea determinista.
+
+### Horarios (`src/server/actions/horarios.ts`)
+- `src/lib/schedule.ts` centraliza el formato `HH:mm`, la conversión a minutos, la alineación al paso y la detección de traslapes. Los intervalos son semiabiertos y no cruzan medianoche.
+- `reemplazarHorarios` valida los siete días recibidos (día único, horas válidas, fin > inicio, sin traslapes, alineados) y reemplaza la semana del barbero en una transacción. Los horarios globales (`barbero_id IS NULL`) no se tocan.
+- Después de guardar calcula `citasFueraDeHorario`: citas `confirmada` futuras cuya hora local no cabe completa en ningún intervalo del nuevo horario. **No cancela citas**; solo reporta el conteo para que el dueño las revise.
+- `copiarHorariosDesdeBarbero` copia la semana completa de otro barbero del mismo tenant y reutiliza la misma validación/transacción.
+- La prueba de integración demuestra que `getAvailability` cambia inmediatamente después de guardar: con jueves 10:00–12:00 y servicio de 30 min devuelve exactamente 16:00, 16:30, 17:00 y 17:30 UTC.
+- La UI permite agregar/quitar intervalos por día, copiar un día a todos los días y copiar la semana de otro barbero antes de guardar.
+
+### Ajustes (`src/server/actions/ajustes.ts`)
+- Edita nombre, WhatsApp (normalizado con `normalizeMxPhone`), dirección, `pasoAgendaMin` (15 o 30), `antelacionMinMin`, `anticipacionMaxDias` 1–90, `bufferMin` 0–60 y `horasLimiteCancelacion` 0–72.
+- `slug` y `timezone` no se reciben ni se modifican.
+- Se documenta en la UI que cambiar el paso de agenda o el buffer solo afecta reservas nuevas.
+
+### Panel y primeros pasos
+- `PanelShell` comparte encabezado, logout y navegación. Servicios, Barberos, Horarios y Ajustes están activos; Agenda sigue como "Próximamente".
+- `/panel` calcula los primeros pasos desde la base de datos con `getPrimerosPasos`: servicio activo no archivado, al menos un horario y WhatsApp configurado.
+- Las páginas de escritura redirigen a `/panel` si el rol no es `dueno`; las acciones también lo validan en el servidor.
+
+### Pruebas y evidencia
+- `tests/money-schedule.test.ts`: 18 pruebas puras de montos y validación de horarios.
+- `tests/panel-servicios.test.ts`: 7 pruebas de alta, auto-asignación, validaciones, snapshot inmutable, archivo/restauración, aislamiento y permisos.
+- `tests/panel-barberos.test.ts`: 7 pruebas de CRUD, último barbero, citas futuras, overrides, aislamiento y permisos.
+- `tests/panel-horarios.test.ts`: 6 pruebas de reemplazo semanal, validaciones, disponibilidad inmediata, citas fuera de horario, aislamiento, copia y permisos.
+- `tests/panel-ajustes.test.ts`: 5 pruebas de ajustes, rangos, teléfono, aislamiento, permisos y primeros pasos.
+- `pnpm typecheck` y `pnpm lint`: sin errores.
+- `pnpm test`: 14 archivos, **178 pruebas passing** (135 previas + 43 nuevas).
+- `pnpm build`: compila con Next 16.5.0 y agrega `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes` como rutas parcialmente prerenderizadas.
+
 ## Próximos pasos pendientes
 - Panel del dueño: agenda, bloqueos y cancelación por negocio.
-- CRUD de servicios, barberos y horarios.
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.

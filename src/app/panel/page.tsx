@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,11 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getDatabase } from "@/server/db";
-import { getPanelBarberia } from "@/server/panel";
-import { getSessionContext, getSessionUser } from "@/server/session";
+import { getPrimerosPasos } from "@/server/queries/panel";
 
-import { cerrarSesionAction } from "./actions";
+import { PanelShell } from "./_components/panel-shell";
+import { requirePanel } from "./_lib/require-panel";
 import { CopyLinkButton } from "./copy-link-button";
 
 export const metadata: Metadata = {
@@ -27,7 +25,26 @@ interface PageProps {
   searchParams: Promise<{ creada?: string | string[] }>;
 }
 
-const NAV_ITEMS = ["Agenda", "Servicios", "Barberos", "Horarios"];
+const CHECKS = [
+  {
+    key: "tieneServicios" as const,
+    label: "Agrega al menos un servicio",
+    description: "Tus clientes podrán elegir qué servicio reservar.",
+    href: "/panel/servicios",
+  },
+  {
+    key: "tieneHorarios" as const,
+    label: "Define horarios de atención",
+    description: "Indica los días y horas en que trabajas.",
+    href: "/panel/horarios",
+  },
+  {
+    key: "tieneWhatsapp" as const,
+    label: "Configura tu WhatsApp",
+    description: "Lo usaremos para confirmar citas con tus clientes.",
+    href: "/panel/ajustes",
+  },
+];
 
 function PanelSkeleton() {
   return (
@@ -40,20 +57,8 @@ function PanelSkeleton() {
 }
 
 async function PanelContent({ searchParams }: PageProps) {
-  const usuario = await getSessionUser();
-  if (!usuario) {
-    redirect("/login?next=/panel");
-  }
-
-  const context = await getSessionContext();
-  if (!context) {
-    redirect("/panel/nueva");
-  }
-
-  const barberia = await getPanelBarberia(context, getDatabase());
-  if (!barberia) {
-    redirect("/panel/nueva");
-  }
+  const { usuario, barberia, database } = await requirePanel();
+  const pasos = await getPrimerosPasos(barberia.id, database);
 
   const params = await searchParams;
   const creada = Array.isArray(params.creada)
@@ -62,38 +67,11 @@ async function PanelContent({ searchParams }: PageProps) {
   const recienCreada = creada === barberia.slug;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">Panel</p>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {barberia.nombre}
-          </h1>
-          <p className="text-sm text-muted-foreground">{usuario.email}</p>
-        </div>
-        <form action={cerrarSesionAction}>
-          <Button type="submit" variant="outline" size="sm">
-            Salir
-          </Button>
-        </form>
-      </header>
-
-      <nav aria-label="Secciones del panel">
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {NAV_ITEMS.map((item) => (
-            <li key={item}>
-              <span
-                aria-disabled="true"
-                title="Próximamente"
-                className="flex h-10 items-center justify-center rounded-md border bg-card px-3 text-sm text-muted-foreground"
-              >
-                {item}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
+    <PanelShell
+      active="panel"
+      barberiaNombre={barberia.nombre}
+      usuarioEmail={usuario.email}
+    >
       {recienCreada ? (
         <Card className="border-primary/30">
           <CardHeader>
@@ -120,6 +98,59 @@ async function PanelContent({ searchParams }: PageProps) {
 
       <Card>
         <CardHeader>
+          <CardTitle>Primeros pasos</CardTitle>
+          <CardDescription>
+            Completa estos pasos para que tu página esté lista para reservar.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y">
+            {CHECKS.map((check) => {
+              const done = pasos?.[check.key] ?? false;
+
+              return (
+                <li
+                  key={check.key}
+                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={
+                        done
+                          ? "mt-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground"
+                          : "mt-0.5 size-5 rounded-full border"
+                      }
+                    >
+                      {done ? "✓" : ""}
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium">{check.label}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {check.description}
+                      </p>
+                    </div>
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={check.href}>
+                      {done ? "Revisar" : "Configurar"}
+                    </Link>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+          {pasos?.completo ? (
+            <p className="mt-4 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+              Todo listo. Comparte tu enlace público para empezar a recibir
+              reservas.
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Enlace público</CardTitle>
           <CardDescription>
             Tus clientes entran aquí para reservar una cita.
@@ -139,34 +170,14 @@ async function PanelContent({ searchParams }: PageProps) {
           </div>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Agenda</CardTitle>
-          <CardDescription>
-            La agenda, los servicios y los horarios estarán disponibles en los
-            siguientes pasos.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Por ahora puedes compartir tu enlace público. Los clientes ya pueden
-            reservar con los servicios y horarios que configures más adelante.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    </PanelShell>
   );
 }
 
 export default function PanelPage({ searchParams }: PageProps) {
   return (
-    <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <Suspense fallback={<PanelSkeleton />}>
-          <PanelContent searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<PanelSkeleton />}>
+      <PanelContent searchParams={searchParams} />
+    </Suspense>
   );
 }

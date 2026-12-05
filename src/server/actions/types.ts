@@ -47,3 +47,52 @@ export type CreateBarberiaErrorCode =
 export type CreateBarberiaResult =
   | { ok: true; barberiaId: string; slug: string }
   | { ok: false; code: CreateBarberiaErrorCode };
+
+export type PanelErrorCode =
+  | "NO_AUTORIZADO"
+  | "NO_ENCONTRADO"
+  | "DATOS_INVALIDOS"
+  | "ERROR_INTERNO";
+
+export type ServicioErrorCode =
+  | PanelErrorCode
+  | "DURACION_INVALIDA"
+  | "PRECIO_INVALIDO";
+
+export type ServicioMutationResult =
+  | { ok: true; servicioId: string }
+  | { ok: false; code: ServicioErrorCode };
+
+export type BarberoErrorCode =
+  | PanelErrorCode
+  | "TIENE_CITAS_FUTURAS"
+  | "ULTIMO_BARBERO"
+  | "DURACION_INVALIDA"
+  | "PRECIO_INVALIDO"
+  | "SERVICIO_INVALIDO";
+
+export type BarberoMutationResult =
+  | { ok: true; barberoId: string }
+  | { ok: false; code: BarberoErrorCode; count?: number };
+
+export type AsignarServiciosResult =
+  | { ok: true }
+  | { ok: false; code: BarberoErrorCode };
+
+export type HorarioErrorCode =
+  | PanelErrorCode
+  | "HORA_INVALIDA"
+  | "INTERVALO_INVALIDO"
+  | "TRASLAPE"
+  | "NO_ALINEADO"
+  | "DIA_INVALIDO";
+
+export type HorarioResult =
+  | { ok: true; citasFueraDeHorario: number }
+  | { ok: false; code: HorarioErrorCode };
+
+export type AjustesErrorCode = PanelErrorCode | "TELEFONO_INVALIDO";
+
+export type AjustesResult =
+  | { ok: true }
+  | { ok: false; code: AjustesErrorCode };
