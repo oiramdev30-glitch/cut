@@ -10,6 +10,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Página de cancelación por token en `/cancelar/[token]`.
 - Autenticación con Supabase (registro, login, logout) y alta de barbería.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
+- Agenda del dueño en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Aislamiento multi-tenant en consultas y acciones mediante `src/server/tenant.ts`.
 - Pruebas de integración contra PostgreSQL en Docker, con base `cut_test` recreada en cada corrida.
@@ -43,7 +44,6 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 
 ### Pendientes conocidos
 
-- Agenda del dueño: vista de citas, bloqueos y cancelación por negocio.
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones.
@@ -206,3 +206,31 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `1fe021c` (CRUD del panel), `46e5581` (cierre de pruebas y eliminación de código muerto).
 
 **Pendientes o deuda:** agenda, bloqueos y cancelación por negocio; callback de confirmación de correo; rate limiting distribuido; mantener las pruebas de aislamiento al agregar nuevas mutaciones.
+
+---
+
+## Prompt 6 - Agenda del panel
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Implementar la agenda del panel: vista de citas por día y semana, cita manual, cancelación por negocio, cambio de estado, edición de notas, reprogramación y bloqueos, con aislamiento multi-tenant, pruebas de integración y documentación.
+
+**Qué se hizo y cómo:**
+
+- Se extrajo la creación transaccional de citas a `src/server/actions/cita-record.ts` (`createCitaRecord`) y la detección de traslapes a `src/server/actions/db-errors.ts` (`isSlotTakenError`). `createBooking` ahora reutiliza ambos.
+- `src/lib/agenda.ts`: helpers puros de semana (`mondayOfWeek`, `weekDates`), formato de fechas, etiqueta de origen y variante de badge por estado.
+- `src/server/queries/agenda.ts`: `getAgendaDia`, `getAgendaSemana`, `listBloqueosProximos` y `listCitasAfectadas`. Las citas se devuelven ordenadas por inicio; los bloqueos globales (`barbero_id IS NULL`) se incluyen al filtrar por barbero.
+- `src/server/actions/agenda.ts`: `crearCitaManual`, `marcarEstadoCita`, `editarNotasCita`, `reprogramarCita`, `crearBloqueo`, `eliminarBloqueo` y `cancelarCitaPanel`. Todas las escrituras pasan por `requireDueno`; todo id se filtra por `id` y `barberiaId`.
+- UI: `/panel/agenda` con vista día/semana, filtros por fecha y barbero, tarjetas de cita en `cita-detalle.tsx`, formulario manual `cita-manual-form.tsx`, diálogos `nueva-cita-dialog.tsx` y `bloqueo-dialog.tsx`, formulario `bloqueo-form.tsx` y lista `bloqueo-lista.tsx`.
+- Componentes shadcn-style agregados: `dialog`, `select` nativo estilizado, `textarea` y `badge`.
+- `/panel` ahora redirige a `/panel/agenda` conservando `?creada=<slug>`; la agenda muestra el aviso de barbería creada y los primeros pasos pendientes.
+- `PanelShell` habilita Agenda en la navegación y `cita-status.ts` agrega la etiqueta "No asistió".
+- Se agregó `export const instant = false` en `/panel` y `/panel/agenda` para que Next 16 (Cache Components) permita el render por request con sesión y `searchParams`.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 6 - Agenda del panel`. La cita manual no aplica límite de citas, antelación, horario laboral ni bloqueos; solo respeta la constraint `citas_sin_traslape` y reporta `fueraDeHorario`. Reprogramar conserva la duración original y solo aplica a citas `confirmada`. Los bloqueos son de borrado físico y solo reportan citas `confirmada` afectadas.
+
+**Pruebas:** `tests/panel-agenda.test.ts` con 22 pruebas nuevas. Total del proyecto: 15 archivos y **201 pruebas passing**. Cubren consultas día/semana, bloqueos próximos, aislamiento, cita manual, límites de estado, notas, reprogramación, bloqueos, cancelación y permisos.
+
+**Commit(s):** `decf174` (agenda del panel).
+
+**Pendientes o deuda:** las notificaciones por WhatsApp al crear/reprogramar/cancelar siguen siendo manuales; no hay reprogramación desde la página pública; mantener las pruebas de aislamiento al agregar nuevas acciones.

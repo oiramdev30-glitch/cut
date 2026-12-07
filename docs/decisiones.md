@@ -312,7 +312,59 @@
 - `pnpm test`: 14 archivos, **179 pruebas passing**.
 - `pnpm build`: compila con Next 16.5.0 y agrega `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes` como rutas parcialmente prerenderizadas.
 
+## Prompt 6 - Agenda del panel
+
+### Alcance y estructura
+- `/panel` deja de ser la pantalla de primeros pasos y redirige a `/panel/agenda`, preservando `?creada=<slug>` para el aviso de barbería recién creada.
+- La agenda vive en `src/app/panel/agenda/` con un `page.tsx` de servidor y componentes cliente para las interacciones.
+- La lógica de negocio sigue en `src/server/actions/agenda.ts` y `src/server/queries/agenda.ts`; los componentes cliente solo recogen datos y llaman Server Actions.
+- Se reutiliza la creación transaccional de citas: `createCitaRecord` y `isSlotTakenError` se extrajeron para compartirlos entre reserva pública y cita manual.
+
+### Consultas
+- `getAgendaDia` devuelve citas y bloqueos que tocan el día local `[inicio, fin)`, ordenados por inicio. Filtra siempre por `barberiaId`; si se pide un `barberoId` de otra barbería devuelve `null`.
+- Al filtrar por barbero, se incluyen bloqueos del barbero y bloqueos globales (`barbero_id IS NULL`).
+- `getAgendaSemana` normaliza la fecha al lunes con `mondayOfWeek` y compone siete llamadas a `getAgendaDia`.
+- `listCitasAfectadas` solo considera citas `confirmada` que se traslapan con el bloqueo.
+
+### Cita manual
+- Exige rol `dueno`. Valida barbero, servicio y teléfono contra el tenant; un barbero ajeno devuelve `NO_ENCONTRADO`.
+- No aplica límite de citas por cliente, antelación mínima, horario laboral ni validación de bloqueos. Solo respeta la constraint `citas_sin_traslape`, que sigue siendo la garantía final.
+- `fueraDeHorario` se calcula contra `horarios_trabajo` (del barbero o globales) y se devuelve como aviso, pero no impide crear la cita.
+- El `fin` incluye el `bufferMin` de la barbería, igual que la reserva pública.
+- El origen se guarda como `manual` y se crea/actualiza el cliente por `(barberiaId, telefonoE164)`.
+
+### Estados, notas y reprogramación
+- `completada` y `no_asistio` solo se permiten desde `confirmada` y con `inicio <= now`. Deshacer a `confirmada` solo se permite desde `completada` o `no_asistio`.
+- La actualización incluye el estado esperado en el `WHERE` para evitar carreras.
+- `editarNotasCita` recorta y guarda `null` si queda vacío; máximo 500 caracteres.
+- `reprogramarCita` solo aplica a citas `confirmada`. Conserva la duración original (`fin - inicio`) y el total; solo cambia barbero, inicio y fin. Valida que el nuevo barbero ofrezca todos los servicios de la cita.
+- La reprogramación corre en una transacción y traduce la violación `23P01` a `SLOT_TOMADO`.
+
+### Bloqueos
+- Un bloqueo de día completo va de las 00:00 locales del día a las 00:00 del día siguiente. Un bloqueo por horas usa la misma fecha y exige `fin > inicio`.
+- `barberoId` nulo significa "todos los barberos". Un barbero ajeno devuelve `NO_ENCONTRADO`.
+- El borrado es físico y filtrado por tenant.
+- Al crear un bloqueo se devuelven las citas `confirmada` afectadas para que el dueño las revise; no se cancelan automáticamente.
+
+### Cancelación desde el panel
+- `cancelarCitaPanel` reutiliza `cancelBookingByBusiness`, que no aplica el plazo de cancelación del cliente y marca `cancelada_negocio`.
+- Un estado no cancelable se traduce a `TRANSICION_INVALIDA`; una cita de otro tenant a `NO_ENCONTRADO`.
+
+### UI y Next 16
+- `Dialog`, `Textarea` y `Badge` se implementaron con el patrón shadcn usando el paquete unificado `radix-ui`. `Select` es un `<select>` nativo estilizado para evitar dependencias adicionales.
+- La agenda es mobile-first: la vista semanal muestra tarjetas por día y la vista diaria usa tarjetas apiladas.
+- Next 16 con Cache Components exige que los datos de request (`cookies`, `searchParams`) estén dentro de `<Suspense>` o que la ruta se declare bloqueante. Como el panel depende de sesión y tenant antes de renderizar, `/panel` y `/panel/agenda` usan `export const instant = false`.
+
+### Pruebas y evidencia
+- `tests/panel-agenda.test.ts`: 22 pruebas de consultas, bloqueos próximos, aislamiento, cita manual, estados, notas, reprogramación, bloqueos, cancelación y permisos.
+- `pnpm typecheck` y `pnpm lint`: sin errores.
+- `pnpm test`: 15 archivos, **201 pruebas passing**.
+- `pnpm build`: compila con Next 16.5.0; `/panel` y `/panel/agenda` quedan como rutas dinámicas (`ƒ`).
+
+### Alcance
+- No se agregaron notificaciones automáticas por WhatsApp, reprogramación pública ni recordatorios. Los bloqueos no cancelan citas automáticamente.
+
 ## Próximos pasos pendientes
-- Panel del dueño: agenda, bloqueos y cancelación por negocio.
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
+- Notificaciones automáticas por WhatsApp al crear, reprogramar o cancelar citas.
