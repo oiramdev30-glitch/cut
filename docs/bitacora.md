@@ -314,6 +314,6 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 
 **Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` sin errores. `/invitacion/[token]` y `/panel/perfil` aparecen en el build; `/panel/agenda` sigue dinámica.
 
-**Commit(s):** pendiente.
+**Commit(s):** `2e61d06`.
 
 **Pendientes o deuda:** no hay envío automático de la invitación por correo ni WhatsApp (se comparte el enlace); no hay expiración programada ni limpieza de invitaciones viejas; mantener las pruebas de permisos al agregar acciones nuevas.
