@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { resolverParametrosBarbero } from "../../lib/availability";
 import { normalizeMxPhone } from "../../lib/phone";
 import { now as currentTime, utcToLocal } from "../../lib/time";
 import type { Database } from "../db";
@@ -145,6 +146,13 @@ export async function createBooking(
     barberoId: string,
     effective: EffectiveService
   ): Promise<AttemptResult> => {
+    const barbero = await getBarberoById(barberia.id, barberoId, database);
+    if (!barbero) {
+      return { kind: "error" };
+    }
+
+    const parametros = resolverParametrosBarbero(barberia, barbero);
+
     const record = await createBookingRecord(database, {
       barberiaId: barberia.id,
       barberoId,
@@ -152,7 +160,7 @@ export async function createBooking(
       telefonoE164: telefono,
       inicio: startDate,
       duracionMin: effective.duracionMin,
-      bufferMin: barberia.bufferMin,
+      bufferMin: parametros.bufferMin,
       origen: data.origen,
       tokenHash,
       effective,

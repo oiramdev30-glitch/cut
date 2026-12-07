@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   getAvailableSlots,
   getAvailableSlotsForBarbers,
+  resolverParametrosBarbero,
 } from "../../lib/availability";
 import type {
   AvailableSlot,
@@ -86,6 +87,8 @@ export async function getAvailability(
         continue;
       }
 
+      const parametros = resolverParametrosBarbero(barberia, barbero);
+
       inputs.push({
         barberId: barbero.id,
         order: barbero.orden,
@@ -95,8 +98,8 @@ export async function getAvailability(
         blocks: dayData.blocks,
         appointments: dayData.appointments,
         serviceDurationMin: effective.duracionMin,
-        stepMin: barberia.pasoAgendaMin,
-        bufferMin: barberia.bufferMin,
+        stepMin: parametros.pasoMin,
+        bufferMin: parametros.bufferMin,
         minLeadMin: barberia.antelacionMinMin,
         maxAdvanceDays: barberia.anticipacionMaxDias,
         now,
@@ -135,6 +138,8 @@ export async function getAvailability(
     throw new Error("Barbería no encontrada");
   }
 
+  const parametros = resolverParametrosBarbero(barberia, barbero);
+
   return getAvailableSlots({
     date: data.date,
     timezone: dayData.timezone,
@@ -142,8 +147,8 @@ export async function getAvailability(
     blocks: dayData.blocks,
     appointments: dayData.appointments,
     serviceDurationMin: effective.duracionMin,
-    stepMin: barberia.pasoAgendaMin,
-    bufferMin: barberia.bufferMin,
+    stepMin: parametros.pasoMin,
+    bufferMin: parametros.bufferMin,
     minLeadMin: barberia.antelacionMinMin,
     maxAdvanceDays: barberia.anticipacionMaxDias,
     now,

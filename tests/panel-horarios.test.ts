@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { citas } from "../src/db/schema";
+import { citas, barberias, barberos } from "../src/db/schema";
 import type { Intervalo } from "../src/lib/schedule";
+import { actualizarBarbero } from "../src/server/actions/barberos";
 import { reemplazarHorarios } from "../src/server/actions/horarios";
 import { getAvailability } from "../src/server/queries/availability";
 import { listHorariosBarbero } from "../src/server/queries/panel";
@@ -215,6 +216,86 @@ describe("horarios del panel", () => {
 
     const destino = await listHorariosBarbero(BARBERIA_B, BARBERO_B1, db);
     expect(destino).toHaveLength(6);
+  });
+
+  it("valida la alineación con el paso resuelto del barbero", async () => {
+    await db
+      .update(barberias)
+      .set({ pasoAgendaMin: 15 })
+      .where(eq(barberias.id, BARBERIA_A));
+    await db
+      .update(barberos)
+      .set({ pasoAgendaMin: 30 })
+      .where(eq(barberos.id, BARBERO_A1));
+
+    const base = {
+      context: CONTEXTO_A,
+      barberoId: BARBERO_A1,
+      now: NOW,
+    };
+
+    expect(
+      await reemplazarHorarios(
+        {
+          ...base,
+          dias: semana({ 4: [{ inicio: "09:15", fin: "10:00" }] }),
+        },
+        db
+      )
+    ).toEqual({ ok: false, code: "NO_ALINEADO" });
+
+    expect(
+      await reemplazarHorarios(
+        {
+          ...base,
+          dias: semana({ 4: [{ inicio: "09:30", fin: "10:00" }] }),
+        },
+        db
+      )
+    ).toEqual({ ok: true, citasFueraDeHorario: 0 });
+  });
+
+  it("avisa horarios desalineados al cambiar el paso sin borrar nada", async () => {
+    await db
+      .update(barberos)
+      .set({ pasoAgendaMin: 15 })
+      .where(eq(barberos.id, BARBERO_A1));
+
+    const guardado = await reemplazarHorarios(
+      {
+        context: CONTEXTO_A,
+        barberoId: BARBERO_A1,
+        dias: semana({ 4: [{ inicio: "10:15", fin: "12:00" }] }),
+        now: NOW,
+      },
+      db
+    );
+    expect(guardado.ok).toBe(true);
+
+    expect(
+      await actualizarBarbero(
+        {
+          context: CONTEXTO_A,
+          barberoId: BARBERO_A1,
+          nombre: "Barbero A1",
+          orden: 1,
+          bufferMin: null,
+          pasoAgendaMin: 30,
+        },
+        db
+      )
+    ).toEqual({
+      ok: true,
+      barberoId: BARBERO_A1,
+      horariosDesalineados: 1,
+    });
+
+    const filas = await listHorariosBarbero(BARBERIA_A, BARBERO_A1, db);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({
+      horaInicio: "10:15",
+      horaFin: "12:00",
+    });
   });
 
   it("rechaza escrituras a usuarios sin rol de dueño", async () => {

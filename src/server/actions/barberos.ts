@@ -1,7 +1,15 @@
 import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 
-import { barbero_servicios, barberos, citas, servicios } from "../../db/schema";
+import {
+  barbero_servicios,
+  barberos,
+  citas,
+  horarios_trabajo,
+  servicios,
+} from "../../db/schema";
+import { resolverParametrosBarbero } from "../../lib/availability";
+import { parseHora } from "../../lib/schedule";
 import { now as currentTime } from "../../lib/time";
 import type { Database } from "../db";
 import { requireDueno } from "../panel-context";
@@ -19,6 +27,11 @@ const barberoSchema = z.object({
   orden: z.number().int().min(0).max(9999),
 });
 
+const bufferMinSchema = z.number().int().min(0).max(60).nullable();
+const pasoAgendaMinSchema = z
+  .union([z.literal(15), z.literal(30)])
+  .nullable();
+
 const barberoIdSchema = z.string().uuid();
 
 const asignacionSchema = z.object({
@@ -33,6 +46,8 @@ export interface CrearBarberoInput {
   context: SessionContext | null;
   nombre: string;
   orden?: number;
+  bufferMin?: number | null;
+  pasoAgendaMin?: number | null;
 }
 
 export interface ActualizarBarberoInput {
@@ -40,6 +55,8 @@ export interface ActualizarBarberoInput {
   barberoId: string;
   nombre: string;
   orden?: number;
+  bufferMin?: number | null;
+  pasoAgendaMin?: number | null;
 }
 
 export interface BarberoIdInput {
@@ -148,12 +165,24 @@ export async function crearBarbero(
     return { ok: false, code: "DATOS_INVALIDOS" };
   }
 
+  const buffer = bufferMinSchema.safeParse(input.bufferMin ?? null);
+  if (!buffer.success) {
+    return { ok: false, code: "BUFFER_INVALIDO" };
+  }
+
+  const paso = pasoAgendaMinSchema.safeParse(input.pasoAgendaMin ?? null);
+  if (!paso.success) {
+    return { ok: false, code: "PASO_INVALIDO" };
+  }
+
   const [barbero] = await database
     .insert(barberos)
     .values({
       barberiaId: access.barberiaId,
       nombre: parsed.data.nombre,
       orden: parsed.data.orden,
+      bufferMin: buffer.data,
+      pasoAgendaMin: paso.data,
     })
     .returning({ id: barberos.id });
 
@@ -181,11 +210,28 @@ export async function actualizarBarbero(
     return { ok: false, code: "DATOS_INVALIDOS" };
   }
 
+  const buffer = bufferMinSchema.safeParse(input.bufferMin ?? null);
+  if (!buffer.success) {
+    return { ok: false, code: "BUFFER_INVALIDO" };
+  }
+
+  const paso = pasoAgendaMinSchema.safeParse(input.pasoAgendaMin ?? null);
+  if (!paso.success) {
+    return { ok: false, code: "PASO_INVALIDO" };
+  }
+
+  const barberia = await getBarberiaById(access.barberiaId, database);
+  if (!barberia) {
+    return { ok: false, code: "NO_ENCONTRADO" };
+  }
+
   const [updated] = await database
     .update(barberos)
     .set({
       nombre: parsed.data.nombre,
       orden: parsed.data.orden,
+      bufferMin: buffer.data,
+      pasoAgendaMin: paso.data,
       updatedAt: new Date().toISOString(),
     })
     .where(
@@ -201,7 +247,42 @@ export async function actualizarBarbero(
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 
-  return { ok: true, barberoId: updated.id };
+  const parametros = resolverParametrosBarbero(barberia, {
+    bufferMin: buffer.data,
+    pasoAgendaMin: paso.data,
+  });
+
+  const horarios = await database
+    .select({
+      horaInicio: horarios_trabajo.horaInicio,
+      horaFin: horarios_trabajo.horaFin,
+    })
+    .from(horarios_trabajo)
+    .where(
+      tenantFilter(
+        access.barberiaId,
+        horarios_trabajo.barberiaId,
+        eq(horarios_trabajo.barberoId, updated.id)
+      )
+    );
+
+  const horariosDesalineados = horarios.filter((horario) => {
+    const inicio = parseHora(horario.horaInicio);
+    const fin = parseHora(horario.horaFin);
+
+    return (
+      inicio === null ||
+      fin === null ||
+      inicio % parametros.pasoMin !== 0 ||
+      fin % parametros.pasoMin !== 0
+    );
+  }).length;
+
+  return {
+    ok: true,
+    barberoId: updated.id,
+    horariosDesalineados,
+  };
 }
 
 export async function alternarBarberoActivo(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,8 @@ interface BarberoFormProps {
     id: string;
     nombre: string;
     orden: number;
+    bufferMin: number | null;
+    pasoAgendaMin: number | null;
   };
 }
 
@@ -26,6 +28,12 @@ export function BarberoForm({ barbero }: BarberoFormProps) {
   const [state, formAction, pending] = useActionState(
     barbero ? actualizarBarberoAction : crearBarberoAction,
     initialState
+  );
+  const [usaBufferBarberia, setUsaBufferBarberia] = useState(
+    barbero ? barbero.bufferMin === null : true
+  );
+  const [usaPasoBarberia, setUsaPasoBarberia] = useState(
+    barbero ? barbero.pasoAgendaMin === null : true
   );
 
   return (
@@ -66,6 +74,67 @@ export function BarberoForm({ barbero }: BarberoFormProps) {
         </div>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <input
+              id={`barbero-usa-buffer-${barbero?.id ?? "nuevo"}`}
+              type="checkbox"
+              checked={usaBufferBarberia}
+              onChange={(event) =>
+                setUsaBufferBarberia(event.target.checked)
+              }
+              className="size-4 rounded border"
+            />
+            <Label htmlFor={`barbero-usa-buffer-${barbero?.id ?? "nuevo"}`}>
+              Usar el de la barbería
+            </Label>
+          </div>
+          <Label htmlFor={`barbero-buffer-${barbero?.id ?? "nuevo"}`}>
+            Descanso entre cortes (min)
+          </Label>
+          <Input
+            id={`barbero-buffer-${barbero?.id ?? "nuevo"}`}
+            name="bufferMin"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={60}
+            placeholder="0"
+            disabled={usaBufferBarberia}
+            defaultValue={barbero?.bufferMin ?? ""}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <input
+              id={`barbero-usa-paso-${barbero?.id ?? "nuevo"}`}
+              type="checkbox"
+              checked={usaPasoBarberia}
+              onChange={(event) => setUsaPasoBarberia(event.target.checked)}
+              className="size-4 rounded border"
+            />
+            <Label htmlFor={`barbero-usa-paso-${barbero?.id ?? "nuevo"}`}>
+              Usar el de la barbería
+            </Label>
+          </div>
+          <Label htmlFor={`barbero-paso-${barbero?.id ?? "nuevo"}`}>
+            Paso de agenda (min)
+          </Label>
+          <select
+            id={`barbero-paso-${barbero?.id ?? "nuevo"}`}
+            name="pasoAgendaMin"
+            disabled={usaPasoBarberia}
+            defaultValue={barbero?.pasoAgendaMin ?? "15"}
+            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+          </select>
+        </div>
+      </div>
+
       {state.error ? (
         <p className="text-sm text-destructive" role="alert">
           {state.error}
@@ -73,7 +142,17 @@ export function BarberoForm({ barbero }: BarberoFormProps) {
       ) : null}
 
       {state.ok ? (
-        <p className="text-sm text-muted-foreground">Barbero guardado.</p>
+        <div className="space-y-1">
+          <p className="text-sm text-muted-foreground">Barbero guardado.</p>
+          {state.horariosDesalineados &&
+          state.horariosDesalineados > 0 ? (
+            <p className="text-sm text-amber-600" role="status">
+              Hay {state.horariosDesalineados} horario(s) que ya no están
+              alineados al paso de agenda del barbero. No se borraron; ajústalos
+              en Horarios cuando quieras.
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       <Button type="submit" disabled={pending}>

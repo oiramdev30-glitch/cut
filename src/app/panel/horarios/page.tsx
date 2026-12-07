@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { resolverParametrosBarbero } from "@/lib/availability";
 import type { Intervalo } from "@/lib/schedule";
 import { listBarberosPanel, listHorariosBarberia } from "@/server/queries/panel";
 
@@ -65,6 +66,9 @@ async function HorariosContent({ searchParams }: PageProps) {
     (barbero) => barbero.id === solicitado
   );
   const barberoActual = seleccionado ?? barberosDisponibles[0] ?? null;
+  const parametrosActuales = barberoActual
+    ? resolverParametrosBarbero(barberia, barberoActual)
+    : null;
 
   const horariosPorBarbero: Record<string, Semana> = {};
 
@@ -137,20 +141,20 @@ async function HorariosContent({ searchParams }: PageProps) {
             </CardContent>
           </Card>
 
-          {barberoActual ? (
+          {barberoActual && parametrosActuales ? (
             <Card>
               <CardHeader>
                 <CardTitle>Horario de {barberoActual.nombre}</CardTitle>
                 <CardDescription>
                   Los intervalos deben estar alineados al paso de agenda (
-                  {barberia.pasoAgendaMin} min) y no pueden traslaparse.
+                  {parametrosActuales.pasoMin} min) y no pueden traslaparse.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <HorarioEditor
                   key={barberoActual.id}
                   barberoId={barberoActual.id}
-                  pasoAgendaMin={barberia.pasoAgendaMin}
+                  pasoAgendaMin={parametrosActuales.pasoMin}
                   inicial={
                     horariosPorBarbero[barberoActual.id] ?? semanaVacia()
                   }

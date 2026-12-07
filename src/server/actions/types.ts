@@ -69,12 +69,14 @@ export type BarberoErrorCode =
   | PanelErrorCode
   | "TIENE_CITAS_FUTURAS"
   | "ULTIMO_BARBERO"
+  | "BUFFER_INVALIDO"
+  | "PASO_INVALIDO"
   | "DURACION_INVALIDA"
   | "PRECIO_INVALIDO"
   | "SERVICIO_INVALIDO";
 
 export type BarberoMutationResult =
-  | { ok: true; barberoId: string }
+  | { ok: true; barberoId: string; horariosDesalineados?: number }
   | { ok: false; code: BarberoErrorCode; count?: number };
 
 export type AsignarServiciosResult =

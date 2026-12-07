@@ -2,6 +2,7 @@ import { and, eq, gte, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { barberos, citas, horarios_trabajo } from "../../db/schema";
+import { resolverParametrosBarbero } from "../../lib/availability";
 import type { Intervalo } from "../../lib/schedule";
 import { parseHora, validarIntervalos } from "../../lib/schedule";
 import { now as currentTime, utcToLocal } from "../../lib/time";
@@ -134,7 +135,11 @@ export async function reemplazarHorarios(
   }
 
   const [barbero] = await database
-    .select({ id: barberos.id })
+    .select({
+      id: barberos.id,
+      bufferMin: barberos.bufferMin,
+      pasoAgendaMin: barberos.pasoAgendaMin,
+    })
     .from(barberos)
     .where(
       tenantFilter(
@@ -149,10 +154,11 @@ export async function reemplazarHorarios(
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 
+  const parametros = resolverParametrosBarbero(barberia, barbero);
   const horarioPorDia: HorarioPorDia = {};
 
   for (const dia of dias) {
-    const validacion = validarIntervalos(dia.intervalos, barberia.pasoAgendaMin);
+    const validacion = validarIntervalos(dia.intervalos, parametros.pasoMin);
 
     if (!validacion.ok) {
       return { ok: false, code: validacion.code };

@@ -7,6 +7,7 @@ import {
   citas,
   horarios_trabajo,
 } from "../../db/schema";
+import { resolverParametrosBarbero } from "../../lib/availability";
 import { normalizeMxPhone } from "../../lib/phone";
 import { parseHora } from "../../lib/schedule";
 import {
@@ -227,6 +228,7 @@ export async function crearCitaManual(
     parsed.data.hora,
     barberia.timezone
   );
+  const parametros = resolverParametrosBarbero(barberia, barbero);
 
   const fueraDeHorario = await estaFueraDeHorario(
     access.barberiaId,
@@ -246,7 +248,7 @@ export async function crearCitaManual(
     telefonoE164: telefono,
     inicio,
     duracionMin: effective.duracionMin,
-    bufferMin: barberia.bufferMin,
+    bufferMin: parametros.bufferMin,
     origen: "manual",
     tokenHash: null,
     notas: notas.length > 0 ? notas : null,
@@ -443,7 +445,10 @@ export async function reprogramarCita(
   }
 
   const serviciosCita = await database
-    .select({ servicioId: cita_servicios.servicioId })
+    .select({
+      servicioId: cita_servicios.servicioId,
+      duracionMin: cita_servicios.duracionMin,
+    })
     .from(cita_servicios)
     .where(eq(cita_servicios.citaId, cita.id));
 
@@ -464,10 +469,12 @@ export async function reprogramarCita(
     parsed.data.hora,
     barberia.timezone
   );
-  const duracionMin =
-    (new Date(cita.fin).getTime() - new Date(cita.inicio).getTime()) /
-    60_000;
-  const fin = calcularFin(inicio, duracionMin);
+  const duracionMin = serviciosCita.reduce(
+    (total, servicio) => total + servicio.duracionMin,
+    0
+  );
+  const parametros = resolverParametrosBarbero(barberia, barbero);
+  const fin = calcularFin(inicio, duracionMin, parametros.bufferMin);
 
   try {
     const updated = await database.transaction(async (tx) => {

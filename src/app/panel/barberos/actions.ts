@@ -20,6 +20,7 @@ export interface BarberoFormState {
   error?: string;
   fieldErrors?: FieldErrors;
   ok?: boolean;
+  horariosDesalineados?: number;
 }
 
 export interface BarberoAccionState {
@@ -42,6 +43,10 @@ function errorForCode(
       } cita(s) futura(s) confirmada(s). Cancélalas o reasígnalas primero.`;
     case "ULTIMO_BARBERO":
       return "Debe quedar al menos un barbero activo.";
+    case "BUFFER_INVALIDO":
+      return "El descanso debe ser un número entero entre 0 y 60 minutos.";
+    case "PASO_INVALIDO":
+      return "El paso de agenda debe ser 15 o 30 minutos.";
     case "DURACION_INVALIDA":
       return "La duración del servicio debe ser múltiplo del paso de agenda y estar entre 5 y 480 minutos.";
     case "PRECIO_INVALIDO":
@@ -64,6 +69,15 @@ function leerNumero(value: FormDataEntryValue | null, fallback = 0): number {
   return Number(text);
 }
 
+function leerNumeroOpcional(value: FormDataEntryValue | null): number | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) {
+    return null;
+  }
+
+  return Number(text);
+}
+
 export async function crearBarberoAction(
   _previousState: BarberoFormState,
   formData: FormData
@@ -73,6 +87,8 @@ export async function crearBarberoAction(
       context: await getSessionContext(),
       nombre: String(formData.get("nombre") ?? ""),
       orden: leerNumero(formData.get("orden")),
+      bufferMin: leerNumeroOpcional(formData.get("bufferMin")),
+      pasoAgendaMin: leerNumeroOpcional(formData.get("pasoAgendaMin")),
     },
     getDatabase()
   );
@@ -96,6 +112,8 @@ export async function actualizarBarberoAction(
       barberoId: String(formData.get("barberoId") ?? ""),
       nombre: String(formData.get("nombre") ?? ""),
       orden: leerNumero(formData.get("orden")),
+      bufferMin: leerNumeroOpcional(formData.get("bufferMin")),
+      pasoAgendaMin: leerNumeroOpcional(formData.get("pasoAgendaMin")),
     },
     getDatabase()
   );
@@ -105,7 +123,8 @@ export async function actualizarBarberoAction(
   }
 
   revalidatePath("/panel/barberos");
-  return { ok: true };
+  revalidatePath("/panel/horarios");
+  return { ok: true, horariosDesalineados: result.horariosDesalineados };
 }
 
 export async function alternarBarberoAction(
