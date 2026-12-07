@@ -15,6 +15,11 @@ import {
   now as currentTime,
 } from "../../lib/time";
 import type { Database } from "../db";
+import {
+  calcularFin,
+  createBookingRecord,
+  isSlotTakenError,
+} from "../bookings/core";
 import { requireDueno } from "../panel-context";
 import { listCitasAfectadas } from "../queries/agenda";
 import { getBarberiaById } from "../queries/barberias";
@@ -23,8 +28,6 @@ import type { SessionContext } from "../session";
 import { tenantFilter } from "../tenant";
 import { dateSchema, uuidSchema } from "../validation";
 import { cancelBookingByBusiness } from "./cancel";
-import { createCitaRecord } from "./cita-record";
-import { isSlotTakenError } from "./db-errors";
 import type {
   AgendaActionResult,
   CrearBloqueoResult,
@@ -224,10 +227,6 @@ export async function crearCitaManual(
     parsed.data.hora,
     barberia.timezone
   );
-  const fin = new Date(
-    inicio.getTime() +
-      (effective.duracionMin + barberia.bufferMin) * 60_000
-  );
 
   const fueraDeHorario = await estaFueraDeHorario(
     access.barberiaId,
@@ -240,47 +239,37 @@ export async function crearCitaManual(
 
   const notas = parsed.data.notas?.trim() ?? "";
 
-  try {
-    const record = await database.transaction(async (tx) =>
-      createCitaRecord(tx, {
-        barberiaId: access.barberiaId,
-        barberoId: barbero.id,
-        clienteNombre: parsed.data.nombre,
-        telefonoE164: telefono,
-        inicio,
-        fin,
-        origen: "manual",
-        tokenHash: null,
-        notas: notas.length > 0 ? notas : null,
-        totalCentavos: effective.precioCentavos,
-        servicio: {
-          id: effective.servicio.id,
-          nombre: effective.servicio.nombre,
-        },
-        effective,
-        now,
-      })
-    );
+  const record = await createBookingRecord(database, {
+    barberiaId: access.barberiaId,
+    barberoId: barbero.id,
+    clienteNombre: parsed.data.nombre,
+    telefonoE164: telefono,
+    inicio,
+    duracionMin: effective.duracionMin,
+    bufferMin: barberia.bufferMin,
+    origen: "manual",
+    tokenHash: null,
+    notas: notas.length > 0 ? notas : null,
+    effective,
+    now,
+  });
 
-    if (record.kind === "limit") {
-      return { ok: false, code: "ERROR_INTERNO" };
-    }
-
-    return {
-      ok: true,
-      citaId: record.citaId,
-      inicio: record.inicio,
-      fin: record.fin,
-      totalCentavos: record.totalCentavos,
-      barberoId: record.barberoId,
-      fueraDeHorario,
-    };
-  } catch (error) {
-    if (isSlotTakenError(error)) {
+  if (!record.ok) {
+    if (record.code === "SLOT_TOMADO") {
       return { ok: false, code: "SLOT_TOMADO" };
     }
     return { ok: false, code: "ERROR_INTERNO" };
   }
+
+  return {
+    ok: true,
+    citaId: record.citaId,
+    inicio: record.inicio,
+    fin: record.fin,
+    totalCentavos: record.totalCentavos,
+    barberoId: record.barberoId,
+    fueraDeHorario,
+  };
 }
 
 export async function marcarEstadoCita(
@@ -475,9 +464,10 @@ export async function reprogramarCita(
     parsed.data.hora,
     barberia.timezone
   );
-  const duracionMs =
-    new Date(cita.fin).getTime() - new Date(cita.inicio).getTime();
-  const fin = new Date(inicio.getTime() + duracionMs);
+  const duracionMin =
+    (new Date(cita.fin).getTime() - new Date(cita.inicio).getTime()) /
+    60_000;
+  const fin = calcularFin(inicio, duracionMin);
 
   try {
     const updated = await database.transaction(async (tx) => {

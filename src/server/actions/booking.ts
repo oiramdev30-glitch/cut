@@ -11,10 +11,9 @@ import {
   getServicioForBarber,
 } from "../queries/catalog";
 import type { EffectiveService } from "../queries/catalog";
+import { createBookingRecord } from "../bookings/core";
 import { generateToken, hashToken } from "../tokens";
 import { isoUtcSchema, uuidSchema } from "../validation";
-import { createCitaRecord } from "./cita-record";
-import { isSlotTakenError } from "./db-errors";
 import type { CreateBookingResult } from "./types";
 
 const MAX_FUTURE_CONFIRMED = 3;
@@ -74,8 +73,7 @@ export async function createBooking(
     return { ok: false, code: "BARBERIA_NO_ENCONTRADA" };
   }
 
-  const servicio = await getServicio(barberia.id, data.servicioId, database);
-  if (!servicio) {
+  if (!(await getServicio(barberia.id, data.servicioId, database))) {
     return { ok: false, code: "SERVICIO_NO_ENCONTRADO" };
   }
 
@@ -147,48 +145,41 @@ export async function createBooking(
     barberoId: string,
     effective: EffectiveService
   ): Promise<AttemptResult> => {
-    const fin = new Date(
-      startDate.getTime() +
-        (effective.duracionMin + barberia.bufferMin) * 60_000
-    );
+    const record = await createBookingRecord(database, {
+      barberiaId: barberia.id,
+      barberoId,
+      clienteNombre: data.nombre,
+      telefonoE164: telefono,
+      inicio: startDate,
+      duracionMin: effective.duracionMin,
+      bufferMin: barberia.bufferMin,
+      origen: data.origen,
+      tokenHash,
+      effective,
+      now,
+      limiteCitas: MAX_FUTURE_CONFIRMED,
+    });
 
-    try {
-      return await database.transaction(async (tx) => {
-        const record = await createCitaRecord(tx, {
-          barberiaId: barberia.id,
-          barberoId,
-          clienteNombre: data.nombre,
-          telefonoE164: telefono,
-          inicio: startDate,
-          fin,
-          origen: data.origen,
-          tokenHash,
-          totalCentavos: effective.precioCentavos,
-          servicio: { id: servicio.id, nombre: servicio.nombre },
-          effective,
-          now,
-          limiteCitas: MAX_FUTURE_CONFIRMED,
-        });
-
-        if (record.kind === "limit") {
-          return { kind: "limit" };
-        }
-
-        return {
-          kind: "ok",
-          citaId: record.citaId,
-          inicio: record.inicio,
-          fin: record.fin,
-          totalCentavos: record.totalCentavos,
-          barberoId: record.barberoId,
-        };
-      });
-    } catch (error) {
-      if (isSlotTakenError(error)) {
-        return { kind: "slot_taken" };
-      }
-      return { kind: "error" };
+    if (record.ok) {
+      return {
+        kind: "ok",
+        citaId: record.citaId,
+        inicio: record.inicio,
+        fin: record.fin,
+        totalCentavos: record.totalCentavos,
+        barberoId: record.barberoId,
+      };
     }
+
+    if (record.code === "LIMITE_CITAS") {
+      return { kind: "limit" };
+    }
+
+    if (record.code === "SLOT_TOMADO") {
+      return { kind: "slot_taken" };
+    }
+
+    return { kind: "error" };
   };
 
   for (const barberoId of candidateBarberIds) {

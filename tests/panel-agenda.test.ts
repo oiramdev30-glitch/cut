@@ -179,6 +179,44 @@ describe("consultas de agenda", () => {
     const result = await listBloqueosProximos(BARBERIA_A, NOW, db);
     expect(result).toHaveLength(1);
   });
+
+  it("ubica una cita de 23:30 locales en el día local correcto", async () => {
+    const cita = await insertarCita({
+      inicio: "2026-01-16T05:30:00.000Z",
+      fin: "2026-01-16T06:00:00.000Z",
+    });
+
+    const diaLocal = await getAgendaDia(
+      { barberiaId: BARBERIA_A, date: DATE },
+      db
+    );
+    expect(diaLocal?.citas.map((row) => row.id)).toContain(cita.id);
+
+    const diaSiguiente = await getAgendaDia(
+      { barberiaId: BARBERIA_A, date: "2026-01-16" },
+      db
+    );
+    expect(diaSiguiente?.citas.map((row) => row.id)).not.toContain(cita.id);
+  });
+
+  it("incluye una cita que cruza la medianoche local en ambos días", async () => {
+    const cita = await insertarCita({
+      inicio: "2026-01-16T05:30:00.000Z",
+      fin: "2026-01-16T06:30:00.000Z",
+    });
+
+    const diaAnterior = await getAgendaDia(
+      { barberiaId: BARBERIA_A, date: DATE },
+      db
+    );
+    const diaSiguiente = await getAgendaDia(
+      { barberiaId: BARBERIA_A, date: "2026-01-16" },
+      db
+    );
+
+    expect(diaAnterior?.citas.map((row) => row.id)).toContain(cita.id);
+    expect(diaSiguiente?.citas.map((row) => row.id)).toContain(cita.id);
+  });
 });
 
 describe("crear cita manual", () => {
@@ -330,6 +368,81 @@ describe("crear cita manual", () => {
       db
     );
     expect(telefonoMalo).toEqual({ ok: false, code: "TELEFONO_INVALIDO" });
+  });
+
+  it("resuelve tres citas simultáneas con un solo ganador", async () => {
+    const base = {
+      context: CONTEXTO_A,
+      barberoId: BARBERO_A1,
+      servicioId: SERVICIO_CORTE_A,
+      fecha: DATE,
+      hora: "09:00",
+      now: NOW,
+    };
+
+    const resultados = await Promise.all(
+      ["3312345601", "3312345602", "3312345603"].map((telefono, index) =>
+        crearCitaManual(
+          { ...base, nombre: `Cliente ${index}`, telefono },
+          db
+        )
+      )
+    );
+
+    expect(resultados.filter((resultado) => resultado.ok)).toHaveLength(1);
+    expect(
+      resultados.filter(
+        (resultado) => !resultado.ok && resultado.code === "SLOT_TOMADO"
+      )
+    ).toHaveLength(2);
+  });
+
+  it("produce el mismo fin que una reserva web del mismo servicio y barbero", async () => {
+    const web = await createBooking(
+      {
+        slug: "barberia-a",
+        servicioId: SERVICIO_CORTE_A,
+        barberoId: BARBERO_A1,
+        start: START_0900,
+        nombre: "Ana Web",
+        telefono: "3312345678",
+        origen: "web",
+        now: NOW,
+      },
+      db
+    );
+    expect(web.ok).toBe(true);
+
+    if (!web.ok) {
+      return;
+    }
+
+    await db
+      .update(citas)
+      .set({ estado: "cancelada_negocio" })
+      .where(eq(citas.id, web.citaId));
+
+    const manual = await crearCitaManual(
+      {
+        context: CONTEXTO_A,
+        barberoId: BARBERO_A1,
+        servicioId: SERVICIO_CORTE_A,
+        fecha: DATE,
+        hora: "09:00",
+        nombre: "Ana Manual",
+        telefono: "3312345679",
+        now: NOW,
+      },
+      db
+    );
+
+    expect(manual.ok).toBe(true);
+    if (!manual.ok) {
+      return;
+    }
+
+    expect(manual.inicio).toBe(web.inicio);
+    expect(manual.fin).toBe(web.fin);
   });
 });
 
