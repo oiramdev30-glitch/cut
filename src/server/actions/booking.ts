@@ -1,7 +1,5 @@
-import { and, count, eq, gte } from "drizzle-orm";
 import { z } from "zod";
 
-import { cita_servicios, citas, clientes } from "../../db/schema";
 import { normalizeMxPhone } from "../../lib/phone";
 import { now as currentTime, utcToLocal } from "../../lib/time";
 import type { Database } from "../db";
@@ -15,6 +13,8 @@ import {
 import type { EffectiveService } from "../queries/catalog";
 import { generateToken, hashToken } from "../tokens";
 import { isoUtcSchema, uuidSchema } from "../validation";
+import { createCitaRecord } from "./cita-record";
+import { isSlotTakenError } from "./db-errors";
 import type { CreateBookingResult } from "./types";
 
 const MAX_FUTURE_CONFIRMED = 3;
@@ -53,25 +53,6 @@ type AttemptResult =
   | { kind: "slot_taken" }
   | { kind: "limit" }
   | { kind: "error" };
-
-function getRecord(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
-
-function isSlotTakenError(error: unknown): boolean {
-  const cause = getRecord(error)?.cause;
-
-  return [error, cause].some((candidate) => {
-    const record = getRecord(candidate);
-    return (
-      record?.code === "23P01" &&
-      record.constraint_name === "citas_sin_traslape"
-    );
-  });
-}
 
 export async function createBooking(
   input: CreateBookingInput,
@@ -173,65 +154,33 @@ export async function createBooking(
 
     try {
       return await database.transaction(async (tx) => {
-        const [cliente] = await tx
-          .insert(clientes)
-          .values({
-            barberiaId: barberia.id,
-            nombre: data.nombre,
-            telefonoE164: telefono,
-          })
-          .onConflictDoUpdate({
-            target: [clientes.barberiaId, clientes.telefonoE164],
-            set: { nombre: data.nombre },
-          })
-          .returning();
+        const record = await createCitaRecord(tx, {
+          barberiaId: barberia.id,
+          barberoId,
+          clienteNombre: data.nombre,
+          telefonoE164: telefono,
+          inicio: startDate,
+          fin,
+          origen: data.origen,
+          tokenHash,
+          totalCentavos: effective.precioCentavos,
+          servicio: { id: servicio.id, nombre: servicio.nombre },
+          effective,
+          now,
+          limiteCitas: MAX_FUTURE_CONFIRMED,
+        });
 
-        const [futureCount] = await tx
-          .select({ value: count() })
-          .from(citas)
-          .where(
-            and(
-              eq(citas.barberiaId, barberia.id),
-              eq(citas.clienteId, cliente.id),
-              eq(citas.estado, "confirmada"),
-              gte(citas.inicio, now.toISOString())
-            )
-          );
-
-        if (futureCount.value >= MAX_FUTURE_CONFIRMED) {
+        if (record.kind === "limit") {
           return { kind: "limit" };
         }
 
-        const [cita] = await tx
-          .insert(citas)
-          .values({
-            barberiaId: barberia.id,
-            barberoId,
-            clienteId: cliente.id,
-            inicio: startDate.toISOString(),
-            fin: fin.toISOString(),
-            estado: "confirmada",
-            origen: data.origen,
-            tokenHash,
-            totalCentavos: effective.precioCentavos,
-          })
-          .returning();
-
-        await tx.insert(cita_servicios).values({
-          citaId: cita.id,
-          servicioId: servicio.id,
-          nombre: servicio.nombre,
-          duracionMin: effective.duracionMin,
-          precioCentavos: effective.precioCentavos,
-        });
-
         return {
           kind: "ok",
-          citaId: cita.id,
-          inicio: new Date(cita.inicio).toISOString(),
-          fin: new Date(cita.fin).toISOString(),
-          totalCentavos: effective.precioCentavos,
-          barberoId,
+          citaId: record.citaId,
+          inicio: record.inicio,
+          fin: record.fin,
+          totalCentavos: record.totalCentavos,
+          barberoId: record.barberoId,
         };
       });
     } catch (error) {

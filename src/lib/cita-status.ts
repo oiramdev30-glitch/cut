@@ -8,6 +8,8 @@ export function citaEstadoLabel(estado: string | null): string {
       return "Cancelada por la barbería";
     case "completada":
       return "Completada";
+    case "no_asistio":
+      return "No asistió";
     default:
       return "Sin estado";
   }

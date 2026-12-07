@@ -1,3 +1,5 @@
+import type { CitaAfectada } from "../queries/agenda";
+
 export type BookingErrorCode =
   | "DATOS_INVALIDOS"
   | "BARBERIA_NO_ENCONTRADA"
@@ -96,3 +98,29 @@ export type AjustesErrorCode = PanelErrorCode | "TELEFONO_INVALIDO";
 export type AjustesResult =
   | { ok: true }
   | { ok: false; code: AjustesErrorCode };
+
+export type AgendaErrorCode =
+  | PanelErrorCode
+  | "SLOT_TOMADO"
+  | "TRANSICION_INVALIDA"
+  | "TELEFONO_INVALIDO";
+
+export type CrearCitaManualResult =
+  | {
+      ok: true;
+      citaId: string;
+      inicio: string;
+      fin: string;
+      totalCentavos: number;
+      barberoId: string;
+      fueraDeHorario: boolean;
+    }
+  | { ok: false; code: AgendaErrorCode };
+
+export type AgendaActionResult =
+  | { ok: true; citaId?: string; bloqueoId?: string }
+  | { ok: false; code: AgendaErrorCode };
+
+export type CrearBloqueoResult =
+  | { ok: true; bloqueoId: string; citasAfectadas: CitaAfectada[] }
+  | { ok: false; code: AgendaErrorCode };

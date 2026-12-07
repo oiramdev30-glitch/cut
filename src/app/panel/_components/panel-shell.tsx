@@ -8,6 +8,7 @@ import { cerrarSesionAction } from "../actions";
 
 export type PanelSection =
   | "panel"
+  | "agenda"
   | "servicios"
   | "barberos"
   | "horarios"
@@ -16,12 +17,12 @@ export type PanelSection =
 interface NavItem {
   label: string;
   href?: string;
-  section: PanelSection | "agenda";
+  section: PanelSection;
   disabled?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Agenda", section: "agenda", disabled: true },
+  { label: "Agenda", href: "/panel/agenda", section: "agenda" },
   { label: "Servicios", href: "/panel/servicios", section: "servicios" },
   { label: "Barberos", href: "/panel/barberos", section: "barberos" },
   { label: "Horarios", href: "/panel/horarios", section: "horarios" },
