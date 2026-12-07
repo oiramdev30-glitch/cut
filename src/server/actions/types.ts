@@ -152,6 +152,39 @@ export type DesligarBarberoResult =
   | { ok: true; barberoId: string }
   | { ok: false; code: InvitacionErrorCode };
 
+export type AdminErrorCode =
+  | "NO_AUTORIZADO"
+  | "DATOS_INVALIDOS"
+  | "SLUG_RESERVADO"
+  | "SLUG_EN_USO"
+  | "TELEFONO_INVALIDO"
+  | "NO_ENCONTRADO"
+  | "SIN_BARBERO_INICIAL"
+  | "BARBERO_YA_LIGADO"
+  | "ERROR_INTERNO";
+
+export type CrearBarberiaAdminResult =
+  | {
+      ok: true;
+      barberiaId: string;
+      slug: string;
+      token: string;
+      expiraAt: string;
+    }
+  | { ok: false; code: AdminErrorCode };
+
+export type InvitacionDuenoResult =
+  | { ok: true; token: string; expiraAt: string }
+  | { ok: false; code: AdminErrorCode };
+
+export type RevocarInvitacionDuenoResult =
+  | { ok: true; revocadas: number }
+  | { ok: false; code: AdminErrorCode };
+
+export type CambiarEstadoBarberiaResult =
+  | { ok: true; activa: boolean }
+  | { ok: false; code: AdminErrorCode };
+
 export type PerfilBarberoResult =
   | { ok: true; barberoId: string; horariosDesalineados: number }
   | { ok: false; code: BarberoErrorCode };

@@ -12,6 +12,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
 - Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
+- Panel de administración de plataforma en `/admin`: alta de barberías, invitación del dueño, suspensión/reactivación y auditoría de acciones. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
@@ -52,6 +53,7 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
 - Recordatorios automáticos de WhatsApp vía n8n, después de tener clientes reales. La columna `citas.recordatorio_enviado_at` se conserva para ese flujo y el botón manual "Escribir por WhatsApp" sigue disponible.
 - Las invitaciones se comparten por enlace; no hay envío automático por correo ni WhatsApp, ni limpieza programada de invitaciones expiradas.
+- El registro público de dueños por `/panel/nueva` sigue existiendo para compatibilidad; el alta desde `/admin` es el flujo pensado para operar la plataforma.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts`.
 
 ---
@@ -317,3 +319,32 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `2e61d06`.
 
 **Pendientes o deuda:** no hay envío automático de la invitación por correo ni WhatsApp (se comparte el enlace); no hay expiración programada ni limpieza de invitaciones viejas; mantener las pruebas de permisos al agregar acciones nuevas.
+
+---
+
+## Prompt 7.5 - Administración de plataforma
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Terminar el panel de administración de la plataforma para dar de alta barberías sin registro público, generar y revocar el enlace del dueño, suspender/reactivar barberías y dejar auditoría de cada acción.
+
+**Qué se hizo y cómo:**
+
+- Esquema: tablas `admins_plataforma` (un usuario por admin, FK a `usuarios`) y `auditoria` (`admin_id`, `accion`, `barberia_id`, `detalle` JSONB y fecha) con índices, FKs y RLS. Se agregó `rol` al enum de `invitaciones` (`dueno`/`barbero`, default `barbero`) con la migración `0006_absent_the_phantom.sql`, aplicada a `cut` y recreada en `cut_test`.
+- `src/server/admin.ts`: `esAdminPlataforma`, `getAdminContext` y `registrarAuditoria`. El contexto de admin se valida siempre contra la base; nunca por parámetro del cliente.
+- `src/server/actions/admin.ts`: `crearBarberiaAdmin` (barbería + barbero inicial + invitación de dueño en una transacción), `generarInvitacionDueno` (revoca la anterior y crea una nueva), `revocarInvitacionDueno` y `cambiarEstadoBarberia` (suspender/reactivar). Todas escriben en `auditoria`.
+- `aceptarInvitacion` respeta el rol de la invitación: `dueno` crea membresía `rol = 0` y `barbero` mantiene `rol = 1`; el barbero inicial queda vinculado en ambos casos.
+- `src/server/queries/admin.ts`: `listBarberiasAdmin` (estado pendiente/activa/suspendida, barberos activos, citas de los últimos 30 días e invitación pendiente) y `listAuditoriaAdmin` (últimos movimientos con correo del admin y nombre de la barbería).
+- UI `/admin`: guard en `src/app/admin/_lib/require-admin.ts` (sin sesión a `/login?next=/admin`, autenticado sin registro de admin a `/panel`), `AdminShell`, formulario de alta con enlace del dueño, tarjetas por barbería con generar/revocar invitación, suspender/reactivar y enlace a la página pública, y lista de auditoría.
+- `scripts/admin-crear.ts` (`pnpm admin:crear <correo>`) registra como admin a un usuario ya existente en `usuarios`; es idempotente.
+- `src/proxy.ts` protege también `/admin/:path*` con el refresco de sesión.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 7.5 - Administración de plataforma`.
+
+**Pruebas:** `tests/admin.test.ts` con 17 pruebas: detección de admin, alta transaccional, hash del token, slugs reservados/en uso, teléfono, generación y regeneración de invitación del dueño, revocación, suspensión/reactivación, listado con conteos y estados, auditoría y aceptación de la invitación de dueño (`rol = 0`). Total del proyecto: 19 archivos y **261 pruebas passing**.
+
+**Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` sin errores. `/admin` aparece en el build como ruta parcialmente prerenderizada.
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** no hay UI para consultar la auditoría con filtros ni para borrar admins; el alta de administradores sigue siendo por CLI; el registro público `/panel/nueva` no se retiró.

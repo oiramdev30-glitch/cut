@@ -454,8 +454,36 @@
 - Se actualizaron `tests/panel-agenda.test.ts` y `tests/panel-horarios.test.ts` para reflejar que el barbero sí puede operar sobre su propio recurso y que un recurso ajeno devuelve `NO_ENCONTRADO`.
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` sin errores. Total: 18 archivos y **244 pruebas passing**.
 
+## Prompt 7.5 - Administración de plataforma
+
+### Modelo de administrador
+- `admins_plataforma` es una tabla aparte de `membresias`: un admin de plataforma no pertenece a una barbería. Se relaciona 1:1 con `usuarios` mediante un índice único y una FK.
+- El alta de administradores es operativa y fuera de la UI: `pnpm admin:crear <correo>` exige que el usuario ya exista en `usuarios` y hace `onConflictDoNothing`. No hay auto-servicio ni borrado de admins.
+- La autorización se valida en el servidor con `esAdminPlataforma`/`getAdminContext`; el `adminUsuarioId` que reciben las acciones puras se revalida contra la tabla. Las Server Actions de `/admin` usan el usuario de la sesión, nunca un id enviado por el navegador.
+- `/admin` queda protegido por el proxy (refresco de sesión) y por `requireAdmin`: sin sesión redirige a `/login?next=/admin`; con sesión pero sin registro de admin redirige a `/panel` sin revelar datos.
+
+### Alta de barberías e invitación del dueño
+- `crearBarberiaAdmin` crea en una transacción la barbería (zona `America/Mexico_City`, activa), un barbero inicial sin usuario con el nombre de la barbería y una invitación con `rol = "dueno"` para ese barbero.
+- No se crean usuarios desde el servidor: el dueño se registra o inicia sesión con Supabase y acepta el enlace de `/invitacion/[token]`. Es el mismo flujo de invitaciones del Prompt 7, extendido con el rol.
+- `invitaciones.rol` es un enum `dueno`/`barbero` con default `barbero`; `aceptarInvitacion` traduce `dueno` a membresía `rol = 0`. La migración `0006_absent_the_phantom.sql` mantiene compatibles las invitaciones existentes.
+- `generarInvitacionDueno` revoca las invitaciones de dueño vigentes de esa barbería y emite una nueva; así solo hay un enlace válido a la vez. Falla con `SIN_BARBERO_INICIAL` si no hay barbero y con `BARBERO_YA_LIGADO` si el barbero inicial ya tiene usuario.
+- El token se devuelve en claro solo en la respuesta de la acción; en base solo se guarda su SHA-256. La UI muestra el enlace una vez con botón de copiar.
+
+### Estado y auditoría
+- `cambiarEstadoBarberia` alterna `barberias.activa`; una barbería suspendida conserva sus datos y deja de aceptar reservas nuevas porque la página pública solo resuelve barberías activas.
+- `auditoria` guarda `admin_id`, `accion`, `barberia_id` opcional y `detalle` JSONB. Se escribe dentro de la misma transacción que la mutación; si la transacción falla, no queda registro.
+- Acciones auditadas: `barberia.crear`, `barberia.suspender`, `barberia.reactivar`, `invitacion.dueno.generar` e `invitacion.dueno.revocar`.
+- `listBarberiasAdmin` calcula el estado como `suspendida` si `activa = false`, `activa` si ya existe una membresía `rol = 0`, y `pendiente` en caso contrario. La invitación pendiente exige `usada_at` y `revocada_at` nulos y `expira_at > now`.
+- `listAuditoriaAdmin` devuelve los últimos 30 movimientos (máximo 100) con el correo del admin y el nombre de la barbería; no hay filtros ni paginación todavía.
+
+### UI y alcance
+- `/admin` es mobile-first y reutiliza los componentes existentes (`Card`, `Button`, `Input`, `Label`, `Badge`). No se agregó un layout de plataforma separado.
+- El registro público `/panel/nueva` no se retiró para no romper enlaces ni pruebas existentes; el flujo operativo recomendado es crear desde `/admin` y compartir el enlace del dueño.
+- No hay envío automático del enlace del dueño. Se copia y comparte manualmente, igual que las invitaciones de barberos.
+
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
+- Administración de plataforma: filtros/paginación de auditoría, alta de admins desde UI y decisión sobre retirar el registro público de dueños.
 - Envío automático de invitaciones y limpieza de invitaciones expiradas.
 - Después, con clientes reales: recordatorios vía n8n.
 - Callback de confirmación de correo si se activa esa opción en Supabase.

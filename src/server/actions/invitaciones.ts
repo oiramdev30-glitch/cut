@@ -109,6 +109,7 @@ export async function crearInvitacion(
       barberiaId,
       barberoId: barbero.id,
       email: parsed.data.email ?? null,
+      rol: "barbero",
       tokenHash: hashToken(token),
       expiraAt: expiraAt.toISOString(),
       creadaPor: context.usuario.id,
@@ -211,6 +212,7 @@ export async function aceptarInvitacion(
           id: invitaciones.id,
           barberiaId: invitaciones.barberiaId,
           barberoId: invitaciones.barberoId,
+          rol: invitaciones.rol,
           expiraAt: invitaciones.expiraAt,
           usadaAt: invitaciones.usadaAt,
           revocadaAt: invitaciones.revocadaAt,
@@ -265,7 +267,7 @@ export async function aceptarInvitacion(
       await tx.insert(membresias).values({
         barberiaId: invitacion.barberiaId,
         usuarioId: usuario.id,
-        rol: 1,
+        rol: invitacion.rol === "dueno" ? 0 : 1,
       });
 
       const [barberoLigado] = await tx

@@ -8,7 +8,7 @@ import {
   foreignKey,
 } from "drizzle-orm/pg-core";
 
-import { barberias } from "./barberias";
+import { barberias, rolEnum } from "./barberias";
 import { barberos } from "./barberos";
 import { usuarios } from "./usuarios";
 
@@ -19,6 +19,7 @@ export const invitaciones = pgTable(
     barberiaId: uuid("barberia_id").notNull(),
     barberoId: uuid("barbero_id").notNull(),
     email: text("email"),
+    rol: rolEnum("rol").default("barbero").notNull(),
     tokenHash: text("token_hash").notNull(),
     expiraAt: timestamp("expira_at", {
       mode: "string",

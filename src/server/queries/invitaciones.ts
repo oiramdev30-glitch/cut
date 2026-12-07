@@ -9,6 +9,7 @@ export interface InvitacionPendiente {
   barberoId: string;
   barberoNombre: string;
   email: string | null;
+  rol: "dueno" | "barbero";
   expiraAt: string;
   createdAt: string;
 }
@@ -20,6 +21,7 @@ export interface InvitacionVigente {
   barberoId: string;
   barberoNombre: string;
   email: string | null;
+  rol: "dueno" | "barbero";
   expiraAt: string;
 }
 
@@ -34,6 +36,7 @@ export async function listInvitacionesPendientes(
       barberoId: invitaciones.barberoId,
       barberoNombre: barberos.nombre,
       email: invitaciones.email,
+      rol: invitaciones.rol,
       expiraAt: invitaciones.expiraAt,
       createdAt: invitaciones.createdAt,
     })
@@ -77,6 +80,7 @@ export async function getInvitacionPorTokenHash(
       barberoId: invitaciones.barberoId,
       barberoNombre: barberos.nombre,
       email: invitaciones.email,
+      rol: invitaciones.rol,
       expiraAt: invitaciones.expiraAt,
     })
     .from(invitaciones)

@@ -2,6 +2,8 @@ export * from "./barberias";
 export * from "./usuarios";
 export * from "./membresias";
 export * from "./invitaciones";
+export * from "./admins_plataforma";
+export * from "./auditoria";
 export * from "./barberos";
 export * from "./servicios";
 export * from "./barbero_servicios";
