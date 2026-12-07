@@ -383,7 +383,43 @@
 - Reserva web y cita manual del mismo servicio, barbero e inicio producen el mismo `fin`.
 - Total: 15 archivos y **205 pruebas passing**.
 
+## Prompt 6.5 - Buffer y paso por barbero + decisión sobre WhatsApp
+
+### Decisión de producto: WhatsApp
+- Los recordatorios automáticos de WhatsApp quedan cancelados por ahora. No se construyó envío de mensajes, cron ni integración con Meta.
+- Se conserva la columna `citas.recordatorio_enviado_at` para que n8n la use después.
+- Se conserva el botón manual "Escribir por WhatsApp" existente en la confirmación y en la agenda; solo abre WhatsApp con un mensaje prellenado, no automatiza nada.
+- Plan renumerado: Prompt 7 = invitar barberos con su usuario y permisos; Prompt 8 = despliegue (Vercel, Supabase real, Turnstile); después, con clientes reales, recordatorios vía n8n.
+
+### Esquema y migración
+- `barberos.buffer_min` y `barberos.paso_agenda_min` son nullable. Checks: buffer 0–60 y paso 15 o 30. Nulo significa "usar el valor de la barbería".
+- Migración `0004_tidy_marten_broadcloak.sql` generada con `drizzle-kit generate` y aplicada con `pnpm db:migrate` a `cut` y `cut_test`.
+
+### Resolución y cálculo
+- `resolverParametrosBarbero(barberia, barbero)` es una función pura en `src/lib/availability/parameters.ts`; devuelve `{ bufferMin, pasoMin }` con fallback al valor de la barbería.
+- `getAvailability` lo usa para barbero concreto y para `"any"` (cada barbero con su propio paso y buffer).
+- `createBooking` y `crearCitaManual` lo usan a través del núcleo común; el `fin` usa el buffer del barbero elegido y el servidor nunca confía en el cliente.
+- `reprogramarCita` suma las duraciones del snapshot y recalcula `fin` con el buffer del barbero destino.
+
+### Panel y horarios
+- `/panel/barberos` expone ambos campos con "Usar el de la barbería". La acción valida con Zod y devuelve `BUFFER_INVALIDO` o `PASO_INVALIDO` además de los errores existentes.
+- `reemplazarHorarios` valida la alineación con el paso resuelto del barbero.
+- Al cambiar el paso, `actualizarBarbero` devuelve `horariosDesalineados` (conteo) sin borrar ni modificar horarios. La UI muestra el aviso.
+
+### Ambigüedades resueltas
+- La reprogramación no conserva el `fin - inicio` anterior: recalcula con las duraciones del snapshot y el buffer del barbero nuevo, porque el buffer es una propiedad del barbero elegido.
+- El aviso `horariosDesalineados` se calcula al actualizar un barbero. Cambiar el paso de la barbería en Ajustes no borra horarios ni emite ese aviso; queda anotado como deuda.
+- El campo desalineado se cuenta por fila de `horarios_trabajo` cuyo inicio o fin no es múltiplo del paso resuelto.
+
+### Pruebas y evidencia
+- `tests/barbero-parametros.test.ts`: 11 pruebas de disponibilidad con buffers distintos, `"any"`, `fin` de reserva/manual/reprogramación, fallback, rangos, aislamiento y permisos.
+- `tests/panel-horarios.test.ts`: 2 pruebas nuevas de alineación con paso resuelto y aviso de horarios desalineados.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build`: sin errores.
+- Total: 16 archivos y **218 pruebas passing**.
+
 ## Próximos pasos pendientes
+- Prompt 7: invitar barberos con su usuario y permisos.
+- Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
+- Después, con clientes reales: recordatorios vía n8n.
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
-- Notificaciones automáticas por WhatsApp al crear, reprogramar o cancelar citas.

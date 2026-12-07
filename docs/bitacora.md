@@ -13,6 +13,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Agenda del dueño en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
+- Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
 - Aislamiento multi-tenant en consultas y acciones mediante `src/server/tenant.ts`.
 - Pruebas de integración contra PostgreSQL en Docker, con base `cut_test` recreada en cada corrida.
 
@@ -47,6 +48,7 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
+- Recordatorios automáticos de WhatsApp vía n8n, después de tener clientes reales. La columna `citas.recordatorio_enviado_at` se conserva para ese flujo y el botón manual "Escribir por WhatsApp" sigue disponible.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones.
 
 ---
@@ -258,3 +260,28 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `f780f0b`.
 
 **Pendientes o deuda:** mantener el núcleo como único punto de inserción de citas y snapshots al agregar flujos nuevos.
+
+---
+
+## Prompt 6.5 - Buffer y paso de agenda por barbero + decisión sobre WhatsApp
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Cancelar por ahora los recordatorios de WhatsApp (se automatizarán después con n8n) sin quitar la columna `recordatorio_enviado_at` ni el botón manual, y permitir buffer y paso de agenda por barbero con migración, resolución compartida, panel, validación de horarios y pruebas.
+
+**Qué se hizo y cómo:**
+
+- Producto: los recordatorios automáticos quedan cancelados; no se agregó envío de mensajes, cron ni integración con Meta. Se conservan `citas.recordatorio_enviado_at` y los botones manuales "Escribir por WhatsApp" de confirmación y agenda.
+- Esquema: `barberos.buffer_min` (nullable, 0–60) y `barberos.paso_agenda_min` (nullable, 15 o 30) con checks `barberos_buffer_min_rango` y `barberos_paso_agenda_min_valor`. Migración `0004_tidy_marten_broadcloak.sql` generada con `drizzle-kit` y aplicada en `cut` y `cut_test`.
+- `src/lib/availability/parameters.ts`: `resolverParametrosBarbero(barberia, barbero)` devuelve `{ bufferMin, pasoMin }` usando el valor del barbero si existe y, si es nulo, el de la barbería.
+- Uso del resolver: `getAvailability` (incluido `"any"`, cada barbero con sus parámetros), `createBooking`, `crearCitaManual` y `reprogramarCita`. El `fin` se recalcula en servidor con el buffer del barbero; en reprogramación se suman las duraciones del snapshot y se agrega el buffer del barbero destino.
+- Panel: campos opcionales "Descanso entre cortes (min)" y "Paso de agenda (min)" con opción "Usar el de la barbería". Validación Zod con errores `BUFFER_INVALIDO` y `PASO_INVALIDO`; se mantiene el filtro por tenant y el rol `dueno`.
+- Horarios: la alineación usa el paso resuelto del barbero. Al actualizar el paso, `actualizarBarbero` reporta `horariosDesalineados` sin borrar horarios; la UI muestra el aviso.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 6.5 - Buffer y paso por barbero + decisión sobre WhatsApp`.
+
+**Pruebas:** 13 pruebas nuevas (11 en `tests/barbero-parametros.test.ts` y 2 en `tests/panel-horarios.test.ts`). Cubren buffers distintos con citas existentes, `"any"`, `fin` de reserva/manual/reprogramación, citas existentes intactas, fallback a la barbería, rangos inválidos, aislamiento, permisos y horarios desalineados. Total: 16 archivos y **218 pruebas passing** (las 205 previas siguen pasando).
+
+**Commit(s):** `d40771a`.
+
+**Pendientes o deuda:** recordatorios vía n8n cuando haya clientes reales; el aviso de horarios desalineados se reporta al cambiar el paso del barbero, no al cambiar el paso de la barbería en Ajustes.
