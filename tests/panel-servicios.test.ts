@@ -277,6 +277,30 @@ describe("servicios del panel", () => {
       )
     ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
 
+    expect(
+      await alternarServicioActivo(
+        { context: CONTEXTO_B, servicioId: SERVICIO_CORTE_A },
+        db
+      )
+    ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
+
+    expect(
+      await restaurarServicio(
+        { context: CONTEXTO_B, servicioId: SERVICIO_CORTE_A },
+        db
+      )
+    ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
+
+    const [ajeno] = await db
+      .select()
+      .from(servicios)
+      .where(eq(servicios.id, SERVICIO_CORTE_A));
+    expect(ajeno).toMatchObject({
+      barberiaId: BARBERIA_A,
+      activo: true,
+      archivedAt: null,
+    });
+
     const listaB = await listServiciosPanel(BARBERIA_B, db);
     expect(listaB.every((row) => row.barberiaId === BARBERIA_B)).toBe(true);
     expect(listaB.map((row) => row.id)).not.toContain(SERVICIO_CORTE_A);

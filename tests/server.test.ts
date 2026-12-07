@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { citas } from "../src/db/schema";
+import { barberos, citas } from "../src/db/schema";
 import {
   cancelBookingByBusiness,
   cancelBookingByToken,
@@ -140,6 +140,26 @@ describe("catálogo por tenant", () => {
     expect((await listBarberos(BARBERIA_A, db)).map((b) => b.id)).toEqual([
       BARBERO_A1,
     ]);
+  });
+
+  it("excluye barberos desactivados aunque no estén archivados", async () => {
+    await db.execute(
+      sql`UPDATE barberos SET activo = false WHERE id = ${BARBERO_A2}`
+    );
+
+    expect((await listBarberos(BARBERIA_A, db)).map((b) => b.id)).toEqual([
+      BARBERO_A1,
+    ]);
+
+    const [desactivado] = await db
+      .select()
+      .from(barberos)
+      .where(eq(barberos.id, BARBERO_A2));
+    expect(desactivado).toMatchObject({
+      barberiaId: BARBERIA_A,
+      activo: false,
+      archivedAt: null,
+    });
   });
 
   it("agrupa los barberos activos por servicio", async () => {

@@ -293,6 +293,20 @@ describe("barberos del panel", () => {
     ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
 
     expect(
+      await alternarBarberoActivo(
+        { context: CONTEXTO_B, barberoId: BARBERO_A1, now: NOW },
+        db
+      )
+    ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
+
+    expect(
+      await restaurarBarbero(
+        { context: CONTEXTO_B, barberoId: BARBERO_A1 },
+        db
+      )
+    ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
+
+    expect(
       await asignarServiciosBarbero(
         {
           context: CONTEXTO_B,

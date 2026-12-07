@@ -3,16 +3,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { citas } from "../src/db/schema";
 import type { Intervalo } from "../src/lib/schedule";
-import {
-  copiarHorariosDesdeBarbero,
-  reemplazarHorarios,
-} from "../src/server/actions/horarios";
+import { reemplazarHorarios } from "../src/server/actions/horarios";
 import { getAvailability } from "../src/server/queries/availability";
 import { listHorariosBarbero } from "../src/server/queries/panel";
 import {
   BARBERIA_A,
+  BARBERIA_B,
   BARBERO_A1,
-  BARBERO_A2,
   BARBERO_B1,
   DATE,
   NOW,
@@ -203,58 +200,21 @@ describe("horarios del panel", () => {
     ).toHaveLength(0);
   });
 
-  it("copia la semana completa desde otro barbero", async () => {
-    const origen = await reemplazarHorarios(
-      {
-        context: CONTEXTO_A,
-        barberoId: BARBERO_A2,
-        dias: semana({ 4: [{ inicio: "10:00", fin: "12:00" }] }),
-        now: NOW,
-      },
-      db
-    );
-    expect(origen.ok).toBe(true);
-
-    const copia = await copiarHorariosDesdeBarbero(
-      {
-        context: CONTEXTO_A,
-        barberoDestinoId: BARBERO_A1,
-        barberoOrigenId: BARBERO_A2,
-        now: NOW,
-      },
-      db
-    );
-    expect(copia.ok).toBe(true);
-
-    const destino = await listHorariosBarbero(BARBERIA_A, BARBERO_A1, db);
-    expect(destino).toHaveLength(1);
-    expect(destino[0]).toMatchObject({
-      diaSemana: 4,
-      horaInicio: "10:00",
-      horaFin: "12:00",
-    });
-
+  it("rechaza copiar horarios a un barbero destino de otra barbería", async () => {
     expect(
-      await copiarHorariosDesdeBarbero(
+      await reemplazarHorarios(
         {
           context: CONTEXTO_A,
-          barberoDestinoId: BARBERO_A1,
-          barberoOrigenId: BARBERO_B1,
+          barberoId: BARBERO_B1,
+          dias: semana({ 4: [{ inicio: "09:00", fin: "10:00" }] }),
+          now: NOW,
         },
         db
       )
     ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
 
-    expect(
-      await copiarHorariosDesdeBarbero(
-        {
-          context: CONTEXTO_A,
-          barberoDestinoId: BARBERO_A1,
-          barberoOrigenId: BARBERO_A1,
-        },
-        db
-      )
-    ).toEqual({ ok: false, code: "DATOS_INVALIDOS" });
+    const destino = await listHorariosBarbero(BARBERIA_B, BARBERO_B1, db);
+    expect(destino).toHaveLength(6);
   });
 
   it("rechaza escrituras a usuarios sin rol de dueño", async () => {

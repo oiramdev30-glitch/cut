@@ -288,7 +288,7 @@
 - `src/lib/schedule.ts` centraliza el formato `HH:mm`, la conversión a minutos, la alineación al paso y la detección de traslapes. Los intervalos son semiabiertos y no cruzan medianoche.
 - `reemplazarHorarios` valida los siete días recibidos (día único, horas válidas, fin > inicio, sin traslapes, alineados) y reemplaza la semana del barbero en una transacción. Los horarios globales (`barbero_id IS NULL`) no se tocan.
 - Después de guardar calcula `citasFueraDeHorario`: citas `confirmada` futuras cuya hora local no cabe completa en ningún intervalo del nuevo horario. **No cancela citas**; solo reporta el conteo para que el dueño las revise.
-- `copiarHorariosDesdeBarbero` copia la semana completa de otro barbero del mismo tenant y reutiliza la misma validación/transacción.
+- La copia de la semana desde otro barbero se hace en el cliente con los datos ya cargados en `horariosPorBarbero` y se persiste con `reemplazarHorarios`. La antigua acción `copiarHorariosDesdeBarbero` se eliminó por ser código muerto: ninguna pantalla la usaba.
 - La prueba de integración demuestra que `getAvailability` cambia inmediatamente después de guardar: con jueves 10:00–12:00 y servicio de 30 min devuelve exactamente 16:00, 16:30, 17:00 y 17:30 UTC.
 - La UI permite agregar/quitar intervalos por día, copiar un día a todos los días y copiar la semana de otro barbero antes de guardar.
 
@@ -306,10 +306,10 @@
 - `tests/money-schedule.test.ts`: 18 pruebas puras de montos y validación de horarios.
 - `tests/panel-servicios.test.ts`: 7 pruebas de alta, auto-asignación, validaciones, snapshot inmutable, archivo/restauración, aislamiento y permisos.
 - `tests/panel-barberos.test.ts`: 7 pruebas de CRUD, último barbero, citas futuras, overrides, aislamiento y permisos.
-- `tests/panel-horarios.test.ts`: 6 pruebas de reemplazo semanal, validaciones, disponibilidad inmediata, citas fuera de horario, aislamiento, copia y permisos.
+- `tests/panel-horarios.test.ts`: 6 pruebas de reemplazo semanal, validaciones, disponibilidad inmediata, citas fuera de horario, aislamiento (incluido barbero destino ajeno) y permisos.
 - `tests/panel-ajustes.test.ts`: 5 pruebas de ajustes, rangos, teléfono, aislamiento, permisos y primeros pasos.
 - `pnpm typecheck` y `pnpm lint`: sin errores.
-- `pnpm test`: 14 archivos, **178 pruebas passing** (135 previas + 43 nuevas).
+- `pnpm test`: 14 archivos, **179 pruebas passing**.
 - `pnpm build`: compila con Next 16.5.0 y agrega `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes` como rutas parcialmente prerenderizadas.
 
 ## Próximos pasos pendientes

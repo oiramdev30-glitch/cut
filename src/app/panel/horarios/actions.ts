@@ -3,10 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import type { Intervalo } from "@/lib/schedule";
-import {
-  copiarHorariosDesdeBarbero,
-  reemplazarHorarios,
-} from "@/server/actions/horarios";
+import { reemplazarHorarios } from "@/server/actions/horarios";
 import type { HorarioErrorCode } from "@/server/actions/types";
 import { getDatabase } from "@/server/db";
 import { getSessionContext } from "@/server/session";
@@ -54,32 +51,6 @@ export async function guardarHorariosAction(
       context: await getSessionContext(),
       barberoId,
       dias,
-    },
-    getDatabase()
-  );
-
-  if (!result.ok) {
-    return { ok: false, error: errorForCode(result.code) };
-  }
-
-  revalidatePath("/panel/horarios");
-  revalidatePath("/panel");
-
-  return {
-    ok: true,
-    citasFueraDeHorario: result.citasFueraDeHorario,
-  };
-}
-
-export async function copiarHorariosAction(
-  barberoDestinoId: string,
-  barberoOrigenId: string
-): Promise<GuardarHorariosState> {
-  const result = await copiarHorariosDesdeBarbero(
-    {
-      context: await getSessionContext(),
-      barberoDestinoId,
-      barberoOrigenId,
     },
     getDatabase()
   );

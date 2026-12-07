@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull } from "drizzle-orm";
+import { and, eq, gte, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { barberos, citas, horarios_trabajo } from "../../db/schema";
@@ -33,13 +33,6 @@ export interface ReemplazarHorariosInput {
   context: SessionContext | null;
   barberoId: string;
   dias: DiaHorarioInput[];
-  now?: Date;
-}
-
-export interface CopiarHorariosInput {
-  context: SessionContext | null;
-  barberoDestinoId: string;
-  barberoOrigenId: string;
   now?: Date;
 }
 
@@ -210,73 +203,3 @@ export async function reemplazarHorarios(
   return { ok: true, citasFueraDeHorario };
 }
 
-export async function copiarHorariosDesdeBarbero(
-  input: CopiarHorariosInput,
-  database: Database
-): Promise<HorarioResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
-  }
-
-  const uuid = z.string().uuid();
-  if (
-    !uuid.safeParse(input.barberoDestinoId).success ||
-    !uuid.safeParse(input.barberoOrigenId).success
-  ) {
-    return { ok: false, code: "DATOS_INVALIDOS" };
-  }
-
-  if (input.barberoDestinoId === input.barberoOrigenId) {
-    return { ok: false, code: "DATOS_INVALIDOS" };
-  }
-
-  const [origen] = await database
-    .select({ id: barberos.id })
-    .from(barberos)
-    .where(
-      tenantFilter(
-        access.barberiaId,
-        barberos.barberiaId,
-        eq(barberos.id, input.barberoOrigenId)
-      )
-    )
-    .limit(1);
-
-  if (!origen) {
-    return { ok: false, code: "NO_ENCONTRADO" };
-  }
-
-  const filas = await database
-    .select()
-    .from(horarios_trabajo)
-    .where(
-      tenantFilter(
-        access.barberiaId,
-        horarios_trabajo.barberiaId,
-        eq(horarios_trabajo.barberoId, origen.id)
-      )
-    )
-    .orderBy(asc(horarios_trabajo.diaSemana), asc(horarios_trabajo.horaInicio));
-
-  const dias: DiaHorarioInput[] = [];
-
-  for (let diaSemana = 0; diaSemana <= 6; diaSemana += 1) {
-    dias.push({
-      diaSemana,
-      intervalos: filas
-        .filter((fila) => fila.diaSemana === diaSemana)
-        .map((fila) => ({ inicio: fila.horaInicio, fin: fila.horaFin })),
-    });
-  }
-
-  return reemplazarHorarios(
-    {
-      context: input.context,
-      barberoId: input.barberoDestinoId,
-      dias,
-      now: input.now,
-    },
-    database
-  );
-}
