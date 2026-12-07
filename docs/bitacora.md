@@ -345,6 +345,6 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 
 **Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` sin errores. `/admin` aparece en el build como ruta parcialmente prerenderizada.
 
-**Commit(s):** pendiente.
+**Commit(s):** `5839a53`.
 
 **Pendientes o deuda:** no hay UI para consultar la auditoría con filtros ni para borrar admins; el alta de administradores sigue siendo por CLI; el registro público `/panel/nueva` no se retiró.
