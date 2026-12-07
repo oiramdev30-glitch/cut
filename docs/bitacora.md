@@ -12,6 +12,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
 - Agenda del dueño en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
+- Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Aislamiento multi-tenant en consultas y acciones mediante `src/server/tenant.ts`.
 - Pruebas de integración contra PostgreSQL en Docker, con base `cut_test` recreada en cada corrida.
 
@@ -234,3 +235,26 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `decf174` (agenda del panel).
 
 **Pendientes o deuda:** las notificaciones por WhatsApp al crear/reprogramar/cancelar siguen siendo manuales; no hay reprogramación desde la página pública; mantener las pruebas de aislamiento al agregar nuevas acciones.
+
+---
+
+## Corrección previa al Prompt 6.5 - Unificación de creación de citas
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Auditar qué módulos insertan citas, snapshots y clientes, unificar la lógica compartida entre reserva web y cita manual, y completar pruebas de agenda (medianoche local, concurrencia y equivalencia de `fin`).
+
+**Qué se hizo y cómo:**
+
+- Auditoría: `git grep -n "insert(citas)\|insert(citaServicios)\|insert(clientes)" -- src/server` mostró únicamente `src/server/actions/cita-record.ts`; el snapshot se inserta con `insert(cita_servicios)`. Ningún otro archivo insertaba citas, clientes ni snapshots. `createBooking` y `crearCitaManual` ya llamaban a `createCitaRecord`, pero duplicaban el cálculo de `fin` (duración + buffer) y el manejo del error de traslape.
+- Nuevo `src/server/bookings/core.ts` (TypeScript puro de servidor) con `createBookingRecord` y `calcularFin`: upsert de cliente por teléfono, `fin = inicio + duración + buffer`, total desde el precio efectivo, inserción de cita y snapshot en `cita_servicios`, y traducción de `23P01`/`citas_sin_traslape` a `SLOT_TOMADO`. También concentra `isSlotTakenError`.
+- `createBooking` conserva fuera del núcleo la validación de slot, el token y el límite de 3 citas. `crearCitaManual` conserva la validación de rol/tenant, el aviso `fueraDeHorario` y no genera token. `reprogramarCita` usa `calcularFin` conservando la duración original.
+- Se eliminaron `src/server/actions/cita-record.ts` y `src/server/actions/db-errors.ts` al quedar sin uso.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Corrección previa al 6.5 - Creación de citas`. El núcleo no recibe token, límite ni horario; cada flujo aplica sus reglas propias antes o después.
+
+**Pruebas:** 4 pruebas nuevas en `tests/panel-agenda.test.ts`: cita 23:30 local (05:30 UTC del día siguiente) en el día local correcto y no en el siguiente; cita que cruza medianoche en ambos días; 3 `crearCitaManual` simultáneas = 1 `ok` y 2 `SLOT_TOMADO`; misma `fin` entre reserva web y manual del mismo servicio y barbero. Total: 15 archivos y **205 pruebas passing** (las 201 previas siguen pasando).
+
+**Commit(s):** `f780f0b`.
+
+**Pendientes o deuda:** mantener el núcleo como único punto de inserción de citas y snapshots al agregar flujos nuevos.

@@ -318,7 +318,7 @@
 - `/panel` deja de ser la pantalla de primeros pasos y redirige a `/panel/agenda`, preservando `?creada=<slug>` para el aviso de barbería recién creada.
 - La agenda vive en `src/app/panel/agenda/` con un `page.tsx` de servidor y componentes cliente para las interacciones.
 - La lógica de negocio sigue en `src/server/actions/agenda.ts` y `src/server/queries/agenda.ts`; los componentes cliente solo recogen datos y llaman Server Actions.
-- Se reutiliza la creación transaccional de citas: `createCitaRecord` y `isSlotTakenError` se extrajeron para compartirlos entre reserva pública y cita manual.
+- La creación transaccional de citas se centraliza en `src/server/bookings/core.ts` (`createBookingRecord`, `calcularFin` e `isSlotTakenError`), compartido por reserva pública, cita manual y cálculo de `fin` de la reprogramación.
 
 ### Consultas
 - `getAgendaDia` devuelve citas y bloqueos que tocan el día local `[inicio, fin)`, ordenados por inicio. Filtra siempre por `barberiaId`; si se pide un `barberoId` de otra barbería devuelve `null`.
@@ -363,6 +363,25 @@
 
 ### Alcance
 - No se agregaron notificaciones automáticas por WhatsApp, reprogramación pública ni recordatorios. Los bloqueos no cancelan citas automáticamente.
+
+## Corrección previa al 6.5 - Creación de citas
+
+### Núcleo compartido
+- `src/server/bookings/core.ts` es el único punto que inserta en `clientes`, `citas` y `cita_servicios`. `createBookingRecord` hace el upsert del cliente por `(barberiaId, telefonoE164)`, calcula `fin = inicio + duración efectiva + buffer`, toma el total del precio efectivo, inserta la cita y el snapshot, y traduce la violación `23P01` de `citas_sin_traslape` a `SLOT_TOMADO`.
+- `calcularFin(inicio, duracionMin, bufferMin)` concentra la regla de `fin`. La reserva pública y la cita manual pasan duración + buffer; la reprogramación pasa la duración original sin buffer porque el fin previo ya lo incluía.
+- `isSlotTakenError` vive también en el núcleo; se eliminaron `src/server/actions/cita-record.ts` y `src/server/actions/db-errors.ts`.
+
+### Diferencias que quedan fuera
+- `createBooking` conserva la validación de slot, el token y el límite de 3 citas futuras por cliente.
+- `crearCitaManual` conserva la autorización de dueño, la validación de barbero/servicio del tenant, el aviso `fueraDeHorario` y no genera token. Puede ignorar antelación, horario y bloqueos.
+- La constraint de exclusión sigue siendo la garantía final de concurrencia: tres citas manuales simultáneas al mismo hueco dejan exactamente un ganador y dos `SLOT_TOMADO`.
+
+### Pruebas agregadas
+- `getAgendaDia` ubica una cita de 23:30 locales (05:30 UTC del día siguiente) en el día local correcto y no en el siguiente.
+- Una cita que cruza la medianoche local aparece en ambos días.
+- Tres `crearCitaManual` concurrentes comparten hueco: 1 `ok` y 2 `SLOT_TOMADO`.
+- Reserva web y cita manual del mismo servicio, barbero e inicio producen el mismo `fin`.
+- Total: 15 archivos y **205 pruebas passing**.
 
 ## Próximos pasos pendientes
 - Callback de confirmación de correo si se activa esa opción en Supabase.
