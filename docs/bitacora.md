@@ -1,0 +1,208 @@
+# Bitácora del proyecto
+
+Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones, consultar `docs/decisiones.md`.
+
+## Estado actual
+
+### Qué funciona
+
+- Página pública de reservas por barbería en `/[slug]`, con selección de servicio, barbero, fecha y hora, confirmación y token de cancelación.
+- Página de cancelación por token en `/cancelar/[token]`.
+- Autenticación con Supabase (registro, login, logout) y alta de barbería.
+- Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
+- Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
+- Aislamiento multi-tenant en consultas y acciones mediante `src/server/tenant.ts`.
+- Pruebas de integración contra PostgreSQL en Docker, con base `cut_test` recreada en cada corrida.
+
+### Comandos para levantar el proyecto
+
+```powershell
+docker compose up -d
+pnpm install
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+Verificación antes de cerrar una tarea:
+
+```powershell
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```
+
+### Variables de entorno
+
+Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
+
+- `DATABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+### Pendientes conocidos
+
+- Agenda del dueño: vista de citas, bloqueos y cancelación por negocio.
+- Callback de confirmación de correo si se activa esa opción en Supabase.
+- Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
+- Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones.
+
+---
+
+## Prompt 0 - Cimientos y base de datos
+
+**Fecha:** 2026-12-04
+
+**Qué se pidió:** Crear los cimientos del proyecto: Next.js, Tailwind, esquema de base de datos, migraciones, utilidades compartidas y pruebas de integridad. Dejar lista la base multi-tenant para los siguientes prompts.
+
+**Qué se hizo y cómo:**
+
+- Scaffold inicial con Next.js 16.5.0, React 19, TypeScript, Tailwind v4 y componentes shadcn/ui (`button`).
+- Esquema Drizzle con 11 tablas en `src/db/schema/`: `barberias`, `usuarios`, `membresias`, `barberos`, `servicios`, `barbero_servicios`, `horarios_trabajo`, `bloqueos`, `clientes`, `citas` y `cita_servicios`.
+- Migraciones en `src/db/migrations/`:
+  - `0000_flippant_masked_marvel.sql`: creación de tablas.
+  - `0001_anti_doble_reserva.sql`: extensión `btree_gist`, constraint `citas_sin_traslape` y RLS en las 11 tablas.
+  - `0002_misty_rick_jones.sql`: unicidad de teléfono por barbería.
+  - `0003_pale_blazing_skull.sql`: auditoría de uniques, checks, PK compuesta, índices y FKs compuestas de tenant.
+- Utilidades: `src/lib/phone.ts` para normalizar WhatsApp mexicano y `src/lib/time.ts` con `date-fns-tz` para conversiones local/UTC.
+- `src/server/tenant.ts` con `tenantFilter` como filtro base de aislamiento.
+- Docker Compose con PostgreSQL 16 en el puerto 5433 y base de pruebas `cut_test`.
+- Pruebas de integración de constraints, concurrencia, FKs multi-tenant y conversión de zona horaria.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 0 (Cimientos)`. Las fechas usan `timestamptz`; la conversión de zona horaria pasa solo por `src/lib/time.ts`; la constraint de exclusión es la garantía final contra doble reserva.
+
+**Pruebas:** 2 archivos, 37 pruebas passing (13 de teléfono, 9 de zona horaria y 15 de integración).
+
+**Commit(s):** `bc1a087` (estructura inicial), `78a701e` (esquema, migraciones y pruebas).
+
+**Pendientes o deuda:** todavía sin autenticación, panel, página pública ni motor de disponibilidad.
+
+---
+
+## Prompt 1 - Motor de disponibilidad
+
+**Fecha:** 2026-12-04
+
+**Qué se pidió:** Implementar el cálculo puro de horarios disponibles para uno o varios barberos, con pasos de agenda, buffer, antelación, anticipación máxima, bloqueos y citas existentes. Sin acceso a base de datos ni reloj.
+
+**Qué se hizo y cómo:**
+
+- `src/lib/availability/availability.ts`: `getAvailableSlots` calcula inicios de slot con intervalos semiabiertos `[inicio, fin)`.
+- `src/lib/availability/any-barber.ts`: `getAvailableSlotsForBarbers` une slots por instante y `pickBarber` elige al barbero con menor carga respetando el orden.
+- `src/lib/availability/types.ts` e `index.ts`: contrato tipado del motor.
+- Reglas implementadas: fecha pasada devuelve `[]`; sin horarios devuelve `[]`; servicio debe caber en el intervalo; el buffer se aplica al slot candidato; se excluyen bloqueos y citas; `now` es inyectable.
+- Limpieza: se dejó de trackear `.env.local` y se ajustó `.gitignore` para ignorar `.env*` salvo `.env.example`.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 1 - Motor de disponibilidad`. El buffer se aplica al slot candidato porque el `end` de las citas existentes ya lo incluye.
+
+**Pruebas:** 21 pruebas nuevas; total del proyecto 58 passing. Cubren día normal, descansos, bloqueos, citas, bordes, buffer, servicio largo, mínimo de antelación, anticipación máxima, México, DST de Nueva York, validación, inmutabilidad, “cualquier barbero” y propiedad aleatoria con semilla fija.
+
+**Commit(s):** `c6b6eaa` (motor), `3a8448d` (dejar de trackear `.env.local`).
+
+**Pendientes o deuda:** el motor todavía no está conectado a consultas ni pantallas.
+
+---
+
+## Prompt 2 - Capa de servidor
+
+**Fecha:** 2026-12-04
+
+**Qué se pidió:** Construir la capa de servidor: consultas por tenant, cálculo de disponibilidad desde base de datos, creación de reservas, cancelación por token y por negocio, tokens, seed y pruebas de integración.
+
+**Qué se hizo y cómo:**
+
+- `src/server/db.ts`: tipo `Database` y `getDatabase()` lazy con `postgres-js` y Drizzle.
+- `src/server/queries/`: `barberias.ts`, `catalog.ts`, `day.ts` y `availability.ts`.
+- `src/server/actions/`: `booking.ts` con `createBooking`, `cancel.ts` con cancelación por token/negocio, `tokens.ts` con token aleatorio y hash SHA-256, y `types.ts` con errores discriminados.
+- `scripts/seed.ts`: seed idempotente de una barbería demo.
+- `tests/helpers/server-fixtures.ts`: barberías A/B, barberos, servicios, overrides y horarios.
+- `tests/server.test.ts`: integración de consultas, disponibilidad, reservas, límites, tokens, concurrencia y cancelación.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 2 - Capa de servidor`. Todas las consultas de negocio reciben `barberiaId` y filtran con `tenantFilter`; el token se guarda solo como hash.
+
+**Pruebas:** 27 pruebas nuevas; total del proyecto 85 passing.
+
+**Commit(s):** `e6a7031`.
+
+**Pendientes o deuda:** sin autenticación, panel ni pantallas públicas.
+
+---
+
+## Prompt 3 - Página pública de reservas y cancelación
+
+**Fecha:** 2026-12-04
+
+**Qué se pidió:** Implementar la página pública `/[slug]`, el flujo de reserva, la confirmación con token y la cancelación por token. Incluir protección anti-abuso y componentes UI.
+
+**Qué se hizo y cómo:**
+
+- `src/app/(public)/[slug]/page.tsx`: resuelve la barbería por slug y carga servicios y barberos.
+- `src/app/(public)/[slug]/booking-flow.tsx`: flujo cliente por pasos (servicio, barbero, fecha, hora, datos y confirmación).
+- `src/app/(public)/[slug]/cita/confirmada/page.tsx`: confirmación con cookie `httpOnly` del token.
+- `src/app/cancelar/[token]/page.tsx` y `cancel-form.tsx`: cancelación en dos pasos.
+- Utilidades: `booking-dates.ts`, `booking-errors.ts`, `booking-types.ts`, `format.ts`, `honeypot.ts`, `rate-limit.ts`, `whatsapp.ts` y `cita-status.ts`.
+- Componentes UI adicionales: `card`, `input` y `label`.
+- Rate limiting en memoria y honeypot para reservas.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 3 - Página pública de reservas y cancelación`. El token viaja en cookie `httpOnly`; `/cancelar/[token]` es la única búsqueda global por token y el resto filtra por tenant.
+
+**Pruebas:** 21 pruebas nuevas; total del proyecto 106 passing. Cubren formato MXN, tira de fechas, honeypot, WhatsApp, rate limit, estados de cita y consultas por token con aislamiento.
+
+**Commit(s):** `342e5fe` (componentes y consultas), `6937c65` (flujo completo).
+
+**Pendientes o deuda:** rate limiting en memoria no sirve para múltiples instancias; no hay autenticación ni panel.
+
+---
+
+## Prompt 4 - Autenticación y alta de barbería
+
+**Fecha:** 2026-12-04
+
+**Qué se pidió:** Agregar autenticación con Supabase, sesión de servidor, protección de `/panel`, registro, login, logout y creación de barbería con membresía de dueño.
+
+**Qué se hizo y cómo:**
+
+- `src/lib/supabase/`: cliente de navegador, cliente de servidor y refresco de sesión en proxy.
+- `src/proxy.ts`: protección de `/panel/:path*`; Next 16 usa “proxy” en lugar de middleware.
+- `src/server/session.ts`: `getSessionUser`, `getMembresia` y `getSessionContext`, con `barberiaId` y `rol` resueltos en servidor.
+- `src/app/login`, `src/app/registro` y `src/app/panel/actions.ts`: login, registro y logout con Server Actions.
+- `src/app/panel/nueva`: formulario de alta de barbería.
+- `src/server/actions/barberia.ts`: `crearBarberia` transaccional con barbería, membresía `dueno` y primer barbero.
+- `src/lib/slug.ts`: normalización, límites y lista de slugs reservados.
+- `src/config/env.ts` e `src/instrumentation.ts`: validación temprana de variables públicas de Supabase.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 4 - Autenticación y alta de barbería`. La sesión se valida con `getUser()`; el tenant sale de la membresía; un usuario solo puede tener una barbería; el slug duplicado se captura como `SLUG_EN_USO`.
+
+**Pruebas:** 29 pruebas nuevas; total del proyecto 135 passing. Cubren slug, alta transaccional, concurrencia de slug, segunda barbería, teléfono, usuario inexistente, sesión, roles y aislamiento.
+
+**Commit(s):** `2f62d45`.
+
+**Pendientes o deuda:** no hay callback de confirmación de correo; el panel todavía no tiene CRUD.
+
+---
+
+## Prompt 5 - CRUD del panel del dueño
+
+**Fecha:** 2026-12-04 (cierre 2026-12-07)
+
+**Qué se pidió:** Implementar el CRUD del panel del dueño: servicios, barberos, horarios y ajustes, con reglas de autorización, aislamiento multi-tenant, dinero en centavos y pruebas de integración. Después, cerrar la auditoría con pruebas faltantes y bitácora.
+
+**Qué se hizo y cómo:**
+
+- Shell y protección: `src/app/panel/_components/panel-shell.tsx`, `src/app/panel/_lib/require-panel.ts` y `src/server/panel-context.ts`.
+- Servicios: páginas y formularios en `src/app/panel/servicios/`; lógica en `src/server/actions/servicios.ts`; dinero en `src/lib/money.ts`.
+- Barberos: páginas, formularios y asignación de servicios en `src/app/panel/barberos/`; lógica en `src/server/actions/barberos.ts`, incluyendo `TIENE_CITAS_FUTURAS`, `ULTIMO_BARBERO` y overrides.
+- Horarios: página semanal y editor en `src/app/panel/horarios/`; lógica en `src/server/actions/horarios.ts` y validación en `src/lib/schedule.ts`.
+- Ajustes: formulario y acción en `src/app/panel/ajustes/`; lógica en `src/server/actions/ajustes.ts`.
+- Consultas del panel en `src/server/queries/panel.ts`.
+- Cierre de auditoría: se agregaron aserciones de aislamiento para `alternarServicioActivo`, `restaurarServicio`, `alternarBarberoActivo` y `restaurarBarbero`; se agregó una prueba directa de que `listBarberos` excluye barberos desactivados; se agregó una prueba de destino ajeno al guardar horarios.
+- Se eliminó el código muerto `copiarHorariosAction` y `copiarHorariosDesdeBarbero` después de confirmar con `git grep` que solo lo usaban su propia acción y sus pruebas. La copia desde otro barbero sigue funcionando en el cliente con `horariosPorBarbero` y se persiste con `reemplazarHorarios`.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 5 - CRUD del panel del dueño`. Toda escritura exige rol `dueno`; el tenant y el rol salen de `getSessionContext()`; los recursos ajenos devuelven `NO_ENCONTRADO`; los horarios se reemplazan en transacción y las citas fuera del nuevo horario solo se reportan.
+
+**Pruebas:** tras el cierre, 14 archivos y 179 pruebas passing. El CRUD aportó cobertura de servicios, barberos, horarios, ajustes, montos, validación de horarios, snapshots de citas, disponibilidad inmediata y aislamiento.
+
+**Commit(s):** `1fe021c` (CRUD del panel), `46e5581` (cierre de pruebas y eliminación de código muerto).
+
+**Pendientes o deuda:** agenda, bloqueos y cancelación por negocio; callback de confirmación de correo; rate limiting distribuido; mantener las pruebas de aislamiento al agregar nuevas mutaciones.

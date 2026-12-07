@@ -1,3 +1,34 @@
+# AGENTS.md
+
+## Reglas permanentes del proyecto
+
+1. **Antes de empezar cualquier tarea**, lee `docs/bitacora.md` y `docs/decisiones.md` para conocer qué existe y cómo se hizo. No reconstruyas ni dupliques lo que ya está hecho.
+2. **Después de terminar cualquier tarea**, agrega una entrada a `docs/bitacora.md` en el formato definido y actualiza la sección "Estado actual".
+3. Reglas del proyecto:
+   - `barberiaId` y `rol` salen siempre de `getSessionContext()` en el servidor, nunca del cliente.
+   - Todo acceso a datos pasa por el helper de tenant (`src/server/tenant.ts`).
+   - El dinero se representa en centavos enteros.
+   - Las fechas usan `timestamptz` y la conversión de zona horaria pasa solo por `src/lib/time.ts`.
+   - La lógica de negocio vive en `src/server/` como TypeScript puro y probable.
+   - Los errores se modelan como tipos discriminados `{ ok: false, code }`.
+   - Sin `@ts-ignore` ni `any`.
+   - El texto de interfaz va en español.
+4. Nunca declares algo terminado sin pegar la salida real de `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build`.
+5. Nunca imprimas ni commitees secretos. `.env.local` no se trackea.
+6. Entorno: Windows/PowerShell, pnpm y PostgreSQL en Docker en el puerto 5433.
+
+## Flujo de verificación
+
+```powershell
+docker compose up -d
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```
+
+La base de pruebas `cut_test` se recrea automáticamente en `tests/global-setup.ts`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
