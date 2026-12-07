@@ -11,6 +11,7 @@ import {
   BARBERIA_A,
   BARBERIA_B,
   BARBERO_A1,
+  BARBERO_A2,
   BARBERO_B1,
   DATE,
   NOW,
@@ -298,7 +299,7 @@ describe("horarios del panel", () => {
     });
   });
 
-  it("rechaza escrituras a usuarios sin rol de dueño", async () => {
+  it("permite al barbero editar sus horarios y rechaza los ajenos", async () => {
     expect(
       await reemplazarHorarios(
         {
@@ -308,6 +309,17 @@ describe("horarios del panel", () => {
         },
         db
       )
-    ).toEqual({ ok: false, code: "NO_AUTORIZADO" });
+    ).toEqual({ ok: true, citasFueraDeHorario: 0 });
+
+    expect(
+      await reemplazarHorarios(
+        {
+          context: CONTEXTO_BARBERO_A,
+          barberoId: BARBERO_A2,
+          dias: semana(),
+        },
+        db
+      )
+    ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
   });
 });

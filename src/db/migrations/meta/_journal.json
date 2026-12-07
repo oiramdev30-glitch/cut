@@ -36,6 +36,13 @@
       "when": 1796684679515,
       "tag": "0004_tidy_marten_broadcloak",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796685342610,
+      "tag": "0005_friendly_triathlon",
+      "breakpoints": true
     }
   ]
 }

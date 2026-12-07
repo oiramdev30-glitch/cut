@@ -12,6 +12,7 @@ export type PanelSection =
   | "servicios"
   | "barberos"
   | "horarios"
+  | "perfil"
   | "ajustes";
 
 interface NavItem {
@@ -19,20 +20,23 @@ interface NavItem {
   href?: string;
   section: PanelSection;
   disabled?: boolean;
+  soloDueno?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Agenda", href: "/panel/agenda", section: "agenda" },
-  { label: "Servicios", href: "/panel/servicios", section: "servicios" },
-  { label: "Barberos", href: "/panel/barberos", section: "barberos" },
+  { label: "Servicios", href: "/panel/servicios", section: "servicios", soloDueno: true },
+  { label: "Barberos", href: "/panel/barberos", section: "barberos", soloDueno: true },
   { label: "Horarios", href: "/panel/horarios", section: "horarios" },
-  { label: "Ajustes", href: "/panel/ajustes", section: "ajustes" },
+  { label: "Perfil", href: "/panel/perfil", section: "perfil" },
+  { label: "Ajustes", href: "/panel/ajustes", section: "ajustes", soloDueno: true },
 ];
 
 interface PanelShellProps {
   barberiaNombre: string;
   usuarioEmail: string;
   active: PanelSection;
+  rol: "dueno" | "barbero";
   children: ReactNode;
 }
 
@@ -40,8 +44,10 @@ export function PanelShell({
   barberiaNombre,
   usuarioEmail,
   active,
+  rol,
   children,
 }: PanelShellProps) {
+  const items = NAV_ITEMS.filter((item) => !item.soloDueno || rol === "dueno");
   return (
     <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -67,7 +73,7 @@ export function PanelShell({
 
         <nav aria-label="Secciones del panel">
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {NAV_ITEMS.map((item) => (
+            {items.map((item) => (
               <li key={item.label}>
                 {item.disabled || !item.href ? (
                   <span

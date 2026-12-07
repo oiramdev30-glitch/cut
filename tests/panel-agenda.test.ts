@@ -338,8 +338,8 @@ describe("crear cita manual", () => {
     expect(ajeno).toEqual({ ok: false, code: "NO_ENCONTRADO" });
   });
 
-  it("exige rol dueño y teléfono válido", async () => {
-    const sinPermiso = await crearCitaManual(
+  it("permite al barbero agendar para sí mismo y valida el teléfono", async () => {
+    const propia = await crearCitaManual(
       {
         context: CONTEXTO_BARBERO_A,
         barberoId: BARBERO_A1,
@@ -352,7 +352,22 @@ describe("crear cita manual", () => {
       },
       db
     );
-    expect(sinPermiso).toEqual({ ok: false, code: "NO_AUTORIZADO" });
+    expect(propia.ok).toBe(true);
+
+    const ajena = await crearCitaManual(
+      {
+        context: CONTEXTO_BARBERO_A,
+        barberoId: BARBERO_A2,
+        servicioId: SERVICIO_CORTE_A,
+        fecha: DATE,
+        hora: "10:00",
+        nombre: "Juan Pérez",
+        telefono: "3312345678",
+        now: NOW,
+      },
+      db
+    );
+    expect(ajena).toEqual({ ok: false, code: "NO_ENCONTRADO" });
 
     const telefonoMalo = await crearCitaManual(
       {
@@ -509,7 +524,7 @@ describe("estado y notas de la cita", () => {
         { context: CONTEXTO_BARBERO_A, citaId: ajena.id, notas: "hola" },
         db
       )
-    ).toEqual({ ok: false, code: "NO_AUTORIZADO" });
+    ).toEqual({ ok: false, code: "NO_ENCONTRADO" });
   });
 
   it("edita las notas", async () => {
@@ -771,7 +786,7 @@ describe("cancelar cita desde el panel", () => {
     expect(cita.estado).toBe("cancelada_negocio");
   });
 
-  it("no permite cancelar dos veces ni con rol barbero", async () => {
+  it("permite al barbero cancelar su cita y no cancelar dos veces", async () => {
     const created = await citaReservada(START_0900);
 
     expect(
@@ -779,7 +794,7 @@ describe("cancelar cita desde el panel", () => {
         { context: CONTEXTO_BARBERO_A, citaId: created.citaId, now: NOW },
         db
       )
-    ).toEqual({ ok: false, code: "NO_AUTORIZADO" });
+    ).toEqual({ ok: true, citaId: created.citaId });
 
     await cancelarCitaPanel(
       { context: CONTEXTO_A, citaId: created.citaId, now: NOW },

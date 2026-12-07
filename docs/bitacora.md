@@ -10,7 +10,9 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Página de cancelación por token en `/cancelar/[token]`.
 - Autenticación con Supabase (registro, login, logout) y alta de barbería.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
-- Agenda del dueño en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos.
+- Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
+- Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
+- Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
@@ -49,7 +51,8 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
 - Recordatorios automáticos de WhatsApp vía n8n, después de tener clientes reales. La columna `citas.recordatorio_enviado_at` se conserva para ese flujo y el botón manual "Escribir por WhatsApp" sigue disponible.
-- Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones.
+- Las invitaciones se comparten por enlace; no hay envío automático por correo ni WhatsApp, ni limpieza programada de invitaciones expiradas.
+- Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts`.
 
 ---
 
@@ -285,3 +288,32 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `d40771a`.
 
 **Pendientes o deuda:** recordatorios vía n8n cuando haya clientes reales; el aviso de horarios desalineados se reporta al cambiar el paso del barbero, no al cambiar el paso de la barbería en Ajustes.
+
+---
+
+## Prompt 7 - Invitaciones de barberos y permisos
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Permitir que el dueño invite a cada barbero a usar el panel con su propio usuario, aceptar la invitación desde un enlace, desvincular usuarios y aplicar permisos por rol sin romper el aislamiento multi-tenant.
+
+**Qué se hizo y cómo:**
+
+- Esquema: tabla `invitaciones` (`barberia_id`, `barbero_id`, `email`, `token_hash`, `expira_at`, `usada_at`, `revocada_at`, `creada_por`) con índices por tenant/barbero, token único, FKs compuestas a `barberos(id, barberia_id)` y RLS. Migración `0005_friendly_triathlon.sql`, aplicada a `cut` y recreada en `cut_test`.
+- `src/server/permissions.ts`: fuente única de autorización con `puede`, `codigoDenegado` y `esBarbero`. El dueño puede todo dentro de su barbería; el barbero solo su agenda, horarios, bloqueos propios y perfil. Los recursos ajenos se ocultan con `NO_ENCONTRADO`.
+- `SessionContext` ahora incluye `barberoId`, resuelto en el servidor con `getBarberoIdForUsuario`; nunca se recibe del cliente.
+- `src/server/actions/invitaciones.ts`: `crearInvitacion` (dueño, token de 32 bytes, solo hash, 7 días de vigencia), `revocarInvitacion`, `aceptarInvitacion` (transacción con bloqueos `FOR UPDATE`, valida expiración/uso/revocación, evita usuario con barbería y barbero ya vinculado) y `desligarBarbero` (borra la membresía `rol = 1` y limpia `barberos.usuario_id`). Consultas en `src/server/queries/invitaciones.ts`.
+- Acciones de agenda, horarios, servicios, ajustes y perfil migradas de `requireDueno` a `puede`. El barbero puede crear/cancelar sus citas, reprogramarlas dentro de su horario y editar sus propios horarios.
+- UI del panel: `/panel/barberos` permite crear/copiar el enlace de invitación, revocarla, ver invitaciones pendientes y desvincular usuarios. Nueva ruta pública `/invitacion/[token]` que pide iniciar sesión o registrarse (`next` seguro) y acepta la invitación. Nueva `/panel/perfil` para que el barbero edite su nombre.
+- `PanelShell` filtra la navegación por rol; la agenda y los horarios quedan acotados al barbero autenticado, sin exponer barberos ni bloqueos ajenos.
+- `/registro` ahora respeta `next` para volver a la invitación después de crear la cuenta.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 7 - Invitaciones y permisos`.
+
+**Pruebas:** 2 archivos nuevos: `tests/permissions.test.ts` (8 pruebas) y `tests/panel-invitaciones.test.ts` (18 pruebas). Se actualizaron las pruebas de agenda y horarios para reflejar que el barbero sí puede operar sobre su propio recurso. Total del proyecto: 18 archivos y **244 pruebas passing**.
+
+**Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` sin errores. `/invitacion/[token]` y `/panel/perfil` aparecen en el build; `/panel/agenda` sigue dinámica.
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** no hay envío automático de la invitación por correo ni WhatsApp (se comparte el enlace); no hay expiración programada ni limpieza de invitaciones viejas; mantener las pruebas de permisos al agregar acciones nuevas.

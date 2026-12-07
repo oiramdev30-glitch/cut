@@ -1,5 +1,5 @@
 import type { SessionContext } from "../../src/server/session";
-import { BARBERIA_A, BARBERIA_B } from "./server-fixtures";
+import { BARBERIA_A, BARBERIA_B, BARBERO_A1 } from "./server-fixtures";
 
 export const USUARIO_DUENO_A = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
 export const USUARIO_DUENO_B = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2";
@@ -19,6 +19,7 @@ export function contextoDueno(
       barberiaId,
       rol: "dueno",
     },
+    barberoId: null,
   };
 }
 
@@ -35,4 +36,5 @@ export const CONTEXTO_BARBERO_A: SessionContext = {
     barberiaId: BARBERIA_A,
     rol: "barbero",
   },
+  barberoId: BARBERO_A1,
 };

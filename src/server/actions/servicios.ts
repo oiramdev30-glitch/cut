@@ -4,7 +4,7 @@ import { z } from "zod";
 import { barbero_servicios, barberos, servicios } from "../../db/schema";
 import { parsePesosToCentavos } from "../../lib/money";
 import type { Database } from "../db";
-import { requireDueno } from "../panel-context";
+import { puede } from "../permissions";
 import { getBarberiaById } from "../queries/barberias";
 import type { SessionContext } from "../session";
 import { tenantFilter } from "../tenant";
@@ -67,10 +67,17 @@ export async function crearServicio(
   input: CrearServicioInput,
   database: Database
 ): Promise<ServicioMutationResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "servicios.gestionar", {
+      barberiaId: context.membresia.barberiaId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   const parsed = servicioSchema.safeParse({
     nombre: input.nombre,
@@ -88,7 +95,7 @@ export async function crearServicio(
     return { ok: false, code: "PRECIO_INVALIDO" };
   }
 
-  const barberia = await getBarberiaById(access.barberiaId, database);
+  const barberia = await getBarberiaById(barberiaId, database);
   if (!barberia) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
@@ -103,7 +110,7 @@ export async function crearServicio(
       const [servicio] = await tx
         .insert(servicios)
         .values({
-          barberiaId: access.barberiaId,
+          barberiaId: barberiaId,
           nombre: data.nombre,
           duracionMin: data.duracionMin,
           precioCentavos,
@@ -116,7 +123,7 @@ export async function crearServicio(
         .from(barberos)
         .where(
           tenantFilter(
-            access.barberiaId,
+            barberiaId,
             barberos.barberiaId,
             and(eq(barberos.activo, true), isNull(barberos.archivedAt))
           )
@@ -149,10 +156,17 @@ export async function actualizarServicio(
   input: ActualizarServicioInput,
   database: Database
 ): Promise<ServicioMutationResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "servicios.gestionar", {
+      barberiaId: context.membresia.barberiaId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   const parsed = servicioSchema.safeParse({
     nombre: input.nombre,
@@ -174,7 +188,7 @@ export async function actualizarServicio(
     return { ok: false, code: "PRECIO_INVALIDO" };
   }
 
-  const barberia = await getBarberiaById(access.barberiaId, database);
+  const barberia = await getBarberiaById(barberiaId, database);
   if (!barberia) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
@@ -195,7 +209,7 @@ export async function actualizarServicio(
     })
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         servicios.barberiaId,
         and(eq(servicios.id, input.servicioId), isNull(servicios.archivedAt))
       )
@@ -213,10 +227,17 @@ export async function alternarServicioActivo(
   input: ServicioIdInput,
   database: Database
 ): Promise<ServicioMutationResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "servicios.gestionar", {
+      barberiaId: context.membresia.barberiaId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (!servicioIdSchema.safeParse(input.servicioId).success) {
     return { ok: false, code: "DATOS_INVALIDOS" };
@@ -227,7 +248,7 @@ export async function alternarServicioActivo(
     .from(servicios)
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         servicios.barberiaId,
         and(eq(servicios.id, input.servicioId), isNull(servicios.archivedAt))
       )
@@ -243,7 +264,7 @@ export async function alternarServicioActivo(
     .set({ activo: !actual.activo, updatedAt: new Date().toISOString() })
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         servicios.barberiaId,
         eq(servicios.id, actual.id)
       )
@@ -256,10 +277,17 @@ export async function archivarServicio(
   input: ServicioIdInput,
   database: Database
 ): Promise<ServicioMutationResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "servicios.gestionar", {
+      barberiaId: context.membresia.barberiaId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (!servicioIdSchema.safeParse(input.servicioId).success) {
     return { ok: false, code: "DATOS_INVALIDOS" };
@@ -274,7 +302,7 @@ export async function archivarServicio(
     })
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         servicios.barberiaId,
         and(eq(servicios.id, input.servicioId), isNull(servicios.archivedAt))
       )
@@ -292,10 +320,17 @@ export async function restaurarServicio(
   input: ServicioIdInput,
   database: Database
 ): Promise<ServicioMutationResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "servicios.gestionar", {
+      barberiaId: context.membresia.barberiaId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (!servicioIdSchema.safeParse(input.servicioId).success) {
     return { ok: false, code: "DATOS_INVALIDOS" };
@@ -310,7 +345,7 @@ export async function restaurarServicio(
     })
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         servicios.barberiaId,
         eq(servicios.id, input.servicioId)
       )

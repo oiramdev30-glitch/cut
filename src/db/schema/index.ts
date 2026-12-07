@@ -1,6 +1,7 @@
 export * from "./barberias";
 export * from "./usuarios";
 export * from "./membresias";
+export * from "./invitaciones";
 export * from "./barberos";
 export * from "./servicios";
 export * from "./barbero_servicios";

@@ -15,7 +15,7 @@ import type { Intervalo } from "@/lib/schedule";
 import { listBarberosPanel, listHorariosBarberia } from "@/server/queries/panel";
 
 import { PanelShell } from "../_components/panel-shell";
-import { requireDuenoPanel } from "../_lib/require-panel";
+import { requirePanel } from "../_lib/require-panel";
 import { HorarioEditor } from "./horario-editor";
 
 export const metadata: Metadata = {
@@ -47,14 +47,15 @@ function HorariosSkeleton() {
 }
 
 async function HorariosContent({ searchParams }: PageProps) {
-  const { usuario, barberia, database } = await requireDuenoPanel();
+  const { usuario, barberia, database, context } = await requirePanel();
+  const esBarbero = context.membresia.rol === "barbero";
   const [barberos, horarios] = await Promise.all([
     listBarberosPanel(barberia.id, database),
     listHorariosBarberia(barberia.id, database),
   ]);
 
-  const barberosDisponibles = barberos.filter(
-    (barbero) => !barbero.archivedAt
+  const barberosDisponibles = barberos.filter((barbero) =>
+    esBarbero ? barbero.id === context.barberoId : !barbero.archivedAt
   );
 
   const params = await searchParams;
@@ -95,6 +96,7 @@ async function HorariosContent({ searchParams }: PageProps) {
   return (
     <PanelShell
       active="horarios"
+      rol={context.membresia.rol}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
@@ -103,13 +105,17 @@ async function HorariosContent({ searchParams }: PageProps) {
           <CardHeader>
             <CardTitle>Sin barberos</CardTitle>
             <CardDescription>
-              Agrega al menos un barbero para configurar horarios.
+              {esBarbero
+                ? "Tu usuario todavía no está vinculado a un barbero."
+                : "Agrega al menos un barbero para configurar horarios."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button asChild>
-              <Link href="/panel/barberos">Ir a barberos</Link>
-            </Button>
+            {esBarbero ? null : (
+              <Button asChild>
+                <Link href="/panel/barberos">Ir a barberos</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (

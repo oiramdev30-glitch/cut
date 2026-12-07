@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { listInvitacionesPendientes } from "@/server/queries/invitaciones";
 import {
   listAsignacionesBarbero,
   listBarberosPanel,
@@ -19,6 +20,7 @@ import { requireDuenoPanel } from "../_lib/require-panel";
 import { AsignacionForm } from "./asignacion-form";
 import { BarberoAcciones } from "./barbero-acciones";
 import { BarberoForm } from "./barbero-form";
+import { InvitacionBarbero } from "./invitacion-barbero";
 
 export const metadata: Metadata = {
   title: "Barberos",
@@ -36,9 +38,10 @@ function BarberosSkeleton() {
 
 async function BarberosContent() {
   const { usuario, barberia, database } = await requireDuenoPanel();
-  const [barberos, servicios] = await Promise.all([
+  const [barberos, servicios, invitaciones] = await Promise.all([
     listBarberosPanel(barberia.id, database),
     listServiciosPanel(barberia.id, database),
+    listInvitacionesPendientes(barberia.id, new Date(), database),
   ]);
 
   const serviciosActivos = servicios.filter(
@@ -62,9 +65,17 @@ async function BarberosContent() {
     asignacionesPorBarbero.map((item) => [item.barberoId, item.asignaciones])
   );
 
+  const invitacionesPorBarbero = new Map(
+    barberos.map((barbero) => [
+      barbero.id,
+      invitaciones.filter((invitacion) => invitacion.barberoId === barbero.id),
+    ])
+  );
+
   return (
     <PanelShell
       active="barberos"
+      rol="dueno"
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
@@ -128,6 +139,22 @@ async function BarberosContent() {
                       servicios={serviciosActivos}
                       asignaciones={
                         asignacionesMap.get(barbero.id) ?? {}
+                      }
+                    />
+                  </div>
+                </details>
+
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-sm text-muted-foreground">
+                    Acceso del barbero
+                    {barbero.usuarioId ? " (vinculado)" : ""}
+                  </summary>
+                  <div className="pt-4">
+                    <InvitacionBarbero
+                      barberoId={barbero.id}
+                      usuarioId={barbero.usuarioId}
+                      invitaciones={
+                        invitacionesPorBarbero.get(barbero.id) ?? []
                       }
                     />
                   </div>

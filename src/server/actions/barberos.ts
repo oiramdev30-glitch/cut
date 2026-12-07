@@ -13,6 +13,7 @@ import { parseHora } from "../../lib/schedule";
 import { now as currentTime } from "../../lib/time";
 import type { Database } from "../db";
 import { requireDueno } from "../panel-context";
+import { puede } from "../permissions";
 import { getBarberiaById } from "../queries/barberias";
 import type { SessionContext } from "../session";
 import { tenantFilter } from "../tenant";
@@ -20,6 +21,7 @@ import type {
   AsignarServiciosResult,
   BarberoErrorCode,
   BarberoMutationResult,
+  PerfilBarberoResult,
 } from "./types";
 
 const barberoSchema = z.object({
@@ -41,6 +43,11 @@ const asignacionSchema = z.object({
 });
 
 const asignacionesSchema = z.array(asignacionSchema);
+
+export interface ActualizarPerfilBarberoInput {
+  context: SessionContext | null;
+  nombre: string;
+}
 
 export interface CrearBarberoInput {
   context: SessionContext | null;
@@ -283,6 +290,52 @@ export async function actualizarBarbero(
     barberoId: updated.id,
     horariosDesalineados,
   };
+}
+
+const perfilNombreSchema = z.string().trim().min(1).max(60);
+
+export async function actualizarPerfilBarbero(
+  input: ActualizarPerfilBarberoInput,
+  database: Database
+): Promise<PerfilBarberoResult> {
+  const context = input.context;
+
+  if (
+    !context ||
+    context.barberoId === null ||
+    !puede(context, "perfil.editar", {
+      barberiaId: context.membresia.barberiaId,
+      barberoId: context.barberoId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
+  }
+
+  const parsed = perfilNombreSchema.safeParse(input.nombre);
+  if (!parsed.success) {
+    return { ok: false, code: "DATOS_INVALIDOS" };
+  }
+
+  const [updated] = await database
+    .update(barberos)
+    .set({ nombre: parsed.data, updatedAt: new Date().toISOString() })
+    .where(
+      tenantFilter(
+        context.membresia.barberiaId,
+        barberos.barberiaId,
+        and(
+          eq(barberos.id, context.barberoId),
+          isNull(barberos.archivedAt)
+        )
+      )
+    )
+    .returning({ id: barberos.id });
+
+  if (!updated) {
+    return { ok: false, code: "NO_ENCONTRADO" };
+  }
+
+  return { ok: true, barberoId: updated.id, horariosDesalineados: 0 };
 }
 
 export async function alternarBarberoActivo(

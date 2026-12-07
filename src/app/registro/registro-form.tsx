@@ -12,7 +12,11 @@ import type { RegistroFormState } from "./actions";
 
 const initialState: RegistroFormState = {};
 
-export function RegistroForm() {
+interface RegistroFormProps {
+  next?: string;
+}
+
+export function RegistroForm({ next }: RegistroFormProps) {
   const [state, formAction, pending] = useActionState(
     registroAction,
     initialState
@@ -20,6 +24,8 @@ export function RegistroForm() {
 
   return (
     <form action={formAction} className="space-y-4">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+
       <div className="space-y-2">
         <Label htmlFor="email">Correo</Label>
         <Input
@@ -70,7 +76,10 @@ export function RegistroForm() {
 
       <p className="text-center text-sm text-muted-foreground">
         ¿Ya tienes cuenta?{" "}
-        <Link className="font-medium text-foreground underline" href="/login">
+        <Link
+          className="font-medium text-foreground underline"
+          href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
+        >
           Iniciar sesión
         </Link>
       </p>

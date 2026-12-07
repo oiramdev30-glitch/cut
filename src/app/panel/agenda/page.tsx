@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { formatFechaCorta, formatFechaLabel } from "@/lib/agenda";
 import { addDaysToDateString, utcToLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { puede } from "@/server/permissions";
 import {
   getAgendaDia,
   getAgendaSemana,
@@ -80,19 +81,30 @@ export default async function AgendaPage({ searchParams }: PageProps) {
 
   const vista: Vista = single(params.vista) === "semana" ? "semana" : "dia";
 
-  const barberos = await listBarberos(barberia.id, database);
+  const esBarbero = context.membresia.rol === "barbero";
+  const todosLosBarberos = await listBarberos(barberia.id, database);
+  const barberos = esBarbero
+    ? todosLosBarberos.filter(
+        (barbero) => barbero.id === context.barberoId
+      )
+    : todosLosBarberos;
   const servicios = await listServicios(barberia.id, database);
   const pasos = await getPrimerosPasos(barberia.id, database);
 
   const barberoParam = single(params.barbero);
-  const barberoId = barberos.some((barbero) => barbero.id === barberoParam)
-    ? barberoParam
-    : undefined;
+  const barberoId = esBarbero
+    ? context.barberoId ?? undefined
+    : barberos.some((barbero) => barbero.id === barberoParam)
+      ? barberoParam
+      : undefined;
   const barberoNombre = barberoId
     ? barberos.find((barbero) => barbero.id === barberoId)?.nombre ?? null
     : null;
 
-  const puedeEditar = context.membresia.rol === "dueno";
+  const puedeEditar = puede(context, "agenda.gestionar", {
+    barberiaId: barberia.id,
+    barberoId: barberoId ?? context.barberoId,
+  });
   const creada = single(params.creada);
   const recienCreada = creada === barberia.slug;
 
@@ -107,16 +119,20 @@ export default async function AgendaPage({ searchParams }: PageProps) {
 
   const ahora = new Date();
   const mostrarPrimerosPasos =
-    recienCreada || (pasos !== null && !pasos.completo);
-  const bloqueosProximos = await listBloqueosProximos(
-    barberia.id,
-    ahora,
-    database
+    !esBarbero && (recienCreada || (pasos !== null && !pasos.completo));
+  const bloqueosProximos = (
+    await listBloqueosProximos(barberia.id, ahora, database)
+  ).filter(
+    (bloqueo) =>
+      !esBarbero ||
+      bloqueo.barberoId === null ||
+      bloqueo.barberoId === context.barberoId
   );
 
   return (
     <PanelShell
       active="agenda"
+      rol={context.membresia.rol}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >

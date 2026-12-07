@@ -4,7 +4,7 @@ import { z } from "zod";
 import { barberias } from "../../db/schema";
 import { normalizeMxPhone } from "../../lib/phone";
 import type { Database } from "../db";
-import { requireDueno } from "../panel-context";
+import { puede } from "../permissions";
 import type { SessionContext } from "../session";
 import { tenantFilter } from "../tenant";
 import type { AjustesResult } from "./types";
@@ -36,10 +36,17 @@ export async function actualizarAjustes(
   input: ActualizarAjustesInput,
   database: Database
 ): Promise<AjustesResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "ajustes.editar", {
+      barberiaId: context.membresia.barberiaId,
+    })
+  ) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   const parsed = ajustesSchema.safeParse({
     nombre: input.nombre,
@@ -73,7 +80,7 @@ export async function actualizarAjustes(
       horasLimiteCancelacion: parsed.data.horasLimiteCancelacion,
       updatedAt: new Date().toISOString(),
     })
-    .where(tenantFilter(access.barberiaId, barberias.id, eq(barberias.id, access.barberiaId)))
+    .where(tenantFilter(barberiaId, barberias.id, eq(barberias.id, barberiaId)))
     .returning({ id: barberias.id });
 
   if (!updated) {

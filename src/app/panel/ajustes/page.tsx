@@ -30,6 +30,7 @@ async function AjustesContent() {
   return (
     <PanelShell
       active="ajustes"
+      rol="dueno"
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >

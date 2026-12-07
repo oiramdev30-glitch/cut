@@ -417,9 +417,46 @@
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build`: sin errores.
 - Total: 16 archivos y **218 pruebas passing**.
 
+## Prompt 7 - Invitaciones y permisos
+
+### Modelo de invitación
+- La invitación vive en `invitaciones` y apunta a un barbero existente sin usuario (`barberos.usuario_id IS NULL`). No se crean usuarios desde el servidor: el barbero se registra o inicia sesión con Supabase y luego acepta el enlace.
+- El token se genera con 32 bytes aleatorios y solo se guarda su SHA-256. La respuesta de `crearInvitacion` es el único momento en que el token en claro existe; la UI lo convierte en un enlace y no se vuelve a mostrar.
+- Vigencia fija de 7 días. Una invitación es válida si `usada_at` y `revocada_at` son nulos y `expira_at > now`. Revocar solo marca `revocada_at`; no hay borrado físico.
+- La tabla tiene FK compuesta `(barbero_id, barberia_id)` hacia `barberos (id, barberia_id)` para impedir invitar barberos de otra barbería y RLS habilitado como el resto de tablas.
+
+### Aceptación transaccional
+- `aceptarInvitacion` corre en una transacción y bloquea con `FOR UPDATE` al usuario, la invitación y el barbero. Así dos aceptaciones simultáneas del mismo token dejan un solo ganador.
+- Rechaza token inválido, expirado, usado o revocado (`INVITACION_INVALIDA`), usuario inexistente (`USUARIO_NO_ENCONTRADO`), usuario que ya tiene cualquier membresía (`USUARIO_YA_TIENE_BARBERIA`) y barbero ya vinculado (`BARBERO_YA_LIGADO`).
+- El orden importa: primero se valida la invitación y el barbero; solo después se inserta la membresía `rol = 1` y se actualiza `barberos.usuario_id`. Las actualizaciones incluyen el estado esperado en el `WHERE` para detectar carreras.
+
+### Desvincular
+- `desligarBarbero` solo lo puede hacer el dueño. Borra la membresía del usuario en esa barbería únicamente si su rol es `1` y limpia `barberos.usuario_id`. No borra al barbero, sus citas ni sus horarios.
+- Un dueño no se puede desligar a sí mismo por esta vía porque su membresía tiene `rol = 0`; la operación devuelve `NO_ENCONTRADO`.
+
+### Permisos por rol
+- `src/server/permissions.ts` es la única fuente de autorización. Ninguna acción decide permisos por su cuenta ni recibe el rol desde el cliente.
+- El dueño puede todo dentro de su `barberiaId`. El barbero solo puede operar sobre su propio `context.barberoId`: ver y gestionar su agenda, crear citas manuales, ver/editar sus horarios, gestionar sus bloqueos (nunca los globales `barbero_id IS NULL`) y editar su perfil.
+- El barbero no puede gestionar servicios, barberos, invitaciones, desvincular ni ajustes. Para ocultar la existencia de recursos ajenos, los rechazos de un barbero usan `NO_ENCONTRADO`; el resto usa `NO_AUTORIZADO`.
+- La agenda y los horarios del panel derivan el barbero visible de `SessionContext.barberoId`; el filtro por barbero de la URL se ignora para un barbero. Los bloqueos ajenos no se listan.
+- `SessionContext.barberoId` se resuelve en el servidor con `getBarberoIdForUsuario(usuarioId, barberiaId)` a partir de la membresía; nunca llega desde el cliente.
+
+### UI y rutas
+- `/panel/barberos` muestra el estado de acceso de cada barbero: crear/copiar enlace, invitaciones pendientes con revocación y desvincular usuario.
+- `/invitacion/[token]` es pública: muestra la barbería y el barbero, y ofrece iniciar sesión o registrarse con `next` seguro. Con sesión activa muestra el botón de aceptar.
+- `/panel/perfil` permite al barbero editar su nombre; es la única escritura de perfil y usa `perfil.editar`.
+- `PanelShell` recibe el rol y oculta Servicios, Barberos y Ajustes al barbero. Las páginas de dueño siguen usando `requireDuenoPanel`.
+- `/registro` acepta `next` con la misma validación que `/login` (`/` inicial y sin `//`) para volver a la invitación tras crear la cuenta.
+
+### Pruebas y evidencia
+- `tests/permissions.test.ts`: matriz de permisos por rol, tenant ajeno, barbero sin vínculo y códigos de denegación.
+- `tests/panel-invitaciones.test.ts`: creación, hash del token, aislamiento, revocación, aceptación, reutilización, expiración, usuario con barbería, barbero ya vinculado, desvinculación y permisos.
+- Se actualizaron `tests/panel-agenda.test.ts` y `tests/panel-horarios.test.ts` para reflejar que el barbero sí puede operar sobre su propio recurso y que un recurso ajeno devuelve `NO_ENCONTRADO`.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` sin errores. Total: 18 archivos y **244 pruebas passing**.
+
 ## Próximos pasos pendientes
-- Prompt 7: invitar barberos con su usuario y permisos.
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
+- Envío automático de invitaciones y limpieza de invitaciones expiradas.
 - Después, con clientes reales: recordatorios vía n8n.
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.

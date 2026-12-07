@@ -7,7 +7,7 @@ import type { Intervalo } from "../../lib/schedule";
 import { parseHora, validarIntervalos } from "../../lib/schedule";
 import { now as currentTime, utcToLocal } from "../../lib/time";
 import type { Database } from "../db";
-import { requireDueno } from "../panel-context";
+import { codigoDenegado, puede } from "../permissions";
 import { getBarberiaById } from "../queries/barberias";
 import type { SessionContext } from "../session";
 import { tenantFilter } from "../tenant";
@@ -105,13 +105,24 @@ export async function reemplazarHorarios(
   input: ReemplazarHorariosInput,
   database: Database
 ): Promise<HorarioResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (!z.string().uuid().safeParse(input.barberoId).success) {
     return { ok: false, code: "DATOS_INVALIDOS" };
+  }
+
+  if (
+    !puede(context, "horarios.editar", {
+      barberiaId,
+      barberoId: input.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
   }
 
   const parsed = diasSchema.safeParse(input.dias);
@@ -129,7 +140,7 @@ export async function reemplazarHorarios(
     vistos.add(dia.diaSemana);
   }
 
-  const barberia = await getBarberiaById(access.barberiaId, database);
+  const barberia = await getBarberiaById(barberiaId, database);
   if (!barberia) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
@@ -143,7 +154,7 @@ export async function reemplazarHorarios(
     .from(barberos)
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         barberos.barberiaId,
         and(eq(barberos.id, input.barberoId), isNull(barberos.archivedAt))
       )
@@ -173,7 +184,7 @@ export async function reemplazarHorarios(
         .delete(horarios_trabajo)
         .where(
           tenantFilter(
-            access.barberiaId,
+            barberiaId,
             horarios_trabajo.barberiaId,
             eq(horarios_trabajo.barberoId, barbero.id)
           )
@@ -181,7 +192,7 @@ export async function reemplazarHorarios(
 
       const valores = dias.flatMap((dia) =>
         horarioPorDia[dia.diaSemana].map((intervalo) => ({
-          barberiaId: access.barberiaId,
+          barberiaId: barberiaId,
           barberoId: barbero.id,
           diaSemana: dia.diaSemana,
           horaInicio: intervalo.inicio,
@@ -198,7 +209,7 @@ export async function reemplazarHorarios(
   }
 
   const citasFueraDeHorario = await calcularCitasFueraDeHorario(
-    access.barberiaId,
+    barberiaId,
     barbero.id,
     horarioPorDia,
     barberia.timezone,

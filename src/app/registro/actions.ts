@@ -29,6 +29,14 @@ export async function registroAction(
     password: formData.get("password"),
   });
 
+  const nextRaw = formData.get("next");
+  const next =
+    typeof nextRaw === "string" &&
+    nextRaw.startsWith("/") &&
+    !nextRaw.startsWith("//")
+      ? nextRaw
+      : "/panel";
+
   if (!parsed.success) {
     return { fieldErrors: firstFieldErrors(parsed.error) };
   }
@@ -52,7 +60,7 @@ export async function registroAction(
   }
 
   if (data.session) {
-    redirect("/panel");
+    redirect(next);
   }
 
   return {

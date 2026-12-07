@@ -21,7 +21,7 @@ import {
   createBookingRecord,
   isSlotTakenError,
 } from "../bookings/core";
-import { requireDueno } from "../panel-context";
+import { codigoDenegado, esBarbero, puede } from "../permissions";
 import { listCitasAfectadas } from "../queries/agenda";
 import { getBarberiaById } from "../queries/barberias";
 import { getBarberoById, getServicioForBarber } from "../queries/catalog";
@@ -175,10 +175,18 @@ export async function crearCitaManual(
   input: CrearCitaManualInput,
   database: Database
 ): Promise<CrearCitaManualResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (
+    !context ||
+    !puede(context, "agenda.crear_manual", {
+      barberiaId: context.membresia.barberiaId,
+      barberoId: input.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   const parsed = crearCitaManualSchema.safeParse({
     barberoId: input.barberoId,
@@ -198,13 +206,13 @@ export async function crearCitaManual(
     return { ok: false, code: "TELEFONO_INVALIDO" };
   }
 
-  const barberia = await getBarberiaById(access.barberiaId, database);
+  const barberia = await getBarberiaById(barberiaId, database);
   if (!barberia) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 
   const barbero = await getBarberoById(
-    access.barberiaId,
+    barberiaId,
     parsed.data.barberoId,
     database
   );
@@ -213,7 +221,7 @@ export async function crearCitaManual(
   }
 
   const effective = await getServicioForBarber(
-    access.barberiaId,
+    barberiaId,
     barbero.id,
     parsed.data.servicioId,
     database
@@ -231,7 +239,7 @@ export async function crearCitaManual(
   const parametros = resolverParametrosBarbero(barberia, barbero);
 
   const fueraDeHorario = await estaFueraDeHorario(
-    access.barberiaId,
+    barberiaId,
     barbero.id,
     parsed.data.fecha,
     parsed.data.hora,
@@ -242,7 +250,7 @@ export async function crearCitaManual(
   const notas = parsed.data.notas?.trim() ?? "";
 
   const record = await createBookingRecord(database, {
-    barberiaId: access.barberiaId,
+    barberiaId: barberiaId,
     barberoId: barbero.id,
     clienteNombre: parsed.data.nombre,
     telefonoE164: telefono,
@@ -278,10 +286,12 @@ export async function marcarEstadoCita(
   input: MarcarEstadoCitaInput,
   database: Database
 ): Promise<AgendaActionResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (
     !uuidSchema.safeParse(input.citaId).success ||
@@ -295,11 +305,12 @@ export async function marcarEstadoCita(
       id: citas.id,
       estado: citas.estado,
       inicio: citas.inicio,
+      barberoId: citas.barberoId,
     })
     .from(citas)
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         citas.barberiaId,
         eq(citas.id, input.citaId)
       )
@@ -308,6 +319,15 @@ export async function marcarEstadoCita(
 
   if (!cita) {
     return { ok: false, code: "NO_ENCONTRADO" };
+  }
+
+  if (
+    !puede(context, "agenda.gestionar", {
+      barberiaId,
+      barberoId: cita.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
   }
 
   const now = input.now ?? currentTime();
@@ -332,7 +352,7 @@ export async function marcarEstadoCita(
       .set({ estado: input.estado })
       .where(
         tenantFilter(
-          access.barberiaId,
+          barberiaId,
           citas.barberiaId,
           and(
             eq(citas.id, input.citaId),
@@ -359,16 +379,43 @@ export async function editarNotasCita(
   input: EditarNotasCitaInput,
   database: Database
 ): Promise<AgendaActionResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (
     !uuidSchema.safeParse(input.citaId).success ||
     !z.string().max(500).safeParse(input.notas).success
   ) {
     return { ok: false, code: "DATOS_INVALIDOS" };
+  }
+
+  const [cita] = await database
+    .select({ id: citas.id, barberoId: citas.barberoId })
+    .from(citas)
+    .where(
+      tenantFilter(
+        barberiaId,
+        citas.barberiaId,
+        eq(citas.id, input.citaId)
+      )
+    )
+    .limit(1);
+
+  if (!cita) {
+    return { ok: false, code: "NO_ENCONTRADO" };
+  }
+
+  if (
+    !puede(context, "agenda.gestionar", {
+      barberiaId,
+      barberoId: cita.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
   }
 
   const notas = input.notas.trim();
@@ -378,7 +425,7 @@ export async function editarNotasCita(
     .set({ notas: notas.length > 0 ? notas : null })
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         citas.barberiaId,
         eq(citas.id, input.citaId)
       )
@@ -396,10 +443,12 @@ export async function reprogramarCita(
   input: ReprogramarCitaInput,
   database: Database
 ): Promise<AgendaActionResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   const parsed = reprogramarSchema.safeParse({
     barberoId: input.barberoId,
@@ -415,7 +464,7 @@ export async function reprogramarCita(
     .from(citas)
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         citas.barberiaId,
         eq(citas.id, input.citaId)
       )
@@ -426,17 +475,35 @@ export async function reprogramarCita(
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 
+  if (
+    !puede(context, "agenda.gestionar", {
+      barberiaId,
+      barberoId: cita.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
+  }
+
   if (cita.estado !== "confirmada") {
     return { ok: false, code: "TRANSICION_INVALIDA" };
   }
 
-  const barberia = await getBarberiaById(access.barberiaId, database);
+  const barberia = await getBarberiaById(barberiaId, database);
   if (!barberia) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 
+  if (
+    !puede(context, "agenda.gestionar", {
+      barberiaId,
+      barberoId: parsed.data.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
+  }
+
   const barbero = await getBarberoById(
-    access.barberiaId,
+    barberiaId,
     parsed.data.barberoId,
     database
   );
@@ -454,7 +521,7 @@ export async function reprogramarCita(
 
   for (const servicio of serviciosCita) {
     const effective = await getServicioForBarber(
-      access.barberiaId,
+      barberiaId,
       barbero.id,
       servicio.servicioId,
       database
@@ -474,6 +541,22 @@ export async function reprogramarCita(
     0
   );
   const parametros = resolverParametrosBarbero(barberia, barbero);
+
+  if (esBarbero(context)) {
+    const fueraDeHorario = await estaFueraDeHorario(
+      barberiaId,
+      barbero.id,
+      parsed.data.fecha,
+      parsed.data.hora,
+      duracionMin,
+      database
+    );
+
+    if (fueraDeHorario) {
+      return { ok: false, code: "FUERA_DE_HORARIO" };
+    }
+  }
+
   const fin = calcularFin(inicio, duracionMin, parametros.bufferMin);
 
   try {
@@ -487,7 +570,7 @@ export async function reprogramarCita(
         })
         .where(
           tenantFilter(
-            access.barberiaId,
+            barberiaId,
             citas.barberiaId,
             and(
               eq(citas.id, cita.id),
@@ -517,10 +600,12 @@ export async function crearBloqueo(
   input: CrearBloqueoInput,
   database: Database
 ): Promise<CrearBloqueoResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   const parsed = crearBloqueoSchema.safeParse({
     barberoId: input.barberoId ?? null,
@@ -534,16 +619,29 @@ export async function crearBloqueo(
     return { ok: false, code: "DATOS_INVALIDOS" };
   }
 
-  const barberia = await getBarberiaById(access.barberiaId, database);
+  const barberia = await getBarberiaById(barberiaId, database);
   if (!barberia) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 
   const barberoId = parsed.data.barberoId ?? null;
 
+  if (
+    !puede(context, "bloqueos.gestionar", {
+      barberiaId,
+      barberoId,
+      bloqueoGlobal: barberoId === null,
+    })
+  ) {
+    return {
+      ok: false,
+      code: barberoId === null ? "NO_AUTORIZADO" : codigoDenegado(context),
+    };
+  }
+
   if (barberoId) {
     const barbero = await getBarberoById(
-      access.barberiaId,
+      barberiaId,
       barberoId,
       database
     );
@@ -598,7 +696,7 @@ export async function crearBloqueo(
   const [bloqueo] = await database
     .insert(bloqueos)
     .values({
-      barberiaId: access.barberiaId,
+      barberiaId: barberiaId,
       barberoId,
       inicio: inicio.toISOString(),
       fin: fin.toISOString(),
@@ -607,7 +705,7 @@ export async function crearBloqueo(
     .returning({ id: bloqueos.id });
 
   const citasAfectadas = await listCitasAfectadas(
-    access.barberiaId,
+    barberiaId,
     inicio.toISOString(),
     fin.toISOString(),
     barberoId,
@@ -621,20 +719,48 @@ export async function eliminarBloqueo(
   input: EliminarBloqueoInput,
   database: Database
 ): Promise<AgendaActionResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (!uuidSchema.safeParse(input.bloqueoId).success) {
     return { ok: false, code: "DATOS_INVALIDOS" };
+  }
+
+  const [bloqueo] = await database
+    .select({ id: bloqueos.id, barberoId: bloqueos.barberoId })
+    .from(bloqueos)
+    .where(
+      tenantFilter(
+        barberiaId,
+        bloqueos.barberiaId,
+        eq(bloqueos.id, input.bloqueoId)
+      )
+    )
+    .limit(1);
+
+  if (!bloqueo) {
+    return { ok: false, code: "NO_ENCONTRADO" };
+  }
+
+  if (
+    !puede(context, "bloqueos.gestionar", {
+      barberiaId,
+      barberoId: bloqueo.barberoId,
+      bloqueoGlobal: bloqueo.barberoId === null,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
   }
 
   const [deleted] = await database
     .delete(bloqueos)
     .where(
       tenantFilter(
-        access.barberiaId,
+        barberiaId,
         bloqueos.barberiaId,
         eq(bloqueos.id, input.bloqueoId)
       )
@@ -652,18 +778,45 @@ export async function cancelarCitaPanel(
   input: CancelarCitaPanelInput,
   database: Database
 ): Promise<AgendaActionResult> {
-  const access = requireDueno(input.context);
-  if (!access.ok) {
-    return access;
+  const context = input.context;
+  if (!context) {
+    return { ok: false, code: "NO_AUTORIZADO" };
   }
+
+  const barberiaId = context.membresia.barberiaId;
 
   if (!uuidSchema.safeParse(input.citaId).success) {
     return { ok: false, code: "DATOS_INVALIDOS" };
   }
 
+  const [cita] = await database
+    .select({ id: citas.id, barberoId: citas.barberoId })
+    .from(citas)
+    .where(
+      tenantFilter(
+        barberiaId,
+        citas.barberiaId,
+        eq(citas.id, input.citaId)
+      )
+    )
+    .limit(1);
+
+  if (!cita) {
+    return { ok: false, code: "NO_ENCONTRADO" };
+  }
+
+  if (
+    !puede(context, "agenda.gestionar", {
+      barberiaId,
+      barberoId: cita.barberoId,
+    })
+  ) {
+    return { ok: false, code: codigoDenegado(context) };
+  }
+
   const result = await cancelBookingByBusiness(
     {
-      barberiaId: access.barberiaId,
+      barberiaId: barberiaId,
       citaId: input.citaId,
       now: input.now,
     },

@@ -105,7 +105,8 @@ export type AgendaErrorCode =
   | PanelErrorCode
   | "SLOT_TOMADO"
   | "TRANSICION_INVALIDA"
-  | "TELEFONO_INVALIDO";
+  | "TELEFONO_INVALIDO"
+  | "FUERA_DE_HORARIO";
 
 export type CrearCitaManualResult =
   | {
@@ -126,3 +127,31 @@ export type AgendaActionResult =
 export type CrearBloqueoResult =
   | { ok: true; bloqueoId: string; citasAfectadas: CitaAfectada[] }
   | { ok: false; code: AgendaErrorCode };
+
+export type InvitacionErrorCode =
+  | PanelErrorCode
+  | "INVITACION_INVALIDA"
+  | "BARBERO_YA_LIGADO"
+  | "USUARIO_YA_TIENE_BARBERIA"
+  | "USUARIO_NO_ENCONTRADO";
+
+export type CrearInvitacionResult =
+  | {
+      ok: true;
+      invitacionId: string;
+      token: string;
+      expiraAt: string;
+    }
+  | { ok: false; code: InvitacionErrorCode };
+
+export type AceptarInvitacionResult =
+  | { ok: true; barberiaId: string; barberoId: string }
+  | { ok: false; code: InvitacionErrorCode };
+
+export type DesligarBarberoResult =
+  | { ok: true; barberoId: string }
+  | { ok: false; code: InvitacionErrorCode };
+
+export type PerfilBarberoResult =
+  | { ok: true; barberoId: string; horariosDesalineados: number }
+  | { ok: false; code: BarberoErrorCode };

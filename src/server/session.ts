@@ -1,7 +1,7 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { cache } from "react";
 
-import { membresias, usuarios } from "../db/schema";
+import { barberos, membresias, usuarios } from "../db/schema";
 import type { Database } from "./db";
 
 export type RolMembresia = "dueno" | "barbero";
@@ -20,6 +20,7 @@ export interface MembresiaSesion {
 export interface SessionContext {
   usuario: UsuarioSesion;
   membresia: MembresiaSesion;
+  barberoId: string | null;
 }
 
 export interface SessionUserInput {
@@ -98,6 +99,25 @@ export async function getMembresia(
   };
 }
 
+export async function getBarberoIdForUsuario(
+  usuarioId: string,
+  barberiaId: string,
+  database: Database
+): Promise<string | null> {
+  const [row] = await database
+    .select({ id: barberos.id })
+    .from(barberos)
+    .where(
+      and(
+        eq(barberos.barberiaId, barberiaId),
+        eq(barberos.usuarioId, usuarioId)
+      )
+    )
+    .limit(1);
+
+  return row?.id ?? null;
+}
+
 export async function resolveSessionContext(
   usuario: SessionUserInput,
   database: Database
@@ -109,7 +129,13 @@ export async function resolveSessionContext(
     return null;
   }
 
-  return { usuario: usuarioGuardado, membresia };
+  const barberoId = await getBarberoIdForUsuario(
+    usuarioGuardado.id,
+    membresia.barberiaId,
+    database
+  );
+
+  return { usuario: usuarioGuardado, membresia, barberoId };
 }
 
 function toSessionUser(user: SupabaseUserLike): SessionUserInput | null {
@@ -170,12 +196,19 @@ export const getSessionContext = cache(
     }
 
     const { getDatabase } = await import("./db");
-    const membresia = await getMembresia(usuario.id, getDatabase());
+    const database = getDatabase();
+    const membresia = await getMembresia(usuario.id, database);
 
     if (!membresia) {
       return null;
     }
 
-    return { usuario, membresia };
+    const barberoId = await getBarberoIdForUsuario(
+      usuario.id,
+      membresia.barberiaId,
+      database
+    );
+
+    return { usuario, membresia, barberoId };
   }
 );

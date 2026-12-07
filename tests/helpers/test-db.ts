@@ -23,6 +23,6 @@ export const testDb = drizzle(testClient, { schema });
 
 export async function truncateAll(): Promise<void> {
   await testClient.unsafe(
-    'TRUNCATE TABLE "cita_servicios", "citas", "clientes", "bloqueos", "horarios_trabajo", "barbero_servicios", "servicios", "barberos", "membresias", "usuarios", "barberias" RESTART IDENTITY CASCADE'
+    'TRUNCATE TABLE "cita_servicios", "citas", "clientes", "bloqueos", "horarios_trabajo", "barbero_servicios", "servicios", "invitaciones", "barberos", "membresias", "usuarios", "barberias" RESTART IDENTITY CASCADE'
   );
 }
