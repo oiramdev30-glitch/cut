@@ -558,3 +558,13 @@
 - Inicio vive en `/panel` y reutiliza `requirePanel`/`getPanelBarberia`. La consulta `getInicioResumen` es de solo lectura y no modifica la lógica de reservas. El rol barbero se filtra con `barberoId` del contexto de sesión, nunca desde el cliente.
 - La navegación agrega `inicio` como primera sección. En móvil la barra se calcula con `gridTemplateColumns` según `primary.length + 1` para soportar 4 accesos + "Más" (dueño) y 3 + "Más" (barbero) sin romper la retícula.
 - La tipografía Inter se carga en el layout raíz y se aplica solo a `.panel-theme` mediante `font-family`; el resto de la app sigue con Geist.
+
+## Rediseño visual del admin desde Stitch
+
+- `/admin` ahora comparte `.panel-theme` con el panel: misma paleta, Inter, tarjetas y barra inferior. No se creó un segundo sistema de estilos; las etiquetas de estado usan los tokens `status-*` y el emblema azul/rojo.
+- El layout de escritorio se corrigió de raíz: ambos shells pasan de `md:grid` a `md:flex`, con sidebar `md:w-64 md:shrink-0`, contenido `min-w-0 flex-1`, `overflow-x-hidden` en el cascarón y `main` con `max-w-5xl`. Esto evita el recorte del sidebar y el hueco vacío por el antiguo `max-w-3xl` centrado.
+- Las cifras del dashboard salen de `getAdminResumen`, que solo devuelve conteos agregados: total de barberías, activas, pendientes, suspendidas, citas de los últimos 30 días y conteos de cuatro ventanas semanales de 7 días. La consulta valida al admin con `esAdminPlataforma` y acepta `now` para pruebas deterministas.
+- La gráfica es puramente presentacional: no hay librería de charts. La altura de cada barra se calcula con el máximo de la serie y, si no hay citas, se muestra un estado vacío.
+- `/admin/nueva` reutiliza `crearBarberiaAdminAction` y `AdminCrearFormState`; no cambia validaciones ni permisos. La vista previa de la URL es relativa (`/slug`) para no inventar un dominio. El estado de éxito vive en el mismo componente porque el token solo existe una vez en la respuesta de la acción.
+- `/admin/auditoria` conserva `listAuditoriaAdmin` y solo cambia la presentación a línea de tiempo. No se muestran filtros ni paginación porque no existen en la consulta.
+- Sin datos ficticios: se omitieron los textos y cifras del mockup (nombres, dominios, "24 activas", "30 en total", "Sem 46", avatar de ejemplo). Se usan cifras reales o estados vacíos.

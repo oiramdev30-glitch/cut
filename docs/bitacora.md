@@ -13,9 +13,9 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
 - Inicio del panel en `/panel`: resumen de citas de hoy, ingresos estimados, próxima cita, citas de la semana, primeros pasos y próximas citas. Las cifras del barbero se limitan a sus propias citas.
 - Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
-- Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El login, la página pública y `/admin` conservan su tema actual.
+- Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El login y la página pública conservan su tema actual; el panel y `/admin` comparten el mismo tema y tokens.
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
-- Panel de administración de plataforma en `/admin`: alta de barberías, invitación del dueño, suspensión/reactivación y auditoría de acciones. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
+- Panel de administración de plataforma en `/admin`: dashboard con cifras agregadas (activas, pendientes, suspendidas, citas del último mes y por semana), alta de barberías en `/admin/nueva`, invitación del dueño con enlace de un solo uso, suspensión/reactivación y auditoría en línea de tiempo en `/admin/auditoria`. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Panel con layout estático: el cascarón y el guard viven bajo `<Suspense>` con `await connection()`, y la sesión se resuelve una sola vez por petición con `cache()` de React. Ninguna ruta del panel lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
@@ -543,3 +543,31 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** pendiente.
 
 **Pendientes o deuda:** validar el rediseño en dispositivos reales, revisar contraste de estados en citas de agenda (hoy usan variantes de `Badge`) y decidir si Inicio debe ocultar ingresos al barbero.
+
+---
+
+## Rediseño visual del admin desde Stitch
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Rediseñar visualmente `/admin` a partir de los mockups de Stitch (administración, auditoría, nueva barbería y éxito), corregir el layout de escritorio del sidebar y reutilizar el tema/tokens del panel. Las cifras debían salir de consultas de solo conteos agregados, sin datos de clientes, con pruebas. Sin tocar lógica, permisos ni acciones.
+
+**Qué se hizo y cómo:**
+
+- Layout: `AdminShell` y `PanelShell` pasaron de `md:grid` a `md:flex` con barra lateral de ancho fijo (`md:w-64 md:shrink-0`), contenido `min-w-0 flex-1` y `overflow-x-hidden` en el cascarón. El contenido usa `max-w-5xl` en vez de `max-w-3xl` centrado, lo que elimina el hueco a la izquierda y evita que el sidebar se recorte. `ShellSkeleton` y los fallbacks de layout usan el mismo esquema.
+- Tema: `/admin` reutiliza `.panel-theme` (fondo casi negro, tarjetas carbón, Inter, azul cobalto y rojo carmesí), `UserMenu`/`MobileMore` con el tema y la misma barra inferior con iconos. No se creó un segundo sistema de estilos.
+- `/admin`: dashboard con KPI 2x2 (activas, pendientes, suspendidas y citas del último mes), gráfica de barras de citas por semana (4 ventanas de 7 días) y lista de barberías con estado, conteos y acciones. El botón "Nueva barbería" lleva a `/admin/nueva`.
+- `/admin/nueva`: formulario visual en 3 pasos (nombre, enlace con vista previa de la URL y WhatsApp), validaciones y Server Action existentes. Al crear, la misma pantalla cambia a un estado de éxito con el enlace de invitación de un solo uso, aviso de que se muestra una vez, expiración y copiar.
+- `/admin/auditoria`: registro como línea de tiempo con icono y color por acción, barbería, fecha y correo del admin.
+- `getAdminResumen(adminUsuarioId, database, now)` en `src/server/queries/admin.ts`: devuelve únicamente conteos (activas, pendientes, suspendidas, total, citas de 30 días y 4 semanas). Valida al admin con `esAdminPlataforma`, usa `now` inyectable y nunca selecciona `clientes` ni citas individuales.
+- `loading.tsx` de `/admin/nueva` agregado; los esqueletos existentes se alinearon al nuevo cascarón.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Rediseño visual del admin desde Stitch`.
+
+**Pruebas:** 24 archivos y **290 pruebas passing** (2 nuevas en `tests/admin.test.ts`): conteos reales del resumen y comprobación de que el JSON devuelto no contiene nombre ni teléfono del cliente, más el rechazo a quien no es admin.
+
+**Verificación:** `pnpm typecheck` y `pnpm lint` sin salida. `pnpm test --run`: 24 archivos, 290 pruebas. `pnpm build`: compila y lista `/admin`, `/admin/auditoria` y `/admin/nueva` como Partial Prerender. En `pnpm dev`, `/admin`, `/admin/auditoria`, `/admin/nueva` y `/panel` respondieron sin "Blocking Route"; sin sesión el guard emite el 404 por streaming.
+
+**Commit(s):** `0a33b53`.
+
+**Pendientes o deuda:** validar el rediseño en dispositivos reales; el avatar del mockup se sustituyó por el menú de iniciales existente; no hay filtros ni paginación de auditoría; el alta de admins sigue por CLI.
