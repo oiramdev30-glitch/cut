@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { getAdminContext } from "@/server/admin";
@@ -14,7 +14,7 @@ export interface AdminData {
 
 /**
  * El administrador de plataforma se valida contra `admins_plataforma` en el
- * servidor. Un usuario autenticado sin ese registro no puede entrar a /admin.
+ * servidor. Sin sesión o sin ese registro no se revela la existencia de /admin.
  */
 export async function requireAdmin(): Promise<AdminData> {
   await connection();
@@ -22,7 +22,7 @@ export async function requireAdmin(): Promise<AdminData> {
   const usuario = await getSessionUser();
 
   if (!usuario) {
-    redirect("/login?next=/admin");
+    notFound();
   }
 
   const database = getDatabase();

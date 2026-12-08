@@ -207,7 +207,7 @@ export async function crearCitaManual(
   }
 
   const barberia = await getBarberiaById(barberiaId, database);
-  if (!barberia) {
+  if (!barberia || !barberia.activa) {
     return { ok: false, code: "NO_ENCONTRADO" };
   }
 

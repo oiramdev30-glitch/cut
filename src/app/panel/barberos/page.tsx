@@ -75,7 +75,7 @@ async function BarberosContent() {
   return (
     <PanelShell
       active="barberos"
-      rol="dueno"
+      esDueno
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >

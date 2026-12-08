@@ -1,3 +1,4 @@
+import { esDueno } from "./permissions";
 import type { RolMembresia, SessionContext } from "./session";
 
 export interface PanelActor {
@@ -31,7 +32,7 @@ export function panelActorFromSession(
 export function requireDueno(
   context: SessionContext | null
 ): DuenoAccess {
-  if (!context || context.membresia.rol !== "dueno") {
+  if (!context || !esDueno(context)) {
     return { ok: false, code: "NO_AUTORIZADO" };
   }
 

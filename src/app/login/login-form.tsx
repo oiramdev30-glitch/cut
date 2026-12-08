@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -65,10 +64,7 @@ export function LoginForm({ next }: { next: string }) {
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
-        ¿No tienes cuenta?{" "}
-        <Link className="font-medium text-foreground underline" href="/registro">
-          Crear cuenta
-        </Link>
+        El acceso es por invitación. Pide un enlace a quien te invitó.
       </p>
     </form>
   );

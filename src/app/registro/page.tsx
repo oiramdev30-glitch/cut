@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -8,43 +10,35 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-import { RegistroForm } from "./registro-form";
-
 export const metadata: Metadata = {
   title: "Crear cuenta",
-  description: "Crea tu cuenta para administrar tu barber��a.",
+  description: "El acceso a la plataforma es por invitación.",
 };
 
-export const instant = false;
-
-interface PageProps {
-  searchParams: Promise<{ next?: string | string[] }>;
-}
-
-export default async function RegistroPage({ searchParams }: PageProps) {
-  const params = await searchParams;
-  const next = Array.isArray(params.next) ? params.next[0] : params.next;
-
+export default function RegistroPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 py-12">
       <div className="w-full max-w-md space-y-4">
         <div className="space-y-2 text-center">
           <h1 className="text-3xl font-semibold tracking-tight">
-            Crea tu cuenta
+            El acceso es por invitación
           </h1>
           <p className="text-sm text-muted-foreground">
-            Después podrás registrar tu barbería.
+            Para crear tu cuenta necesitas un enlace de invitación válido.
           </p>
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>Registro</CardTitle>
+            <CardTitle>Invitación requerida</CardTitle>
             <CardDescription>
-              Usa un correo y una contraseña de al menos 8 caracteres.
+              Pide a quien te invitó que te comparta su enlace. Si ya tienes
+              cuenta, puedes iniciar sesión.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <RegistroForm next={next} />
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/login">Iniciar sesión</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>

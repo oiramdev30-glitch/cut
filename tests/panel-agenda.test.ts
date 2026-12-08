@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { bloqueos, citas, clientes } from "../src/db/schema";
@@ -262,6 +262,34 @@ describe("crear cita manual", () => {
       .from(clientes)
       .where(eq(clientes.telefonoE164, "+523312345678"));
     expect(cliente?.nombre).toBe("Juan Pérez");
+  });
+
+  it("rechaza citas manuales de una barbería suspendida y las acepta al reactivar", async () => {
+    const base = {
+      context: CONTEXTO_A,
+      barberoId: BARBERO_A1,
+      servicioId: SERVICIO_CORTE_A,
+      fecha: DATE,
+      nombre: "Juan Pérez",
+      telefono: "3312345678",
+      now: NOW,
+    };
+
+    await db.execute(
+      sql`UPDATE barberias SET activa = false WHERE id = ${BARBERIA_A}`
+    );
+
+    expect(await crearCitaManual({ ...base, hora: "09:00" }, db)).toMatchObject(
+      { ok: false, code: "NO_ENCONTRADO" }
+    );
+
+    await db.execute(
+      sql`UPDATE barberias SET activa = true WHERE id = ${BARBERIA_A}`
+    );
+
+    expect((await crearCitaManual({ ...base, hora: "10:00" }, db)).ok).toBe(
+      true
+    );
   });
 
   it("permite varias citas del mismo cliente", async () => {

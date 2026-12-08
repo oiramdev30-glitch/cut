@@ -7,25 +7,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { registroAction } from "./actions";
-import type { RegistroFormState } from "./actions";
+import { registrarInvitacionAction } from "./actions";
+import type { RegistroInvitacionState } from "./actions";
 
-const initialState: RegistroFormState = {};
+const initialState: RegistroInvitacionState = {};
 
-interface RegistroFormProps {
-  next?: string;
+interface RegistroInvitacionFormProps {
+  token: string;
 }
 
-export function RegistroForm({ next }: RegistroFormProps) {
+export function RegistroInvitacionForm({
+  token,
+}: RegistroInvitacionFormProps) {
   const [state, formAction, pending] = useActionState(
-    registroAction,
+    registrarInvitacionAction.bind(null, token),
     initialState
   );
+  const next = `/invitacion/${token}`;
 
   return (
     <form action={formAction} className="space-y-4">
-      {next ? <input type="hidden" name="next" value={next} /> : null}
-
       <div className="space-y-2">
         <Label htmlFor="email">Correo</Label>
         <Input
@@ -78,7 +79,7 @@ export function RegistroForm({ next }: RegistroFormProps) {
         ¿Ya tienes cuenta?{" "}
         <Link
           className="font-medium text-foreground underline"
-          href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
+          href={`/login?next=${encodeURIComponent(next)}`}
         >
           Iniciar sesión
         </Link>

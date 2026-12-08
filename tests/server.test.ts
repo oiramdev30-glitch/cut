@@ -572,6 +572,23 @@ describe("crear reserva", () => {
     });
   });
 
+  it("rechaza reservas si la barbería está suspendida y las acepta al reactivar", async () => {
+    await db.execute(
+      sql`UPDATE barberias SET activa = false WHERE id = ${BARBERIA_A}`
+    );
+
+    expect(await book()).toMatchObject({
+      ok: false,
+      code: "BARBERIA_NO_ENCONTRADA",
+    });
+
+    await db.execute(
+      sql`UPDATE barberias SET activa = true WHERE id = ${BARBERIA_A}`
+    );
+
+    expect((await book()).ok).toBe(true);
+  });
+
   it("rechaza un slot fuera de horario o ya ocupado", async () => {
     expect(
       await book({ start: "2026-01-15T14:00:00.000Z" })

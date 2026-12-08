@@ -25,6 +25,10 @@ export interface PermisoRecurso {
  * existencia del recurso ajeno con `NO_ENCONTRADO`; para el resto se usa
  * `NO_AUTORIZADO`.
  */
+export function esDueno(context: SessionContext | null): boolean {
+  return context?.membresia.rol === "dueno";
+}
+
 export function esBarbero(context: SessionContext | null): boolean {
   return context?.membresia.rol === "barbero";
 }
@@ -37,7 +41,7 @@ export function codigoDenegado(
     return "NO_AUTORIZADO";
   }
 
-  if (ocultarRecursoAjeno && context.membresia.rol === "barbero") {
+  if (ocultarRecursoAjeno && esBarbero(context)) {
     return "NO_ENCONTRADO";
   }
 
@@ -67,7 +71,7 @@ export function puede(
     return false;
   }
 
-  if (context.membresia.rol === "dueno") {
+  if (esDueno(context)) {
     return true;
   }
 

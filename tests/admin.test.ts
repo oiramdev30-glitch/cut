@@ -458,4 +458,31 @@ describe("aceptar invitación de dueño", () => {
     const a = (lista ?? []).find((fila) => fila.id === BARBERIA_A);
     expect(a?.estado).toBe("activa");
   });
+
+  it("acepta una sola vez el token de dueño con aceptaciones simultáneas", async () => {
+    const { aceptarInvitacion } = await import(
+      "../src/server/actions/invitaciones"
+    );
+    const otroUsuario = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4";
+    await insertarUsuario(otroUsuario, "otro@example.com", "Otro");
+
+    const generated = await generarInvitacionDueno(
+      { adminUsuarioId: USUARIO_ADMIN, barberiaId: BARBERIA_A },
+      db
+    );
+    if (!generated.ok) {
+      throw new Error("Se esperaba generar la invitación");
+    }
+
+    const results = await Promise.all([
+      aceptarInvitacion(
+        { usuarioId: USUARIO_INVITADO, token: generated.token },
+        db
+      ),
+      aceptarInvitacion({ usuarioId: otroUsuario, token: generated.token }, db),
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toHaveLength(1);
+  });
 });

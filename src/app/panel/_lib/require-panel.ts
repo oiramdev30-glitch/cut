@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { esAdminPlataforma } from "@/server/admin";
 import { getDatabase } from "@/server/db";
 import { getPanelBarberia } from "@/server/panel";
+import { esDueno } from "@/server/permissions";
 import {
   getSessionContext,
   getSessionUser,
@@ -20,6 +22,7 @@ export interface PanelData {
 }
 
 export async function requirePanel(): Promise<PanelData> {
+  const database = getDatabase();
   const context = await getSessionContext();
 
   if (!context) {
@@ -27,13 +30,17 @@ export async function requirePanel(): Promise<PanelData> {
     if (!usuario) {
       redirect("/login?next=/panel");
     }
-    redirect("/panel/nueva");
+
+    if (await esAdminPlataforma(usuario.id, database)) {
+      redirect("/admin");
+    }
+
+    redirect("/panel");
   }
 
-  const database = getDatabase();
   const barberia = await getPanelBarberia(context, database);
   if (!barberia) {
-    redirect("/panel/nueva");
+    redirect("/panel");
   }
 
   return {
@@ -47,7 +54,7 @@ export async function requirePanel(): Promise<PanelData> {
 export async function requireDuenoPanel(): Promise<PanelData> {
   const data = await requirePanel();
 
-  if (data.context.membresia.rol !== "dueno") {
+  if (!esDueno(data.context)) {
     redirect("/panel");
   }
 

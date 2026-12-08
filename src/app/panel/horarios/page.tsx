@@ -12,6 +12,10 @@ import {
 } from "@/components/ui/card";
 import { resolverParametrosBarbero } from "@/lib/availability";
 import type { Intervalo } from "@/lib/schedule";
+import {
+  esBarbero as esBarberoContexto,
+  esDueno,
+} from "@/server/permissions";
 import { listBarberosPanel, listHorariosBarberia } from "@/server/queries/panel";
 
 import { PanelShell } from "../_components/panel-shell";
@@ -48,14 +52,14 @@ function HorariosSkeleton() {
 
 async function HorariosContent({ searchParams }: PageProps) {
   const { usuario, barberia, database, context } = await requirePanel();
-  const esBarbero = context.membresia.rol === "barbero";
+  const esBarberoActual = esBarberoContexto(context);
   const [barberos, horarios] = await Promise.all([
     listBarberosPanel(barberia.id, database),
     listHorariosBarberia(barberia.id, database),
   ]);
 
   const barberosDisponibles = barberos.filter((barbero) =>
-    esBarbero ? barbero.id === context.barberoId : !barbero.archivedAt
+    esBarberoActual ? barbero.id === context.barberoId : !barbero.archivedAt
   );
 
   const params = await searchParams;
@@ -96,7 +100,7 @@ async function HorariosContent({ searchParams }: PageProps) {
   return (
     <PanelShell
       active="horarios"
-      rol={context.membresia.rol}
+      esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
@@ -105,13 +109,13 @@ async function HorariosContent({ searchParams }: PageProps) {
           <CardHeader>
             <CardTitle>Sin barberos</CardTitle>
             <CardDescription>
-              {esBarbero
+              {esBarberoActual
                 ? "Tu usuario todavía no está vinculado a un barbero."
                 : "Agrega al menos un barbero para configurar horarios."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {esBarbero ? null : (
+            {esBarberoActual ? null : (
               <Button asChild>
                 <Link href="/panel/barberos">Ir a barberos</Link>
               </Button>

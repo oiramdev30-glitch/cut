@@ -39,7 +39,7 @@ async function ServiciosContent() {
   return (
     <PanelShell
       active="servicios"
-      rol="dueno"
+      esDueno
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >

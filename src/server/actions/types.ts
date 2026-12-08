@@ -37,19 +37,6 @@ export type CancelBookingResult =
   | { ok: true; citaId: string }
   | { ok: false; code: CancelErrorCode };
 
-export type CreateBarberiaErrorCode =
-  | "DATOS_INVALIDOS"
-  | "TELEFONO_INVALIDO"
-  | "SLUG_RESERVADO"
-  | "SLUG_EN_USO"
-  | "YA_TIENE_BARBERIA"
-  | "USUARIO_NO_ENCONTRADO"
-  | "ERROR_INTERNO";
-
-export type CreateBarberiaResult =
-  | { ok: true; barberiaId: string; slug: string }
-  | { ok: false; code: CreateBarberiaErrorCode };
-
 export type PanelErrorCode =
   | "NO_AUTORIZADO"
   | "NO_ENCONTRADO"

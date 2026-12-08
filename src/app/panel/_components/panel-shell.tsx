@@ -36,7 +36,7 @@ interface PanelShellProps {
   barberiaNombre: string;
   usuarioEmail: string;
   active: PanelSection;
-  rol: "dueno" | "barbero";
+  esDueno: boolean;
   children: ReactNode;
 }
 
@@ -44,10 +44,10 @@ export function PanelShell({
   barberiaNombre,
   usuarioEmail,
   active,
-  rol,
+  esDueno,
   children,
 }: PanelShellProps) {
-  const items = NAV_ITEMS.filter((item) => !item.soloDueno || rol === "dueno");
+  const items = NAV_ITEMS.filter((item) => !item.soloDueno || esDueno);
   return (
     <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-3xl space-y-6">

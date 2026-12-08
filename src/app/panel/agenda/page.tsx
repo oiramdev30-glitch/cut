@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { formatFechaCorta, formatFechaLabel } from "@/lib/agenda";
 import { addDaysToDateString, utcToLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { puede } from "@/server/permissions";
+import { esBarbero, esDueno, puede } from "@/server/permissions";
 import {
   getAgendaDia,
   getAgendaSemana,
@@ -81,9 +81,9 @@ export default async function AgendaPage({ searchParams }: PageProps) {
 
   const vista: Vista = single(params.vista) === "semana" ? "semana" : "dia";
 
-  const esBarbero = context.membresia.rol === "barbero";
+  const esBarberoActual = esBarbero(context);
   const todosLosBarberos = await listBarberos(barberia.id, database);
-  const barberos = esBarbero
+  const barberos = esBarberoActual
     ? todosLosBarberos.filter(
         (barbero) => barbero.id === context.barberoId
       )
@@ -92,7 +92,7 @@ export default async function AgendaPage({ searchParams }: PageProps) {
   const pasos = await getPrimerosPasos(barberia.id, database);
 
   const barberoParam = single(params.barbero);
-  const barberoId = esBarbero
+  const barberoId = esBarberoActual
     ? context.barberoId ?? undefined
     : barberos.some((barbero) => barbero.id === barberoParam)
       ? barberoParam
@@ -119,12 +119,12 @@ export default async function AgendaPage({ searchParams }: PageProps) {
 
   const ahora = new Date();
   const mostrarPrimerosPasos =
-    !esBarbero && (recienCreada || (pasos !== null && !pasos.completo));
+    !esBarberoActual && (recienCreada || (pasos !== null && !pasos.completo));
   const bloqueosProximos = (
     await listBloqueosProximos(barberia.id, ahora, database)
   ).filter(
     (bloqueo) =>
-      !esBarbero ||
+      !esBarberoActual ||
       bloqueo.barberoId === null ||
       bloqueo.barberoId === context.barberoId
   );
@@ -132,7 +132,7 @@ export default async function AgendaPage({ searchParams }: PageProps) {
   return (
     <PanelShell
       active="agenda"
-      rol={context.membresia.rol}
+      esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >

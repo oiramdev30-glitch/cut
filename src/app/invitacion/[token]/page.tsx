@@ -16,6 +16,7 @@ import { getDatabase } from "@/server/db";
 import { getSessionUser } from "@/server/session";
 
 import { AceptarForm } from "./aceptar-form";
+import { RegistroInvitacionForm } from "./registro-form";
 
 export const metadata: Metadata = {
   title: "Invitación",
@@ -70,7 +71,6 @@ async function InvitacionContent({ params }: PageProps) {
   const database = getDatabase();
   const invitacion = await getInvitacionPorToken(token, database);
   const usuario = await getSessionUser();
-  const next = `/invitacion/${token}`;
 
   return (
     <Card>
@@ -96,20 +96,10 @@ async function InvitacionContent({ params }: PageProps) {
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Inicia sesión o crea una cuenta para aceptar la invitación.
+                Crea una cuenta para aceptar la invitación. Solo puedes
+                registrarte desde un enlace de invitación válido.
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild>
-                  <Link href={`/login?next=${encodeURIComponent(next)}`}>
-                    Iniciar sesión
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href={`/registro?next=${encodeURIComponent(next)}`}>
-                    Crear cuenta
-                  </Link>
-                </Button>
-              </div>
+              <RegistroInvitacionForm token={token} />
             </div>
           )
         ) : (

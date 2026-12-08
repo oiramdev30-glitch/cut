@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { esDueno } from "@/server/permissions";
 import { getBarberoById } from "@/server/queries/catalog";
 
 import { PanelShell } from "../_components/panel-shell";
@@ -34,7 +35,7 @@ async function PerfilContent() {
   return (
     <PanelShell
       active="perfil"
-      rol={context.membresia.rol}
+      esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >

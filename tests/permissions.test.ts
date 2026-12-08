@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   codigoDenegado,
   esBarbero,
+  esDueno,
   puede,
   type PermisoAccion,
 } from "../src/server/permissions";
@@ -29,6 +30,12 @@ const ACCIONES_DUENO: PermisoAccion[] = [
 ];
 
 describe("permisos del panel", () => {
+  it("identifica solo al dueño como dueño", () => {
+    expect(esDueno(CONTEXTO_A)).toBe(true);
+    expect(esDueno(CONTEXTO_BARBERO_A)).toBe(false);
+    expect(esDueno(null)).toBe(false);
+  });
+
   it("el dueño puede todo dentro de su barbería", () => {
     for (const accion of ACCIONES_DUENO) {
       expect(
