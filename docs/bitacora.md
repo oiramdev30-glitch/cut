@@ -15,6 +15,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
 - Panel de administración de plataforma en `/admin`: alta de barberías, invitación del dueño, suspensión/reactivación y auditoría de acciones. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
+- Panel con layout estático: el cascarón y el guard viven bajo `<Suspense>` con `await connection()`, y la sesión se resuelve una sola vez por petición con `cache()` de React. Ninguna ruta del panel lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
@@ -454,3 +455,31 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `83e8bf9`.
 
 **Pendientes o deuda:** sin cambios pendientes; ampliar el mapeo si Supabase agrega códigos nuevos.
+
+---
+
+## Corrección - Prerender bloqueante del panel y deduplicación de sesión
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Corregir el error "Blocking Route: Next.js encountered the unstable value Date.now() while prerendering" en todas las rutas del panel (`/panel`, `/panel/agenda`, `/panel/servicios`, `/panel/barberos`, `/panel/horarios`, `/panel/perfil` y `/panel/ajustes`), sin desactivar Cache Components ni usar `export const dynamic`/`instant = false`. Aplicar el patrón de `/admin` (layout estático + `<Suspense>` + guard async + `await connection()`), mover `requirePanel()` y `searchParams` a los hijos async y reducir consultas/llamadas duplicadas a la sesión.
+
+**Qué se hizo y cómo:**
+
+- Nuevo `src/app/panel/layout.tsx`: cascarón estático con `<Suspense>` y un fallback simple.
+- Nuevo `src/app/panel/_lib/panel-guard.tsx`: guard async que solo comprueba la sesión (`requirePanelSession`) y devuelve `children`. No lee nada dinámico fuera del Suspense.
+- `src/app/panel/_lib/require-panel.ts`: `requirePanelSession` y `requirePanel` ahora llaman `await connection()` antes de `getUser()`/`getSessionContext()` y están envueltos en `cache()` de React. Así el layout y la página comparten una sola lectura de sesión por petición y el guard no duplica el trabajo. Se conservan las redirecciones: sin sesión a `/login?next=/panel`, admin de plataforma a `/admin`, usuario sin membresía a la pantalla neutral `/panel`, y rol no dueño a `/panel`.
+- `src/app/panel/agenda/page.tsx`: se quitó `export const instant = false`. La lectura de `searchParams`, `requirePanel()` y `new Date()` se movió a `AgendaContent`, un componente async dentro de `<Suspense>`; el componente exportado ya solo renderiza el Suspense.
+- `src/server/queries/agenda.ts`: `getAgendaSemana` resuelve la barbería y valida el barbero una sola vez y reutiliza `buildAgendaDia` para los siete días, en lugar de repetir `getBarberiaById`/`barberoPertenece` por día.
+- `src/server/queries/panel.ts`: `getPrimerosPasos` acepta la barbería ya cargada para no volver a consultarla desde la agenda.
+- `tests/panel-guard.test.ts`: se mockea `connection()` de `next/server` para el nuevo guard.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Corrección - Prerender bloqueante del panel y deduplicación de sesión`.
+
+**Consultas por carga de página:** la resolución de sesión/tenant son 4 sentencias de BD (`upsertUsuario`, `getMembresia`, `getBarberoIdForUsuario`, `getBarberiaById`) y 1 `getUser()` en el render; el proxy suma otro `getUser()` para refrescar cookies. El `cache()` de React mantiene una sola lectura de sesión aunque el layout y la página la pidan. Por página: `/panel` 4, `/panel/servicios` 5, `/panel/horarios` 6, `/panel/perfil` 5, `/panel/ajustes` 4, `/panel/barberos` 7 + una por barbero activo y `/panel/agenda` ~13–14 en día y ~32 en semana (antes ~45, al repetir barbería/barbero por día).
+
+**Verificación:** `pnpm typecheck` y `pnpm lint` sin salida (0 errores). `pnpm test --run`: 23 archivos y **276 pruebas passing**. `pnpm build`: compila y todas las rutas del panel quedan como `◐` (Partial Prerender); `/panel/agenda` deja de ser dinámica. En `pnpm dev`, con una sesión real, las siete rutas respondieron 200 y sin "Blocking Route" (`blocking=false`); la terminal no registró nuevas líneas de error.
+
+**Commit(s):** `69cc6fe`.
+
+**Pendientes o deuda:** el proxy y el render siguen validando la sesión con `getUser()`, así que cada navegación hace dos llamadas a Supabase (una para refrescar cookies y otra para autorizar). Para bajarlo a una sola habría que evaluar `getClaims()` con llaves asimétricas o mover el refresco a otro punto; queda fuera de este cambio.

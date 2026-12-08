@@ -513,6 +513,16 @@
 - El mensaje al usuario se elige por código: `weak_password` indica que la contraseña no cumple los requisitos; `over_email_send_rate_limit` pide intentar más tarde; `user_already_exists` y `email_exists` invitan a iniciar sesión desde la invitación. Cualquier otro código conserva el mensaje genérico.
 - Las pruebas con el cliente de Supabase simulado verifican los mapeos y que el registro no incluya datos sensibles.
 
+## Corrección - Prerender bloqueante del panel y deduplicación de sesión
+
+- El error `Next.js encountered the unstable value Date.now() while prerendering` en `/panel/*` venía de ejecutar la lectura de sesión de Supabase (`getUser` → `__loadSession` → `Date.now()`) durante el prerender del cascarón. Igual que en `/admin`, la solución es `await connection()` antes de `getUser()`/`getSessionContext()` y tener toda lectura dinámica dentro de un componente async bajo `<Suspense>`.
+- `src/app/panel/layout.tsx` es un cascarón estático con `<Suspense>`. El guard (`PanelGuard`) es un componente async hijo que llama a `requirePanelSession`; no lee sesión en el layout.
+- `requirePanelSession` y `requirePanel` se envuelven en `cache()` de React y empiezan con `await connection()`. El `cache()` hace que el layout y la página compartan una sola resolución de sesión por petición aunque ambos la pidan. `requirePanel` conserva las redirecciones (login, admin de plataforma, pantalla neutral y rol no dueño).
+- El guard del layout solo exige sesión, no membresía: así la pantalla neutral `/panel` (usuario autenticado sin barbería) no entra en un ciclo de redirección. Las comprobaciones de membresía y rol siguen en `requirePanel`/`requireDuenoPanel`, ya dentro del `*Content` de cada página.
+- `/panel/agenda` deja de usar `export const instant = false`: `searchParams`, `requirePanel()` y `new Date()` viven en `AgendaContent`, bajo `<Suspense>`. El componente exportado es síncrono.
+- Para bajar el costo de navegación, `getAgendaSemana` carga la barbería y valida el barbero una vez y reutiliza `buildAgendaDia` por día; `getPrimerosPasos` acepta la barbería ya cargada. La semana pasa de repetir `getBarberiaById`/`barberoPertenece` siete veces a una.
+- Llamadas de sesión por navegación: una `getUser()` en el render (deduplicada con `cache()`) y otra en el proxy para refrescar cookies. Reducirlo a una sola requiere evaluar `getClaims()` con llaves asimétricas o cambiar el punto de refresco; no se hizo en este cambio.
+
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
 - Administración de plataforma: filtros/paginación de auditoría y alta de admins desde UI.
