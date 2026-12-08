@@ -483,3 +483,31 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `69cc6fe`.
 
 **Pendientes o deuda:** el proxy y el render siguen validando la sesión con `getUser()`, así que cada navegación hace dos llamadas a Supabase (una para refrescar cookies y otra para autorizar). Para bajarlo a una sola habría que evaluar `getClaims()` con llaves asimétricas o mover el refresco a otro punto; queda fuera de este cambio.
+
+---
+
+## Prompt 7.8 - Shell móvil con sidebar para panel y admin
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Rehacer el cascarón visual del panel y del admin para móvil primero: barra lateral fija en escritorio, barra inferior fija en móvil, enlaces filtrados por rol, hoja "Más", menú de usuario, enlace público con copiar, "primeros pasos" compacto, agenda móvil compacta con botón flotante y `loading.tsx` por módulo, sin tocar lógica de negocio, permisos ni acciones.
+
+**Qué se hizo y cómo:**
+
+- Nuevo `src/lib/navigation.ts` con la navegación pura: `panelNavItems`, `panelMobileNav`, `adminNavItems`, `adminMobileNav`, `esRutaActiva` y `hrefAgenda`. El servidor decide qué enlaces existen por rol y el cliente solo marca la ruta activa.
+- Nuevos componentes cliente en `src/app/_components/`: `NavLink` (`usePathname` + `aria-current`), `MobileMore` (hoja "Más" con `Dialog` de `radix-ui`), `UserMenu` (menú de cuenta con correo y salir) y `ShellSkeleton`.
+- `PanelShell` se rehízo como shell responsive: barra lateral fija en `md:` con enlaces, enlace público y `CopyLinkButton`; cabecera compacta con nombre y menú de usuario; barra inferior fija en móvil con `env(safe-area-inset-bottom)`. La barra móvil muestra tres accesos principales y "Más": dueño `Agenda/Servicios/Horarios`; barbero `Agenda/Horarios/Perfil`. El prop `active` se retiró y cada página pasa `slug`.
+- `AdminShell` usa la misma estructura con `Barberías/Auditoría`, "Ir a mi panel" solo si `tienePanel` y "Salir" en la hoja "Más" y en el menú de cuenta.
+- `/admin` se dividió en `/admin` (barberías) y `/admin/auditoria` (auditoría) para que el estado activo sea por ruta. `requireAdmin` ahora calcula `tienePanel` con `getMembresia` y se envuelve en `cache()` para que el guard del layout y la página compartan la validación.
+- Agenda: `AgendaToolbar` concentra anterior/fecha/siguiente/Hoy y una segunda fila con Día/Semana y filtro de barbero; se quitaron los botones anterior/siguiente de las tarjetas. En móvil, "Nueva cita" es un FAB sobre la barra inferior y el botón de la cabecera queda solo para escritorio.
+- `loading.tsx` en cada módulo del panel y en `/admin` y `/admin/auditoria`, con un esqueleto que imita el shell para evitar saltos de layout.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Prompt 7.8 - Shell móvil y navegación por rol`.
+
+**Pruebas:** 24 archivos y **288 pruebas passing** (12 nuevas: 11 en `tests/navigation.test.ts` y 1 en `tests/admin-guard.test.ts` para `tienePanel`).
+
+**Verificación:** `pnpm typecheck` sin salida; `pnpm lint` sin salida; `pnpm test --run` con 24 archivos y 288 pruebas; `pnpm build` compila y lista `/admin/auditoria`. En `pnpm dev`, con una sesión real, `/panel/agenda`, `/panel/servicios`, `/admin` y `/admin/auditoria` respondieron 200 con el contenido esperado y sin "Blocking Route" en la salida. La petición sin sesión a `/admin` responde 404 en streaming; no es un bloqueo de prerender.
+
+**Commit(s):** `263cc9f`.
+
+**Pendientes o deuda:** validar el shell en Safari iOS/Android reales (alto del FAB y `safe-area-inset-bottom`) y revisar si conviene mover el shell al layout para que el `loading.tsx` conserve la barra lateral sin esqueleto.

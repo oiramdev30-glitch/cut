@@ -523,6 +523,24 @@
 - Para bajar el costo de navegación, `getAgendaSemana` carga la barbería y valida el barbero una vez y reutiliza `buildAgendaDia` por día; `getPrimerosPasos` acepta la barbería ya cargada. La semana pasa de repetir `getBarberiaById`/`barberoPertenece` siete veces a una.
 - Llamadas de sesión por navegación: una `getUser()` en el render (deduplicada con `cache()`) y otra en el proxy para refrescar cookies. Reducirlo a una sola requiere evaluar `getClaims()` con llaves asimétricas o cambiar el punto de refresco; no se hizo en este cambio.
 
+## Prompt 7.8 - Shell móvil y navegación por rol
+
+- La navegación se calcula con funciones puras en `src/lib/navigation.ts` (`panelNavItems`, `panelMobileNav`, `adminNavItems`, `adminMobileNav`, `esRutaActiva`, `hrefAgenda`). El servidor decide qué enlaces existen por rol; el cliente solo marca la ruta activa con `usePathname` y `aria-current`.
+- `NavLink` es el único componente cliente que resuelve el estado activo. Las rutas raíz (`/panel`, `/admin`) coinciden exactamente para que "Barberías" no se marque en "Auditoría".
+- El panel y la administración comparten la misma estructura responsive: barra lateral fija en `md:` y barra inferior fija en móvil con `env(safe-area-inset-bottom)`. La hoja "Más" y el menú de cuenta reutilizan `Dialog` de `radix-ui`; no se agregó una dependencia nueva.
+- La barra móvil del panel muestra tres accesos principales y el resto en "Más": dueño `Agenda/Servicios/Horarios`; barbero `Agenda/Horarios/Perfil`. La barra de administración muestra `Barberías/Auditoría` y "Más" para salir o volver al panel.
+- `/admin` se dividió en `/admin` (barberías) y `/admin/auditoria` para que el estado activo sea por ruta y para aligerar cada página. `AdminShell` recibe `tienePanel`, calculado en `requireAdmin` con `getMembresia`, y solo muestra "Ir a mi panel" cuando existe membresía.
+- `requireAdmin` se envuelve en `cache()` para que el guard del layout y la página compartan la misma validación; conserva `await connection()` y `notFound()`.
+- La agenda usa una barra compacta (`AgendaToolbar`) con anterior/fecha/siguiente/Hoy y una segunda fila con Día/Semana y filtro de barbero. El botón "Nueva cita" es un FAB en móvil y queda oculto en escritorio, donde sigue en la cabecera de la tarjeta. `hrefAgenda` se movió a `src/lib/navigation.ts` para compartirlo entre servidor y cliente.
+- Cada módulo tiene `loading.tsx` con un esqueleto que imita el shell (`ShellSkeleton`), para que la navegación no muestre un layout distinto mientras carga.
+- Los enlaces públicos y el botón de copiar viven en la barra lateral de escritorio; en móvil se accede al panel y a salir desde "Más" y el menú de cuenta.
+- El shell sigue viviendo en cada página (no en el layout) para no romper la pantalla neutral `/panel` ni duplicar la lectura de sesión; por eso los `loading.tsx` dibujan su propio esqueleto de barra lateral.
+
+### Pruebas y evidencia
+- `tests/navigation.test.ts`: 11 pruebas de enlaces por rol, distribución de la barra móvil, rutas activas y `hrefAgenda`.
+- `tests/admin-guard.test.ts`: se agregó `getMembresia` al mock y una prueba de `tienePanel`.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test --run` (24 archivos, 288 pruebas) y `pnpm build` sin errores.
+
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
 - Administración de plataforma: filtros/paginación de auditoría y alta de admins desde UI.
@@ -530,3 +548,4 @@
 - Después, con clientes reales: recordatorios vía n8n.
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
+- Validar el shell móvil en dispositivos reales (Safari iOS/Android) y ajustar el FAB si cambia la barra del navegador.
