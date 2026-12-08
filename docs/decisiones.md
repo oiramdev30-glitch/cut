@@ -507,6 +507,12 @@
 - Para demostrar el uso de conexiones distintas, la base de pruebas se envuelve en un proxy que registra `pg_backend_pid()` al iniciar cada transacción y espera una barrera hasta que ambas estén abiertas. Así las dos aceptaciones compiten realmente en paralelo sobre conexiones diferentes del pool, no en secuencia.
 - `aceptarInvitacion` ya bloquea usuario, invitación y barbero con `FOR UPDATE` y escribe con condiciones (`usada_at IS NULL`, `revocada_at IS NULL`, `barbero.usuario_id IS NULL`) más `RETURNING`; las pruebas confirman que no requiere cambios.
 
+## Errores de registro por invitación
+
+- Cuando `supabase.auth.signUp` falla, el servidor registra con `console.error` únicamente `error.code`, `error.status` y `error.message`. Nunca se registran el correo, la contraseña ni el token.
+- El mensaje al usuario se elige por código: `weak_password` indica que la contraseña no cumple los requisitos; `over_email_send_rate_limit` pide intentar más tarde; `user_already_exists` y `email_exists` invitan a iniciar sesión desde la invitación. Cualquier otro código conserva el mensaje genérico.
+- Las pruebas con el cliente de Supabase simulado verifican los mapeos y que el registro no incluya datos sensibles.
+
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
 - Administración de plataforma: filtros/paginación de auditoría y alta de admins desde UI.

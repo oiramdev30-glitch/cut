@@ -430,3 +430,27 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `67a293f`.
 
 **Pendientes o deuda:** sin cambios pendientes en `aceptarInvitacion`; mantener estas pruebas si se modifica el flujo de invitaciones.
+
+---
+
+## Errores de registro por invitación
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Al fallar `supabase.auth.signUp`, registrar solo `code`, `status` y `message` del error, sin correo, contraseña ni token. Mantener un mensaje genérico para el usuario y añadir mensajes específicos para contraseña débil, límite de envíos y usuario existente, con prueba del cliente simulado.
+
+**Qué se hizo y cómo:**
+
+- `src/app/invitacion/[token]/actions.ts`: ante `error` de Supabase se llama `console.error` con un objeto que contiene exclusivamente `code`, `status` y `message`.
+- Mapeo de mensajes: `weak_password` → "La contraseña no cumple los requisitos"; `over_email_send_rate_limit` → "Intenta de nuevo en unos minutos"; `user_already_exists` y `email_exists` → "Si ya tienes cuenta, inicia sesión desde la invitación"; el resto conserva el mensaje genérico.
+- `tests/registro-invitacion.test.ts`: pruebas con `signUp` simulado para cada código y una prueba que verifica la llamada exacta a `console.error` y que el registro serializado no contiene correo, contraseña ni token.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Errores de registro por invitación`.
+
+**Pruebas:** 23 archivos y **276 pruebas passing** (5 nuevas).
+
+**Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test --run` (23 archivos, 276 pruebas) y `pnpm build` sin errores. `next-env.d.ts` se restauró antes de commitear.
+
+**Commit(s):** `83e8bf9`.
+
+**Pendientes o deuda:** sin cambios pendientes; ampliar el mapeo si Supabase agrega códigos nuevos.
