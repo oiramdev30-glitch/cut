@@ -48,6 +48,19 @@
 }
 
 @theme inline {
+  --color-brand: #2563eb;
+  --color-brand-bright: #60a5fa;
+  --color-brand-muted: #172554;
+  --color-barber-red: #e11d48;
+  --color-barber-red-muted: #2d1219;
+  --color-status-confirmed: #34d399;
+  --color-status-confirmed-bg: #102820;
+  --color-status-completed: #94a3b8;
+  --color-status-completed-bg: #1e222a;
+  --color-status-noshow: #fb923c;
+  --color-status-noshow-bg: #2d1d12;
+  --color-status-cancelled: #f87171;
+  --color-status-cancelled-bg: #2e1618;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -73,6 +86,36 @@
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/*
+ * Tema oscuro "Navaja & Estilo" para el panel. Se aplica con la clase
+ * `.panel-theme` en el cascarón y en los diálogos (que se portalizan fuera
+ * del árbol del panel) para que el tema oscuro no dependa del sistema.
+ */
+.panel-theme {
+  --radius: 0.75rem;
+  --background: #0b0c0e;
+  --foreground: #f4f4f5;
+  --card: #18191d;
+  --card-foreground: #f4f4f5;
+  --popover: #18191d;
+  --popover-foreground: #f4f4f5;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #202228;
+  --secondary-foreground: #f4f4f5;
+  --muted: #202228;
+  --muted-foreground: #9ca3af;
+  --accent: #202228;
+  --accent-foreground: #f4f4f5;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+  --border: #272930;
+  --input: #272930;
+  --ring: #60a5fa;
+  color-scheme: dark;
+  font-family: var(--font-inter), var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
 @layer base {

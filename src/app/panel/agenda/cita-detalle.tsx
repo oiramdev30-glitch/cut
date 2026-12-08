@@ -171,7 +171,7 @@ export function CitaDetalle({
         </button>
       </DialogTrigger>
 
-      <DialogContent>
+      <DialogContent className="panel-theme">
         <DialogHeader>
           <DialogTitle>{cita.clienteNombre ?? "Cita"}</DialogTitle>
           <DialogDescription>

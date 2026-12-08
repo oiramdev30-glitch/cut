@@ -11,6 +11,7 @@ import {
 import { esDueno } from "@/server/permissions";
 import { getBarberoById } from "@/server/queries/catalog";
 
+import { PanelPageHeader } from "../_components/page-header";
 import { PanelShell } from "../_components/panel-shell";
 import { requirePanel } from "../_lib/require-panel";
 import { PerfilForm } from "./perfil-form";
@@ -39,9 +40,14 @@ async function PerfilContent() {
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
+      <PanelPageHeader
+        title="Mi perfil"
+        description="Así te ven tus clientes en la página pública y en la agenda."
+      />
+
       <Card>
         <CardHeader>
-          <CardTitle>Mi perfil</CardTitle>
+          <CardTitle>Datos del barbero</CardTitle>
           <CardDescription>
             Este nombre aparece en la página pública y en la agenda.
           </CardDescription>

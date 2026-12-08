@@ -11,7 +11,9 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`.
 - Alta de barberías solo desde `/admin`; un usuario autenticado sin membresía ve una pantalla neutral en `/panel`.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
+- Inicio del panel en `/panel`: resumen de citas de hoy, ingresos estimados, próxima cita, citas de la semana, primeros pasos y próximas citas. Las cifras del barbero se limitan a sus propias citas.
 - Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
+- Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El login, la página pública y `/admin` conservan su tema actual.
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
 - Panel de administración de plataforma en `/admin`: alta de barberías, invitación del dueño, suspensión/reactivación y auditoría de acciones. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
@@ -511,3 +513,33 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `263cc9f`.
 
 **Pendientes o deuda:** validar el shell en Safari iOS/Android reales (alto del FAB y `safe-area-inset-bottom`) y revisar si conviene mover el shell al layout para que el `loading.tsx` conserve la barra lateral sin esqueleto.
+
+---
+
+## Rediseño oscuro del panel e Inicio
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Rediseñar visualmente todo el panel de barbería siguiendo los mockups de Stitch ("Navaja & Estilo"): tema oscuro forzado solo en el panel, restilizar agenda, servicios, barberos, horarios, perfil, ajustes y el shell, y agregar una pantalla nueva de Inicio tipo dashboard. Sin tocar `/admin`, la página pública ni la lógica de negocio.
+
+**Qué se hizo y cómo:**
+
+- `src/app/globals.css`: se agregaron tokens `@theme` (`brand`, `brand-bright`, `brand-muted`, `barber-red`, `status-*`) y la clase `.panel-theme`, que redefine las variables de shadcn a la paleta oscura (`#0B0C0E`, tarjetas `#18191D`, primario `#2563EB`, rojo `#E11D48`, estados semánticos) y fija `color-scheme: dark` e Inter. Al ser variables acotadas por clase, el resto de la app conserva su tema.
+- `src/app/layout.tsx`: se cargó Inter con `next/font` (`--font-inter`).
+- `src/server/queries/dashboard.ts`: nueva consulta de solo lectura `getInicioResumen` con citas de hoy, completadas, ingresos estimados (sin canceladas), citas de la semana, próxima cita y las próximas 6 citas con sus servicios. Si hay `barberoId`, todas las cifras se limitan a ese barbero.
+- `src/app/panel/page.tsx`: `/panel` deja de redirigir a la agenda y ahora renderiza Inicio con saludo, accesos rápidos (nueva cita y copiar enlace), cuatro KPI, "Primeros pasos" colapsable y lista de próximas citas. Se conserva la pantalla neutral para usuarios sin barbería y la redirección de admins de plataforma.
+- `src/lib/navigation.ts`: se agregó la sección `inicio` (`/panel`). En móvil el dueño ve `Inicio/Agenda/Servicios/Horarios` + "Más"; el barbero `Inicio/Agenda/Horarios` + "Más" con Perfil.
+- `src/app/panel/_components/panel-shell.tsx`: shell oscuro con emblema de barbería, iconos Lucide, estado activo en azul cobalto y barra inferior con iconos. `UserMenu` y `MobileMore` aceptan el tema para sus diálogos portalizados.
+- `src/app/_components/shell-skeleton.tsx` y `src/app/panel/layout.tsx`: esqueletos con el tema oscuro.
+- Se agregó `PanelPageHeader` y encabezados de página en agenda, servicios, barberos, horarios, perfil y ajustes. Los diálogos del panel reciben `panel-theme` porque Radix los portaliza fuera del árbol del shell.
+- `CopyLinkButton` y `NuevaCitaDialog` ganaron props para el estilo de Inicio (etiqueta, icono, ancho completo).
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Rediseño oscuro del panel e Inicio`.
+
+**Pruebas:** 24 archivos y **288 pruebas passing**. Se actualizaron las expectativas de `tests/navigation.test.ts` para incluir Inicio y la nueva distribución móvil.
+
+**Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (24 archivos, 288 pruebas) y `pnpm build` sin errores; las rutas del panel siguen como Partial Prerender.
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** validar el rediseño en dispositivos reales, revisar contraste de estados en citas de agenda (hoy usan variantes de `Badge`) y decidir si Inicio debe ocultar ingresos al barbero.

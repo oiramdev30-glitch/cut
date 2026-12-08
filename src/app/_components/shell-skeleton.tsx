@@ -5,10 +5,10 @@ interface ShellSkeletonProps {
 export function ShellSkeleton({ filas = 2 }: ShellSkeletonProps) {
   return (
     <div
-      className="min-h-dvh bg-muted/30 md:grid md:grid-cols-[16rem_minmax(0,1fr)]"
+      className="panel-theme min-h-dvh bg-background text-foreground md:grid md:grid-cols-[17rem_minmax(0,1fr)]"
       aria-hidden="true"
     >
-      <div className="hidden border-r bg-background/60 px-4 py-6 md:block">
+      <div className="hidden border-r border-border px-4 py-6 md:block">
         <div className="mb-6 h-5 w-32 animate-pulse rounded bg-muted" />
         <div className="space-y-2">
           {Array.from({ length: 6 }, (_, index) => (

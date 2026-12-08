@@ -549,3 +549,12 @@
 - Callback de confirmación de correo si se activa esa opción en Supabase.
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
 - Validar el shell móvil en dispositivos reales (Safari iOS/Android) y ajustar el FAB si cambia la barra del navegador.
+
+## Rediseño oscuro del panel e Inicio
+
+- El tema "Navaja & Estilo" se aplica con la clase `.panel-theme`, que redefine las variables de shadcn dentro de su subárbol. No se usó `prefers-color-scheme` ni un `<html class="dark">` global para que el panel sea oscuro siempre sin alterar login, página pública ni `/admin`.
+- `.panel-theme` solo declara variables, `color-scheme` y tipografía; no pinta fondo ni color propios. Así un diálogo portalizado puede recibir `panel-theme` sin perder su `bg-card`. El fondo del shell se pinta con utilidades (`bg-background text-foreground`).
+- Los diálogos de Radix se portalizan fuera del shell, por eso `UserMenu`, `MobileMore`, `NuevaCitaDialog`, `BloqueoDialog` y `CitaDetalle` aplican `panel-theme` a su `DialogContent`. El shell pasa el tema mediante la prop `themeClassName` a los componentes compartidos con `/admin`.
+- Inicio vive en `/panel` y reutiliza `requirePanel`/`getPanelBarberia`. La consulta `getInicioResumen` es de solo lectura y no modifica la lógica de reservas. El rol barbero se filtra con `barberoId` del contexto de sesión, nunca desde el cliente.
+- La navegación agrega `inicio` como primera sección. En móvil la barra se calcula con `gridTemplateColumns` según `primary.length + 1` para soportar 4 accesos + "Más" (dueño) y 3 + "Más" (barbero) sin romper la retícula.
+- La tipografía Inter se carga en el layout raíz y se aplica solo a `.panel-theme` mediante `font-family`; el resto de la app sigue con Geist.

@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import type { ComponentProps } from "react";
 
@@ -29,6 +30,7 @@ interface NuevaCitaDialogProps {
   triggerVariant?: "default" | "outline" | "secondary";
   triggerSize?: ComponentProps<typeof Button>["size"];
   triggerClassName?: string;
+  triggerIcono?: boolean;
 }
 
 export function NuevaCitaDialog({
@@ -40,6 +42,7 @@ export function NuevaCitaDialog({
   triggerVariant = "default",
   triggerSize = "sm",
   triggerClassName,
+  triggerIcono = false,
 }: NuevaCitaDialogProps) {
   const [open, setOpen] = useState(false);
 
@@ -52,10 +55,11 @@ export function NuevaCitaDialog({
           variant={triggerVariant}
           className={triggerClassName}
         >
+          {triggerIcono ? <Plus aria-hidden="true" /> : null}
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="panel-theme">
         <DialogHeader>
           <DialogTitle>Nueva cita manual</DialogTitle>
           <DialogDescription>

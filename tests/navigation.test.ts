@@ -14,6 +14,7 @@ describe("navegación del panel", () => {
     const items = panelNavItems(true);
 
     expect(items.map((item) => item.key)).toEqual([
+      "inicio",
       "agenda",
       "servicios",
       "barberos",
@@ -27,6 +28,7 @@ describe("navegación del panel", () => {
     const items = panelNavItems(false);
 
     expect(items.map((item) => item.key)).toEqual([
+      "inicio",
       "agenda",
       "horarios",
       "perfil",
@@ -37,6 +39,7 @@ describe("navegación del panel", () => {
     const { primary, more } = panelMobileNav(true);
 
     expect(primary.map((item) => item.key)).toEqual([
+      "inicio",
       "agenda",
       "servicios",
       "horarios",
@@ -52,11 +55,11 @@ describe("navegación del panel", () => {
     const { primary, more } = panelMobileNav(false);
 
     expect(primary.map((item) => item.key)).toEqual([
+      "inicio",
       "agenda",
       "horarios",
-      "perfil",
     ]);
-    expect(more).toEqual([]);
+    expect(more.map((item) => item.key)).toEqual(["perfil"]);
   });
 });
 

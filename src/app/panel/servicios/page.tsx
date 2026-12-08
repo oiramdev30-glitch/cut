@@ -1,3 +1,4 @@
+import { Clock } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -11,6 +12,7 @@ import {
 import { formatMxn } from "@/lib/format";
 import { listServiciosPanel } from "@/server/queries/panel";
 
+import { PanelPageHeader } from "../_components/page-header";
 import { PanelShell } from "../_components/panel-shell";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { ServicioAcciones } from "./servicio-acciones";
@@ -43,6 +45,11 @@ async function ServiciosContent() {
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
+      <PanelPageHeader
+        title="Servicios"
+        description="Administra el catálogo y los precios de tu barbería."
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Nuevo servicio</CardTitle>
@@ -73,16 +80,31 @@ async function ServiciosContent() {
             activos.map((servicio) => (
               <div
                 key={servicio.id}
-                className="rounded-lg border p-4"
+                className="rounded-xl border border-border bg-secondary/40 p-4"
               >
-                <div className="flex flex-col gap-1">
-                  <p className="font-medium">{servicio.nombre}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {servicio.duracionMin} min ·{" "}
-                    {formatMxn(servicio.precioCentavos)} · Orden{" "}
-                    {servicio.orden} ·{" "}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold">{servicio.nombre}</p>
+                    <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Clock className="size-3.5" aria-hidden="true" />
+                        {servicio.duracionMin} min
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-semibold text-brand-bright tabular-nums">
+                        {formatMxn(servicio.precioCentavos)}
+                      </span>
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      servicio.activo
+                        ? "inline-flex shrink-0 items-center rounded-full bg-status-confirmed-bg px-2 py-1 text-[11px] font-medium text-status-confirmed"
+                        : "inline-flex shrink-0 items-center rounded-full bg-status-completed-bg px-2 py-1 text-[11px] font-medium text-status-completed"
+                    }
+                  >
                     {servicio.activo ? "Activo" : "Inactivo"}
-                  </p>
+                  </span>
                 </div>
                 <div className="mt-3">
                   <ServicioAcciones

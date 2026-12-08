@@ -41,7 +41,7 @@ export function BloqueoDialog({
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="panel-theme">
         <DialogHeader>
           <DialogTitle>Nuevo bloqueo</DialogTitle>
           <DialogDescription>

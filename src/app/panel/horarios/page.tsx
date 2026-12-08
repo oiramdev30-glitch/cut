@@ -18,6 +18,7 @@ import {
 } from "@/server/permissions";
 import { listBarberosPanel, listHorariosBarberia } from "@/server/queries/panel";
 
+import { PanelPageHeader } from "../_components/page-header";
 import { PanelShell } from "../_components/panel-shell";
 import { requirePanel } from "../_lib/require-panel";
 import { HorarioEditor } from "./horario-editor";
@@ -104,6 +105,11 @@ async function HorariosContent({ searchParams }: PageProps) {
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
+      <PanelPageHeader
+        title="Horarios"
+        description="Define los días y horas de atención de cada barbero."
+      />
+
       {barberosDisponibles.length === 0 ? (
         <Card>
           <CardHeader>

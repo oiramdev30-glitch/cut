@@ -1,4 +1,5 @@
 export type PanelNavKey =
+  | "inicio"
   | "agenda"
   | "servicios"
   | "barberos"
@@ -20,6 +21,7 @@ export interface MobileNav<Key extends string = string> {
 }
 
 const PANEL_NAV: NavItem<PanelNavKey>[] = [
+  { key: "inicio", label: "Inicio", href: "/panel" },
   { key: "agenda", label: "Agenda", href: "/panel/agenda" },
   { key: "servicios", label: "Servicios", href: "/panel/servicios" },
   { key: "barberos", label: "Barberos", href: "/panel/barberos" },
@@ -35,15 +37,16 @@ const PANEL_NAV_SOLO_DUENO: ReadonlySet<PanelNavKey> = new Set([
 ]);
 
 const PANEL_MOBILE_DUENO: readonly PanelNavKey[] = [
+  "inicio",
   "agenda",
   "servicios",
   "horarios",
 ];
 
 const PANEL_MOBILE_BARBERO: readonly PanelNavKey[] = [
+  "inicio",
   "agenda",
   "horarios",
-  "perfil",
 ];
 
 const ADMIN_NAV: NavItem<AdminNavKey>[] = [

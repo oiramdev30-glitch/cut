@@ -15,6 +15,7 @@ import {
   listServiciosPanel,
 } from "@/server/queries/panel";
 
+import { PanelPageHeader } from "../_components/page-header";
 import { PanelShell } from "../_components/panel-shell";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { AsignacionForm } from "./asignacion-form";
@@ -79,6 +80,11 @@ async function BarberosContent() {
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
+      <PanelPageHeader
+        title="Barberos"
+        description="Administra tu equipo, sus servicios y sus accesos."
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Nuevo barbero</CardTitle>

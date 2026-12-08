@@ -1,0 +1,509 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda — El Clásico Barbería</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#60A5FA',
+        'on-accent': '#0B0C0E',
+        'accent-muted': '#172554',
+        'on-accent-muted': '#93C5FD',
+        'barber-red': '#E11D48',
+        'on-barber-red': '#FFFFFF',
+        'barber-red-muted': '#2D1219',
+        'on-barber-red-muted': '#FDA4AF',
+        'status-confirmed': '#34D399',
+        'status-confirmed-bg': '#102820',
+        'status-completed': '#94A3B8',
+        'status-completed-bg': '#1E222A',
+        'status-noshow': '#FB923C',
+        'status-noshow-bg': '#2D1D12',
+        'status-cancelled': '#F87171',
+        'status-cancelled-bg': '#2E1618',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#FAFAFA',
+        'light-on-surface': '#111214',
+        'light-surface-container': '#F4F4F5',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#D4D4D8',
+        'dark-primary': '#2563EB',
+        'dark-on-primary': '#FFFFFF',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-background': '#0B0C0E',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0B0C0E',
+        'dark-surface-container-low': '#121316',
+        'dark-surface-container': '#18191D',
+        'dark-surface-container-high': '#202228',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#52525B',
+        'dark-outline-variant': '#272930',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-accent-muted selection:text-on-accent-muted">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Acento sutil estilo barbería (azul y rojo) en el borde superior -->
+    <div class="w-full h-0.5 grid grid-cols-2" aria-hidden="true">
+      <div class="bg-dark-primary"></div>
+      <div class="bg-barber-red"></div>
+    </div>
+
+    <!-- Cabecera -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <!-- Emblema minimalista poste de barbería -->
+        <div class="w-1.5 h-10 rounded-full overflow-hidden flex flex-col shrink-0" aria-hidden="true">
+          <div class="flex-1 bg-accent"></div>
+          <div class="h-1 bg-dark-on-surface"></div>
+          <div class="flex-1 bg-barber-red"></div>
+        </div>
+        <div class="flex flex-col gap-gutter-xs min-w-0">
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            El Clásico Barbería
+          </p>
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+            Agenda
+          </h1>
+        </div>
+      </div>
+
+      <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" role="img" aria-label="Avatar de Carlos, dueño de El Clásico Barbería" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full overflow-hidden border border-light-outline dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container shrink-0">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAHR9FiR_q-id1TsfRdjGNasHjcV_zp1EV2G4sO972UONQOBbNqWDFsMuq8QXxUmEAHQLQ32pmBeLHeZgq2XwKLvyGlyhyamBRO0MyQ8qLCZinvn1VbwM97mQSRiQ6ufq5XTPbKI57zp6z7mM5i8xQLqC2yIUc8fjar2AWlkK8xN7hJWPqW_U4mpX559LDS8bU8xfJR9PoNSMe9lXDwyMa_hNNg35wCQKojGpLjfWXUv9f3X04" alt="Carlos, dueño de la barbería" class="w-full h-full object-cover">
+      </div>
+    </header>
+
+    <!-- Controles superiores de Agenda -->
+    <section aria-label="Controles de fecha y vista" class="px-page-margin pb-gutter-md flex flex-col gap-gutter-md">
+
+      <!-- Selector de fecha en una fila -->
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs flex-1 min-w-0">
+          <button id="prev-day-btn" type="button" aria-label="Día anterior" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change shrink-0">
+            <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+
+          <div class="flex-1 min-w-0 flex items-center justify-center min-h-[44px] px-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant">
+            <span id="current-date-label" data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface">
+              Mar 8 dic
+            </span>
+          </div>
+
+          <button id="next-day-btn" type="button" aria-label="Día siguiente" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change shrink-0">
+            <i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <button id="today-btn" type="button" class="inline-flex items-center justify-center min-h-[44px] px-gutter-lg rounded-md bg-accent-muted text-on-accent-muted font-label text-label-lg transition-colors duration-state-change hover:opacity-90 shrink-0">
+          <span data-design-text-token="label-lg">Hoy</span>
+        </button>
+      </div>
+
+      <!-- Conmutador Día / Semana -->
+      <div role="tablist" aria-label="Cambiar vista de agenda" class="grid grid-cols-2 gap-gutter-xs p-1 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant">
+        <button type="button" role="tab" aria-selected="true" class="min-h-[44px] rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg flex items-center justify-center transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Día</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="min-h-[44px] rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg flex items-center justify-center transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Semana</span>
+        </button>
+      </div>
+
+      <!-- Filtro por barbero con avatares -->
+      <div aria-label="Filtrar por barbero" class="flex items-center gap-gutter-sm overflow-x-auto pb-1">
+        <button type="button" data-barber="todos" aria-pressed="true" class="barber-filter-btn inline-flex items-center gap-gutter-sm min-h-[44px] px-gutter-md rounded-full bg-accent-muted text-on-accent-muted border border-accent font-label text-label-lg shrink-0 transition-colors duration-state-change">
+          <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg">Todos</span>
+        </button>
+
+        <button type="button" data-barber="Carlos" aria-pressed="false" class="barber-filter-btn inline-flex items-center gap-gutter-sm min-h-[44px] pl-1.5 pr-gutter-md rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline-variant font-label text-label-lg shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAHR9FiR_q-id1TsfRdjGNasHjcV_zp1EV2G4sO972UONQOBbNqWDFsMuq8QXxUmEAHQLQ32pmBeLHeZgq2XwKLvyGlyhyamBRO0MyQ8qLCZinvn1VbwM97mQSRiQ6ufq5XTPbKI57zp6z7mM5i8xQLqC2yIUc8fjar2AWlkK8xN7hJWPqW_U4mpX559LDS8bU8xfJR9PoNSMe9lXDwyMa_hNNg35wCQKojGpLjfWXUv9f3X04" alt="Carlos" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span data-design-text-token="label-lg">Carlos</span>
+        </button>
+
+        <button type="button" data-barber="Raúl" aria-pressed="false" class="barber-filter-btn inline-flex items-center gap-gutter-sm min-h-[44px] pl-1.5 pr-gutter-md rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline-variant font-label text-label-lg shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAIxpKbfzS1lo1Yhndf7UyG814eaN8TiqnFr08t4S7MPghvJ_L6RqrPzkJC8qGcJKCWKlYX9PfRgd8cdibkcxkHzCDaxopjuwNWN4RJ6uGOZDtm9NyHJoyQCUIgesr22YspqeYpVMavNkqBd7gQOiLDpUT9c9IcYaZlkbhyRiIusjtVHR5VD_XGdjHg-YYXBVn5BTz0shepawAo0qIUQepycLDwMoq3TWr9nnDujmtK7o3UA" alt="Raúl" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span data-design-text-token="label-lg">Raúl</span>
+        </button>
+
+        <button type="button" data-barber="Emilio" aria-pressed="false" class="barber-filter-btn inline-flex items-center gap-gutter-sm min-h-[44px] pl-1.5 pr-gutter-md rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline-variant font-label text-label-lg shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAp8XT9JSG2LezJbDYiq11Tgzh5Z_O1Vb4ORJYBTq-z5c-P_qMW15SZGdwim_XbW7jPC0rdLOo5AYidh-PSxU4WPGP9v8V6ISILh9Q1W4qGZpMfBR_G5Ko5dIvx0gjZsEEg-ziJxgmELLhctZbLErqekJkgzA0qMYNYzczdUp2UW-nIGH_OnmYzJHc_oK38thp81uTAK1YK1becBQ4C1VPw7zW-pXBBhzy-BqgiUk-mDbEgMx-SeQ" alt="Emilio" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span data-design-text-token="label-lg">Emilio</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Línea de tiempo vertical por horas -->
+    <main class="flex-1 px-page-margin pb-36 flex flex-col gap-gutter-sm">
+
+      <!-- 11:00 - Cancelada -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Emilio">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">11:00</span>
+        <button type="button" class="appt-block w-full text-left p-gutter-md rounded-md bg-status-cancelled-bg border border-dark-outline-variant flex items-start justify-between gap-gutter-sm min-h-[64px] transition-colors duration-state-change hover:opacity-90" data-client="Fernando Castillo" data-phone="+52 55 3190 4412" data-time="11:00 – 11:30" data-service="Perfilado de barba" data-barber="Emilio" data-status="Cancelada">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Fernando Castillo</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Perfilado de barba · Emilio</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-surface-container text-status-cancelled font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-cancelled" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Cancelada</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- 12:00 - No asistió -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Carlos">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">12:00</span>
+        <button type="button" class="appt-block w-full text-left p-gutter-md rounded-md bg-status-noshow-bg border border-dark-outline-variant flex items-start justify-between gap-gutter-sm min-h-[64px] transition-colors duration-state-change hover:opacity-90" data-client="Alejandro Torres" data-phone="+52 55 6712 8830" data-time="12:00 – 12:45" data-service="Corte escolar" data-barber="Carlos" data-status="No asistió">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Alejandro Torres</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Corte escolar · Carlos</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-surface-container text-status-noshow font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-noshow" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">No asistió</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- 13:00 - Hueco libre visible -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="todos">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">13:00</span>
+        <button type="button" class="w-full p-gutter-md rounded-md border border-dashed border-dark-outline-variant bg-dark-surface-container-low flex items-center justify-between gap-gutter-sm min-h-[48px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-accent hover:text-accent transition-colors duration-state-change">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums">Hueco libre · 13:00 – 13:30 (30 min)</span>
+          <i data-lucide="plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <!-- 13:30 - Completada -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Raúl">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">13:30</span>
+        <button type="button" class="appt-block w-full text-left p-gutter-md rounded-md bg-status-completed-bg border border-dark-outline-variant flex items-start justify-between gap-gutter-sm min-h-[64px] transition-colors duration-state-change hover:opacity-90" data-client="Diego Ramírez" data-phone="+52 55 2109 7741" data-time="13:30 – 14:15" data-service="Afeitado clásico" data-barber="Raúl" data-status="Completada">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Diego Ramírez</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Afeitado clásico · Raúl</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-surface-container text-status-completed font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-completed" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Completada</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- 14:15 - Bloque gris de descanso -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="todos">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">14:15</span>
+        <div class="w-full px-gutter-md py-gutter-sm rounded-md bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-between gap-gutter-sm min-h-[44px]">
+          <div class="flex items-center gap-gutter-sm">
+            <i data-lucide="coffee" class="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Descanso · Comida</span>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">15 min</span>
+        </div>
+      </div>
+
+      <!-- 14:30 - Confirmada (Siguiente, con punto rojo barbería) -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Raúl">
+        <div class="flex items-center gap-1 pt-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-barber-red shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-accent">14:30</span>
+        </div>
+        <button type="button" class="appt-block w-full text-left p-gutter-md rounded-md bg-status-confirmed-bg border border-status-confirmed flex items-start justify-between gap-gutter-sm min-h-[72px] transition-colors duration-state-change hover:opacity-90" data-client="Mateo Hernández" data-phone="+52 55 4821 9034" data-time="14:30 – 15:15" data-service="Corte + Barba" data-barber="Raúl" data-status="Confirmada">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Mateo Hernández</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Corte + Barba · Raúl</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-status-confirmed mt-1">14:30 – 15:15 · Siguiente</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-surface-container text-status-confirmed font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-confirmed" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Confirmada</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- 15:15 - Confirmada -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Emilio">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">15:15</span>
+        <button type="button" class="appt-block w-full text-left p-gutter-md rounded-md bg-status-confirmed-bg border border-dark-outline-variant flex items-start justify-between gap-gutter-sm min-h-[64px] transition-colors duration-state-change hover:opacity-90" data-client="Santiago López" data-phone="+52 55 8392 1045" data-time="15:15 – 16:00" data-service="Fade clásico" data-barber="Emilio" data-status="Confirmada">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Santiago López</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fade clásico · Emilio</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-surface-container text-status-confirmed font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-confirmed" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Confirmada</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- 16:00 - Hueco libre visible -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="todos">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">16:00</span>
+        <button type="button" class="w-full p-gutter-md rounded-md border border-dashed border-dark-outline-variant bg-dark-surface-container-low flex items-center justify-between gap-gutter-sm min-h-[56px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-accent hover:text-accent transition-colors duration-state-change">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums">Hueco libre · 16:00 – 17:00 (1 h)</span>
+          <i data-lucide="plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <!-- 17:00 - Bloqueo horario -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Carlos">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">17:00</span>
+        <div class="w-full px-gutter-md py-gutter-sm rounded-md bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-between gap-gutter-sm min-h-[44px]">
+          <div class="flex items-center gap-gutter-sm">
+            <i data-lucide="lock" class="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Bloqueo · Carlos (Inventario)</span>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0 whitespace-nowrap">30 min</span>
+        </div>
+      </div>
+
+      <!-- 17:30 - Confirmada -->
+      <div class="grid grid-cols-[52px_1fr] gap-gutter-sm items-start timeline-row" data-barber="Carlos">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">17:30</span>
+        <button type="button" class="appt-block w-full text-left p-gutter-md rounded-md bg-status-confirmed-bg border border-dark-outline-variant flex items-start justify-between gap-gutter-sm min-h-[64px] transition-colors duration-state-change hover:opacity-90" data-client="Javier Morales" data-phone="+52 55 1940 6621" data-time="17:30 – 18:15" data-service="Corte + Ceja" data-barber="Carlos" data-status="Confirmada">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Javier Morales</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Corte + Ceja · Carlos</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-surface-container text-status-confirmed font-label text-label-sm shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-confirmed" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Confirmada</span>
+          </span>
+        </button>
+      </div>
+
+    </main>
+
+    <!-- Botón flotante Nueva cita -->
+    <div class="fixed bottom-20 inset-x-0 z-20 pointer-events-none">
+      <div class="max-w-md mx-auto px-page-margin flex justify-end">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="pointer-events-auto inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg border border-accent transition-colors duration-state-change hover:opacity-90 active:scale-[0.98]">
+          <i data-lucide="plus" class="w-5 h-5 stroke-[2.25]" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg">Nueva cita</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Hoja inferior interactiva de detalle de cita (oculta por defecto, se abre al tocar una cita) -->
+    <div id="sheet-backdrop" class="hidden fixed inset-0 z-40 bg-dark-background bg-opacity-80 flex items-end justify-center">
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-client-name" class="w-full max-w-md rounded-t-lg bg-light-surface-container dark:bg-dark-surface-container border-t border-x border-light-outline dark:border-dark-outline-variant p-gutter-lg pb-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span id="sheet-status-pill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-status-confirmed-bg text-status-confirmed font-label text-label-sm">
+              Confirmada
+            </span>
+            <span id="sheet-time" data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              14:30 – 15:15
+            </span>
+          </div>
+          <button id="close-sheet-btn" type="button" aria-label="Cerrar detalle de cita" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface">
+            <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 id="sheet-client-name" data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface">
+            Mateo Hernández
+          </h2>
+          <p id="sheet-service-barber" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Corte + Barba · con Raúl
+          </p>
+          <p id="sheet-phone" data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            +52 55 4821 9034
+          </p>
+        </div>
+
+        <a href="https://wa.me/525548219034" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg rounded-md bg-status-confirmed-bg text-status-confirmed border border-status-confirmed font-label text-label-lg">
+          <i data-lucide="message-circle" class="w-5 h-5" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg">Escribir por WhatsApp</span>
+        </a>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high text-status-confirmed border border-dark-outline-variant font-label text-label-lg">
+            <i data-lucide="check-circle-2" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Completar</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high text-status-noshow border border-dark-outline-variant font-label text-label-lg">
+            <i data-lucide="user-x" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">No asistió</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-dark-outline-variant font-label text-label-lg">
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-accent" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Reprogramar</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high text-status-cancelled border border-dark-outline-variant font-label text-label-lg">
+            <i data-lucide="x-circle" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Cancelar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navegación inferior fija -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 bg-light-surface-container dark:bg-dark-surface-container-low border-t border-light-outline dark:border-dark-outline-variant">
+      <ul class="max-w-md mx-auto grid grid-cols-5 items-center">
+        <li>
+          <a href="#inicio" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="home" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Inicio</span>
+          </a>
+        </li>
+        <li>
+          <a href="#agenda" aria-current="page" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-primary dark:text-accent">
+            <i data-lucide="calendar" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Agenda</span>
+          </a>
+        </li>
+        <li>
+          <a href="#servicios" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="scissors" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Servicios</span>
+          </a>
+        </li>
+        <li>
+          <a href="#horarios" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="clock" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Horarios</span>
+          </a>
+        </li>
+        <li>
+          <a href="#mas" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Más</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      // Filtro por barbero
+      const filterBtns = document.querySelectorAll('.barber-filter-btn');
+      const rows = document.querySelectorAll('.timeline-row');
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const selected = btn.getAttribute('data-barber');
+          filterBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            if (active) {
+              b.classList.add('bg-accent-muted', 'text-on-accent-muted', 'border-accent');
+              b.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface', 'dark:text-dark-on-surface', 'border-light-outline', 'dark:border-dark-outline-variant');
+            } else {
+              b.classList.remove('bg-accent-muted', 'text-on-accent-muted', 'border-accent');
+              b.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface', 'dark:text-dark-on-surface', 'border-light-outline', 'dark:border-dark-outline-variant');
+            }
+          });
+
+          rows.forEach((row) => {
+            const rowBarber = row.getAttribute('data-barber');
+            if (selected === 'todos' || rowBarber === 'todos' || rowBarber === selected) {
+              row.classList.remove('hidden');
+            } else {
+              row.classList.add('hidden');
+            }
+          });
+        });
+      });
+
+      // Hoja inferior de detalle de cita
+      const backdrop = document.getElementById('sheet-backdrop');
+      const closeBtn = document.getElementById('close-sheet-btn');
+      const apptBlocks = document.querySelectorAll('.appt-block');
+
+      const sheetClient = document.getElementById('sheet-client-name');
+      const sheetServiceBarber = document.getElementById('sheet-service-barber');
+      const sheetPhone = document.getElementById('sheet-phone');
+      const sheetTime = document.getElementById('sheet-time');
+      const sheetStatus = document.getElementById('sheet-status-pill');
+
+      apptBlocks.forEach((block) => {
+        block.addEventListener('click', () => {
+          if (sheetClient) sheetClient.textContent = block.getAttribute('data-client') || '';
+          if (sheetServiceBarber) sheetServiceBarber.textContent = (block.getAttribute('data-service') || '') + ' · con ' + (block.getAttribute('data-barber') || '');
+          if (sheetPhone) sheetPhone.textContent = block.getAttribute('data-phone') || '';
+          if (sheetTime) sheetTime.textContent = block.getAttribute('data-time') || '';
+          if (sheetStatus) sheetStatus.textContent = block.getAttribute('data-status') || '';
+          if (backdrop) backdrop.classList.remove('hidden');
+        });
+      });
+
+      if (closeBtn && backdrop) {
+        closeBtn.addEventListener('click', () => backdrop.classList.add('hidden'));
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) backdrop.classList.add('hidden');
+        });
+      }
+    })();
+  </script>
+
+
+
+</body></html>

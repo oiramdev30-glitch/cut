@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { PanelPageHeader } from "../_components/page-header";
 import { PanelShell } from "../_components/panel-shell";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { AjustesForm } from "./ajustes-form";
@@ -34,6 +35,11 @@ async function AjustesContent() {
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
+      <PanelPageHeader
+        title="Ajustes"
+        description="Configura los datos generales y las reglas de reserva."
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Ajustes de la barbería</CardTitle>

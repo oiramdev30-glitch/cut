@@ -1,0 +1,338 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Servicios — El Clásico Barbería</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#60A5FA',
+        'on-accent': '#0B0C0E',
+        'accent-muted': '#172554',
+        'on-accent-muted': '#93C5FD',
+        'barber-red': '#E11D48',
+        'on-barber-red': '#FFFFFF',
+        'barber-red-muted': '#2D1219',
+        'on-barber-red-muted': '#FDA4AF',
+        'status-confirmed': '#34D399',
+        'status-confirmed-bg': '#102820',
+        'status-completed': '#94A3B8',
+        'status-completed-bg': '#1E222A',
+        'status-noshow': '#FB923C',
+        'status-noshow-bg': '#2D1D12',
+        'status-cancelled': '#F87171',
+        'status-cancelled-bg': '#2E1618',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#FAFAFA',
+        'light-on-surface': '#111214',
+        'light-surface-container': '#F4F4F5',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#D4D4D8',
+        'dark-primary': '#2563EB',
+        'dark-on-primary': '#FFFFFF',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-background': '#0B0C0E',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0B0C0E',
+        'dark-surface-container-low': '#121316',
+        'dark-surface-container': '#18191D',
+        'dark-surface-container-high': '#202228',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#52525B',
+        'dark-outline-variant': '#272930',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-accent-muted selection:text-on-accent-muted">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Acento sutil estilo barbería (azul y rojo) en el borde superior -->
+    <div class="w-full h-0.5 grid grid-cols-2" aria-hidden="true">
+      <div class="bg-dark-primary"></div>
+      <div class="bg-barber-red"></div>
+    </div>
+
+    <!-- Cabecera -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-lg flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-1.5 h-10 rounded-full overflow-hidden flex flex-col shrink-0" aria-hidden="true">
+          <div class="flex-1 bg-accent"></div>
+          <div class="h-1 bg-dark-on-surface"></div>
+          <div class="flex-1 bg-barber-red"></div>
+        </div>
+        <div class="flex flex-col gap-gutter-xs min-w-0">
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            El Clásico Barbería
+          </p>
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+            Servicios
+          </h1>
+        </div>
+      </div>
+
+      <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" role="img" aria-label="Avatar de Carlos, dueño de El Clásico Barbería" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full overflow-hidden border border-light-outline dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container shrink-0">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAHR9FiR_q-id1TsfRdjGNasHjcV_zp1EV2G4sO972UONQOBbNqWDFsMuq8QXxUmEAHQLQ32pmBeLHeZgq2XwKLvyGlyhyamBRO0MyQ8qLCZinvn1VbwM97mQSRiQ6ufq5XTPbKI57zp6z7mM5i8xQLqC2yIUc8fjar2AWlkK8xN7hJWPqW_U4mpX559LDS8bU8xfJR9PoNSMe9lXDwyMa_hNNg35wCQKojGpLjfWXUv9f3X04" alt="Carlos, dueño de la barbería" class="w-full h-full object-cover">
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 px-page-margin pb-24 flex flex-col gap-gutter-lg">
+
+      <!-- Acción principal: Agregar servicio -->
+      <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 active:scale-[0.99]">
+        <i data-lucide="plus" class="w-5 h-5 stroke-[2.25]" aria-hidden="true"></i>
+        <span data-design-text-token="label-lg">Agregar servicio</span>
+      </button>
+
+      <!-- Lista de tarjetas de servicios -->
+      <section aria-label="Catálogo de servicios" class="flex flex-col gap-gutter-sm">
+
+        <!-- Servicio 1 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+              Corte clásico
+            </h2>
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="body-sm">30 min</span>
+              </span>
+              <span class="text-dark-outline" aria-hidden="true">·</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-accent">$250 MXN</span>
+            </div>
+          </div>
+
+          <button type="button" role="switch" aria-checked="true" aria-label="Activar o desactivar Corte clásico" class="service-toggle inline-flex items-center w-12 h-7 p-0.5 rounded-full bg-dark-primary transition-colors duration-state-change shrink-0 min-h-[44px] bg-clip-content py-2">
+            <span class="toggle-knob w-5 h-5 rounded-full bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+          </button>
+        </article>
+
+        <!-- Servicio 2 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+              Corte + Barba
+            </h2>
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="body-sm">45 min</span>
+              </span>
+              <span class="text-dark-outline" aria-hidden="true">·</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-accent">$380 MXN</span>
+            </div>
+          </div>
+
+          <button type="button" role="switch" aria-checked="true" aria-label="Activar o desactivar Corte + Barba" class="service-toggle inline-flex items-center w-12 h-7 p-0.5 rounded-full bg-dark-primary transition-colors duration-state-change shrink-0 min-h-[44px] bg-clip-content py-2">
+            <span class="toggle-knob w-5 h-5 rounded-full bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+          </button>
+        </article>
+
+        <!-- Servicio 3 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+              Fade clásico
+            </h2>
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="body-sm">40 min</span>
+              </span>
+              <span class="text-dark-outline" aria-hidden="true">·</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-accent">$300 MXN</span>
+            </div>
+          </div>
+
+          <button type="button" role="switch" aria-checked="true" aria-label="Activar o desactivar Fade clásico" class="service-toggle inline-flex items-center w-12 h-7 p-0.5 rounded-full bg-dark-primary transition-colors duration-state-change shrink-0 min-h-[44px] bg-clip-content py-2">
+            <span class="toggle-knob w-5 h-5 rounded-full bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+          </button>
+        </article>
+
+        <!-- Servicio 4 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+              Afeitado tradicional
+            </h2>
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="body-sm">30 min</span>
+              </span>
+              <span class="text-dark-outline" aria-hidden="true">·</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-accent">$220 MXN</span>
+            </div>
+          </div>
+
+          <button type="button" role="switch" aria-checked="true" aria-label="Activar o desactivar Afeitado tradicional" class="service-toggle inline-flex items-center w-12 h-7 p-0.5 rounded-full bg-dark-primary transition-colors duration-state-change shrink-0 min-h-[44px] bg-clip-content py-2">
+            <span class="toggle-knob w-5 h-5 rounded-full bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+          </button>
+        </article>
+
+        <!-- Servicio 5 (Inactivo) -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Corte escolar
+            </h2>
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <span class="inline-flex items-center gap-1 font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="body-sm">25 min</span>
+              </span>
+              <span class="text-dark-outline" aria-hidden="true">·</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">$190 MXN</span>
+            </div>
+          </div>
+
+          <button type="button" role="switch" aria-checked="false" aria-label="Activar o desactivar Corte escolar" class="service-toggle inline-flex items-center w-12 h-7 p-0.5 rounded-full bg-dark-surface-container-high border border-dark-outline transition-colors duration-state-change shrink-0 min-h-[44px] bg-clip-content py-2">
+            <span class="toggle-knob w-5 h-5 rounded-full bg-dark-on-surface-variant translate-x-0.5 transition-transform duration-state-change"></span>
+          </button>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- Navegación inferior fija -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 bg-light-surface-container dark:bg-dark-surface-container-low border-t border-light-outline dark:border-dark-outline-variant">
+      <ul class="max-w-md mx-auto grid grid-cols-5 items-center">
+        <li>
+          <a href="#inicio" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="home" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Inicio</span>
+          </a>
+        </li>
+        <li>
+          <a href="#agenda" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="calendar" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Agenda</span>
+          </a>
+        </li>
+        <li>
+          <a href="#servicios" aria-current="page" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-primary dark:text-accent">
+            <i data-lucide="scissors" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Servicios</span>
+          </a>
+        </li>
+        <li>
+          <a href="#horarios" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="clock" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Horarios</span>
+          </a>
+        </li>
+        <li>
+          <a href="#mas" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Más</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const toggles = document.querySelectorAll('.service-toggle');
+      toggles.forEach((toggle) => {
+        toggle.addEventListener('click', () => {
+          const checked = toggle.getAttribute('aria-checked') === 'true';
+          const next = !checked;
+          toggle.setAttribute('aria-checked', String(next));
+          const card = toggle.closest('article');
+          const knob = toggle.querySelector('.toggle-knob');
+
+          if (next) {
+            toggle.classList.add('bg-dark-primary');
+            toggle.classList.remove('bg-dark-surface-container-high', 'border', 'border-dark-outline');
+            if (knob) {
+              knob.classList.add('bg-dark-on-primary', 'translate-x-5');
+              knob.classList.remove('bg-dark-on-surface-variant', 'translate-x-0.5');
+            }
+            if (card) {
+              card.classList.add('dark:bg-dark-surface-container');
+              card.classList.remove('dark:bg-dark-surface-container-low');
+            }
+          } else {
+            toggle.classList.remove('bg-dark-primary');
+            toggle.classList.add('bg-dark-surface-container-high', 'border', 'border-dark-outline');
+            if (knob) {
+              knob.classList.remove('bg-dark-on-primary', 'translate-x-5');
+              knob.classList.add('bg-dark-on-surface-variant', 'translate-x-0.5');
+            }
+            if (card) {
+              card.classList.remove('dark:bg-dark-surface-container');
+              card.classList.add('dark:bg-dark-surface-container-low');
+            }
+          }
+        });
+      });
+    })();
+  </script>
+
+
+
+</body></html>

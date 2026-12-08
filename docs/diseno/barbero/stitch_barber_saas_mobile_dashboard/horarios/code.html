@@ -1,0 +1,329 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Horarios — El Clásico Barbería</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#60A5FA',
+        'on-accent': '#0B0C0E',
+        'accent-muted': '#172554',
+        'on-accent-muted': '#93C5FD',
+        'barber-red': '#E11D48',
+        'on-barber-red': '#FFFFFF',
+        'barber-red-muted': '#2D1219',
+        'on-barber-red-muted': '#FDA4AF',
+        'status-confirmed': '#34D399',
+        'status-confirmed-bg': '#102820',
+        'status-completed': '#94A3B8',
+        'status-completed-bg': '#1E222A',
+        'status-noshow': '#FB923C',
+        'status-noshow-bg': '#2D1D12',
+        'status-cancelled': '#F87171',
+        'status-cancelled-bg': '#2E1618',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#FAFAFA',
+        'light-on-surface': '#111214',
+        'light-surface-container': '#F4F4F5',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#D4D4D8',
+        'dark-primary': '#2563EB',
+        'dark-on-primary': '#FFFFFF',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-background': '#0B0C0E',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0B0C0E',
+        'dark-surface-container-low': '#121316',
+        'dark-surface-container': '#18191D',
+        'dark-surface-container-high': '#202228',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#52525B',
+        'dark-outline-variant': '#272930',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-accent-muted selection:text-on-accent-muted">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Acento sutil estilo barbería (azul y rojo) en el borde superior -->
+    <div class="w-full h-0.5 grid grid-cols-2" aria-hidden="true">
+      <div class="bg-dark-primary"></div>
+      <div class="bg-barber-red"></div>
+    </div>
+
+    <!-- Cabecera -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-lg flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-1.5 h-10 rounded-full overflow-hidden flex flex-col shrink-0" aria-hidden="true">
+          <div class="flex-1 bg-accent"></div>
+          <div class="h-1 bg-dark-on-surface"></div>
+          <div class="flex-1 bg-barber-red"></div>
+        </div>
+        <div class="flex flex-col gap-gutter-xs min-w-0">
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            El Clásico Barbería
+          </p>
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+            Horarios
+          </h1>
+        </div>
+      </div>
+
+      <div data-component-id="avatar-image" data-component-type="avatar" data-component-variant="image" role="img" aria-label="Avatar de Carlos, dueño de El Clásico Barbería" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full overflow-hidden border border-light-outline dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container shrink-0">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAHR9FiR_q-id1TsfRdjGNasHjcV_zp1EV2G4sO972UONQOBbNqWDFsMuq8QXxUmEAHQLQ32pmBeLHeZgq2XwKLvyGlyhyamBRO0MyQ8qLCZinvn1VbwM97mQSRiQ6ufq5XTPbKI57zp6z7mM5i8xQLqC2yIUc8fjar2AWlkK8xN7hJWPqW_U4mpX559LDS8bU8xfJR9PoNSMe9lXDwyMa_hNNg35wCQKojGpLjfWXUv9f3X04" alt="Carlos, dueño de la barbería" class="w-full h-full object-cover">
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 px-page-margin pb-24 flex flex-col gap-gutter-lg">
+
+      <!-- Selector de barbero -->
+      <section aria-label="Seleccionar barbero" class="flex items-center gap-gutter-sm overflow-x-auto pb-1">
+        <button type="button" aria-pressed="true" class="schedule-barber-btn inline-flex items-center gap-gutter-sm min-h-[44px] pl-1.5 pr-gutter-md rounded-full bg-accent-muted text-on-accent-muted border border-accent font-label text-label-lg shrink-0 transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAHR9FiR_q-id1TsfRdjGNasHjcV_zp1EV2G4sO972UONQOBbNqWDFsMuq8QXxUmEAHQLQ32pmBeLHeZgq2XwKLvyGlyhyamBRO0MyQ8qLCZinvn1VbwM97mQSRiQ6ufq5XTPbKI57zp6z7mM5i8xQLqC2yIUc8fjar2AWlkK8xN7hJWPqW_U4mpX559LDS8bU8xfJR9PoNSMe9lXDwyMa_hNNg35wCQKojGpLjfWXUv9f3X04" alt="Carlos" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span data-design-text-token="label-lg">Carlos</span>
+        </button>
+
+        <button type="button" aria-pressed="false" class="schedule-barber-btn inline-flex items-center gap-gutter-sm min-h-[44px] pl-1.5 pr-gutter-md rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline-variant font-label text-label-lg shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAIxpKbfzS1lo1Yhndf7UyG814eaN8TiqnFr08t4S7MPghvJ_L6RqrPzkJC8qGcJKCWKlYX9PfRgd8cdibkcxkHzCDaxopjuwNWN4RJ6uGOZDtm9NyHJoyQCUIgesr22YspqeYpVMavNkqBd7gQOiLDpUT9c9IcYaZlkbhyRiIusjtVHR5VD_XGdjHg-YYXBVn5BTz0shepawAo0qIUQepycLDwMoq3TWr9nnDujmtK7o3UA" alt="Raúl" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span data-design-text-token="label-lg">Raúl</span>
+        </button>
+
+        <button type="button" aria-pressed="false" class="schedule-barber-btn inline-flex items-center gap-gutter-sm min-h-[44px] pl-1.5 pr-gutter-md rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline-variant font-label text-label-lg shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrC-eJ7SJMQQ7BeAL5OzE_taOZyso5kO7i2nTitQR5JS8MPgdnKxgPr604lfxNM9cQgCyDfBfrPG0bWuXE9ZU6R5Qvsotnus_P1vELq5rFdMAcR2UhpX2wgIUAJquHdajTcJhFScK62UmKhYv3AjL1IgtmxbdlF6on4u_UpRrjNR4aP6_wvpXCAImJHGqzkIzlzqbYw69jXjAU6jMWn5c4msmlEvzYizOJpa__BOFD_JZ2uybaa5mg" alt="Emilio" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span data-design-text-token="label-lg">Emilio</span>
+        </button>
+      </section>
+
+      <!-- Botón Copiar a otros días -->
+      <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-lg rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline-variant font-label text-label-lg transition-colors duration-state-change hover:bg-dark-surface-container-high">
+        <i data-lucide="copy" class="w-4 h-4 text-accent shrink-0" aria-hidden="true"></i>
+        <span data-design-text-token="label-lg">Copiar a otros días</span>
+      </button>
+
+      <!-- Semana de lunes a domingo -->
+      <section aria-label="Horarios de lunes a domingo" class="flex flex-col gap-gutter-sm">
+
+        <!-- Lunes -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Lunes</h2>
+            <button type="button" aria-label="Editar horario del lunes" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+              <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">10:00 a 14:00</span>
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">15:00 a 20:00</span>
+          </div>
+        </article>
+
+        <!-- Martes -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Martes</h2>
+            <button type="button" aria-label="Editar horario del martes" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+              <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">10:00 a 14:00</span>
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">15:00 a 20:00</span>
+          </div>
+        </article>
+
+        <!-- Miércoles -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Miércoles</h2>
+            <button type="button" aria-label="Editar horario del miércoles" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+              <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">10:00 a 14:00</span>
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">15:00 a 20:00</span>
+          </div>
+        </article>
+
+        <!-- Jueves -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Jueves</h2>
+            <button type="button" aria-label="Editar horario del jueves" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+              <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">10:00 a 14:00</span>
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">15:00 a 20:00</span>
+          </div>
+        </article>
+
+        <!-- Viernes -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Viernes</h2>
+            <button type="button" aria-label="Editar horario del viernes" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+              <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">10:00 a 14:00</span>
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">15:00 a 21:00</span>
+          </div>
+        </article>
+
+        <!-- Sábado -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Sábado</h2>
+            <button type="button" aria-label="Editar horario del sábado" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+              <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-gutter-sm">
+            <span class="inline-flex items-center px-gutter-md py-1.5 rounded-md bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm tabular-nums text-light-on-surface dark:text-dark-on-surface">10:00 a 17:00</span>
+          </div>
+        </article>
+
+        <!-- Domingo (Cerrado) -->
+        <article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm opacity-75">
+          <div class="flex items-center gap-gutter-md">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Domingo</h2>
+            <span class="inline-flex items-center px-gutter-sm py-1 rounded-full bg-barber-red-muted text-on-barber-red-muted font-label text-label-sm">
+              Cerrado
+            </span>
+          </div>
+          <button type="button" aria-label="Editar horario del domingo" class="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-accent">
+            <i data-lucide="pencil" class="w-4 h-4" aria-hidden="true"></i>
+          </button>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- Navegación inferior fija -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 bg-light-surface-container dark:bg-dark-surface-container-low border-t border-light-outline dark:border-dark-outline-variant">
+      <ul class="max-w-md mx-auto grid grid-cols-5 items-center">
+        <li>
+          <a href="#inicio" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="home" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Inicio</span>
+          </a>
+        </li>
+        <li>
+          <a href="#agenda" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="calendar" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Agenda</span>
+          </a>
+        </li>
+        <li>
+          <a href="#servicios" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="scissors" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Servicios</span>
+          </a>
+        </li>
+        <li>
+          <a href="#horarios" aria-current="page" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-primary dark:text-accent">
+            <i data-lucide="clock" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Horarios</span>
+          </a>
+        </li>
+        <li>
+          <a href="#mas" class="flex flex-col items-center justify-center gap-1 min-h-[56px] py-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Más</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const barberBtns = document.querySelectorAll('.schedule-barber-btn');
+      barberBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          barberBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', String(active));
+            if (active) {
+              b.classList.add('bg-accent-muted', 'text-on-accent-muted', 'border-accent');
+              b.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface', 'dark:text-dark-on-surface', 'border-light-outline', 'dark:border-dark-outline-variant');
+            } else {
+              b.classList.remove('bg-accent-muted', 'text-on-accent-muted', 'border-accent');
+              b.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface', 'dark:text-dark-on-surface', 'border-light-outline', 'dark:border-dark-outline-variant');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+
+</body></html>

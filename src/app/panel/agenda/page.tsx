@@ -30,6 +30,7 @@ import { listBarberos, listServicios } from "@/server/queries/catalog";
 import { getPrimerosPasos } from "@/server/queries/panel";
 import { dateSchema } from "@/server/validation";
 
+import { PanelPageHeader } from "../_components/page-header";
 import { PanelShell } from "../_components/panel-shell";
 import { requirePanel } from "../_lib/require-panel";
 import { CopyLinkButton } from "../copy-link-button";
@@ -142,6 +143,11 @@ async function AgendaContent({ searchParams }: PageProps) {
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
     >
+      <PanelPageHeader
+        title="Agenda"
+        description="Revisa y administra las citas de tu barbería."
+      />
+
       {recienCreada ? (
         <Card className="border-primary/30">
           <CardHeader>
