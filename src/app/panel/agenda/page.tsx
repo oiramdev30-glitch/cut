@@ -12,10 +12,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { formatFechaCorta, formatFechaLabel } from "@/lib/agenda";
+import {
+  formatFechaCorta,
+  formatFechaLabel,
+  mondayOfWeek,
+} from "@/lib/agenda";
+import { hrefAgenda, type AgendaVista } from "@/lib/navigation";
 import { addDaysToDateString, utcToLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { esBarbero, esDueno, puede } from "@/server/permissions";
@@ -31,6 +33,7 @@ import { dateSchema } from "@/server/validation";
 import { PanelShell } from "../_components/panel-shell";
 import { requirePanel } from "../_lib/require-panel";
 import { CopyLinkButton } from "../copy-link-button";
+import { AgendaToolbar } from "./agenda-toolbar";
 import { BloqueoDialog } from "./bloqueo-dialog";
 import { BloqueoLista } from "./bloqueo-lista";
 import { CitaDetalle } from "./cita-detalle";
@@ -51,8 +54,6 @@ interface PageProps {
   }>;
 }
 
-type Vista = "dia" | "semana";
-
 function AgendaSkeleton() {
   return (
     <div className="space-y-4" aria-hidden="true">
@@ -64,18 +65,6 @@ function AgendaSkeleton() {
 
 function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function hrefAgenda(
-  fecha: string,
-  vista: Vista,
-  barberoId?: string
-): string {
-  const params = new URLSearchParams({ fecha, vista });
-  if (barberoId) {
-    params.set("barbero", barberoId);
-  }
-  return `/panel/agenda?${params.toString()}`;
 }
 
 async function AgendaContent({ searchParams }: PageProps) {
@@ -90,7 +79,13 @@ async function AgendaContent({ searchParams }: PageProps) {
   const fechaParsed = fechaParam ? dateSchema.safeParse(fechaParam) : null;
   const fecha = fechaParsed?.success ? fechaParsed.data : hoy;
 
-  const vista: Vista = single(params.vista) === "semana" ? "semana" : "dia";
+  const vista: AgendaVista =
+    single(params.vista) === "semana" ? "semana" : "dia";
+
+  const fechaBase = vista === "semana" ? mondayOfWeek(fecha) : fecha;
+  const paso = vista === "semana" ? 7 : 1;
+  const anterior = addDaysToDateString(fechaBase, -paso);
+  const siguiente = addDaysToDateString(fechaBase, paso);
 
   const esBarberoActual = esBarbero(context);
   const todosLosBarberos = await listBarberos(barberia.id, database);
@@ -142,7 +137,7 @@ async function AgendaContent({ searchParams }: PageProps) {
 
   return (
     <PanelShell
-      active="agenda"
+      slug={barberia.slug}
       esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
@@ -199,86 +194,20 @@ async function AgendaContent({ searchParams }: PageProps) {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader className="gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle>Agenda</CardTitle>
-              <CardDescription>
-                {barberoNombre ?? "Todos los barberos"}
-              </CardDescription>
-            </div>
-            <div className="inline-flex rounded-md border bg-card p-1">
-              <Link
-                href={hrefAgenda(fecha, "dia", barberoId)}
-                aria-current={vista === "dia" ? "page" : undefined}
-                className={cn(
-                  "rounded px-3 py-1 text-sm transition-colors",
-                  vista === "dia"
-                    ? "bg-accent font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Día
-              </Link>
-              <Link
-                href={hrefAgenda(fecha, "semana", barberoId)}
-                aria-current={vista === "semana" ? "page" : undefined}
-                className={cn(
-                  "rounded px-3 py-1 text-sm transition-colors",
-                  vista === "semana"
-                    ? "bg-accent font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Semana
-              </Link>
-            </div>
-          </div>
-
-          <form
-            method="get"
-            action="/panel/agenda"
-            className="flex flex-wrap items-end gap-2"
-          >
-            <input type="hidden" name="vista" value={vista} />
-            <div className="space-y-1">
-              <Label htmlFor="agenda-fecha">Fecha</Label>
-              <Input
-                id="agenda-fecha"
-                type="date"
-                name="fecha"
-                defaultValue={fecha}
-                className="w-auto"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="agenda-barbero">Barbero</Label>
-              <Select
-                id="agenda-barbero"
-                name="barbero"
-                defaultValue={barberoId ?? ""}
-                className="w-auto"
-              >
-                <option value="">Todos</option>
-                {barberosOpciones.map((barbero) => (
-                  <option key={barbero.id} value={barbero.id}>
-                    {barbero.nombre}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button type="submit" size="sm" variant="outline">
-              Aplicar
-            </Button>
-          </form>
-        </CardHeader>
-      </Card>
+      <AgendaToolbar
+        fecha={fecha}
+        vista={vista}
+        barberoId={barberoId}
+        anterior={anterior}
+        siguiente={siguiente}
+        hoy={hoy}
+        barberos={barberosOpciones}
+        barberoFijo={esBarberoActual}
+      />
 
       {vista === "dia" ? (
         <DiaView
           fecha={fecha}
-          hoy={hoy}
           barberoId={barberoId}
           barberoNombre={barberoNombre}
           barberiaId={barberia.id}
@@ -302,6 +231,19 @@ async function AgendaContent({ searchParams }: PageProps) {
           ahora={ahora}
         />
       )}
+
+      {puedeEditar && vista === "dia" ? (
+        <div className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-20 md:hidden">
+          <NuevaCitaDialog
+            barberos={barberosOpciones}
+            servicios={serviciosOpciones}
+            fecha={fecha}
+            barberoInicial={barberoId}
+            triggerSize="lg"
+            triggerClassName="rounded-full shadow-lg"
+          />
+        </div>
+      ) : null}
 
       {bloqueosProximos.length > 0 ? (
         <Card>
@@ -327,7 +269,6 @@ async function AgendaContent({ searchParams }: PageProps) {
 
 interface DiaViewProps {
   fecha: string;
-  hoy: string;
   barberoId?: string;
   barberoNombre: string | null;
   barberiaId: string;
@@ -360,9 +301,6 @@ async function DiaView({
     notFound();
   }
 
-  const anterior = addDaysToDateString(fecha, -1);
-  const siguiente = addDaysToDateString(fecha, 1);
-
   return (
     <Card>
       <CardHeader>
@@ -376,33 +314,22 @@ async function DiaView({
               cita(s)
             </CardDescription>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href={hrefAgenda(anterior, "dia", barberoId)}>
-                Día anterior
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href={hrefAgenda(siguiente, "dia", barberoId)}>
-                Día siguiente
-              </Link>
-            </Button>
-            {puedeEditar ? (
-              <>
-                <NuevaCitaDialog
-                  barberos={barberosOpciones}
-                  servicios={serviciosOpciones}
-                  fecha={fecha}
-                  barberoInicial={barberoId}
-                />
-                <BloqueoDialog
-                  barberos={barberosOpciones}
-                  fecha={fecha}
-                  timezone={agenda.timezone}
-                />
-              </>
-            ) : null}
-          </div>
+          {puedeEditar ? (
+            <div className="flex flex-wrap gap-2">
+              <NuevaCitaDialog
+                barberos={barberosOpciones}
+                servicios={serviciosOpciones}
+                fecha={fecha}
+                barberoInicial={barberoId}
+                triggerClassName="hidden md:inline-flex"
+              />
+              <BloqueoDialog
+                barberos={barberosOpciones}
+                fecha={fecha}
+                timezone={agenda.timezone}
+              />
+            </div>
+          ) : null}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -487,31 +414,14 @@ async function SemanaView({
     notFound();
   }
 
-  const anterior = addDaysToDateString(semana.fechaInicio, -7);
-  const siguiente = addDaysToDateString(semana.fechaInicio, 7);
-
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <CardTitle>Semana</CardTitle>
-            <CardDescription>
-              Desde el {formatFechaLabel(semana.fechaInicio)}
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href={hrefAgenda(anterior, "semana", barberoId)}>
-                Semana anterior
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href={hrefAgenda(siguiente, "semana", barberoId)}>
-                Semana siguiente
-              </Link>
-            </Button>
-          </div>
+        <div className="space-y-1">
+          <CardTitle>Semana</CardTitle>
+          <CardDescription>
+            Desde el {formatFechaLabel(semana.fechaInicio)}
+          </CardDescription>
         </div>
       </CardHeader>
       <CardContent>

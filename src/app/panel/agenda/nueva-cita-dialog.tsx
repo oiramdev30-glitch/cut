@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,8 @@ interface NuevaCitaDialogProps {
   barberoInicial?: string;
   triggerLabel?: string;
   triggerVariant?: "default" | "outline" | "secondary";
+  triggerSize?: ComponentProps<typeof Button>["size"];
+  triggerClassName?: string;
 }
 
 export function NuevaCitaDialog({
@@ -35,13 +38,20 @@ export function NuevaCitaDialog({
   barberoInicial,
   triggerLabel = "Nueva cita",
   triggerVariant = "default",
+  triggerSize = "sm",
+  triggerClassName,
 }: NuevaCitaDialogProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant={triggerVariant}>
+        <Button
+          type="button"
+          size={triggerSize}
+          variant={triggerVariant}
+          className={triggerClassName}
+        >
           {triggerLabel}
         </Button>
       </DialogTrigger>

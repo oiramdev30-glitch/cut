@@ -74,7 +74,7 @@ async function BarberosContent() {
 
   return (
     <PanelShell
-      active="barberos"
+      slug={barberia.slug}
       esDueno
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}

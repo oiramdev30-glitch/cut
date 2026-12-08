@@ -2,40 +2,19 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { panelMobileNav, panelNavItems } from "@/lib/navigation";
+
+import { MobileMore } from "@/app/_components/mobile-more";
+import { NavLink } from "@/app/_components/nav-link";
+import { UserMenu } from "@/app/_components/user-menu";
 
 import { cerrarSesionAction } from "../actions";
-
-export type PanelSection =
-  | "panel"
-  | "agenda"
-  | "servicios"
-  | "barberos"
-  | "horarios"
-  | "perfil"
-  | "ajustes";
-
-interface NavItem {
-  label: string;
-  href?: string;
-  section: PanelSection;
-  disabled?: boolean;
-  soloDueno?: boolean;
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { label: "Agenda", href: "/panel/agenda", section: "agenda" },
-  { label: "Servicios", href: "/panel/servicios", section: "servicios", soloDueno: true },
-  { label: "Barberos", href: "/panel/barberos", section: "barberos", soloDueno: true },
-  { label: "Horarios", href: "/panel/horarios", section: "horarios" },
-  { label: "Perfil", href: "/panel/perfil", section: "perfil" },
-  { label: "Ajustes", href: "/panel/ajustes", section: "ajustes", soloDueno: true },
-];
+import { CopyLinkButton } from "../copy-link-button";
 
 interface PanelShellProps {
   barberiaNombre: string;
   usuarioEmail: string;
-  active: PanelSection;
+  slug: string;
   esDueno: boolean;
   children: ReactNode;
 }
@@ -43,67 +22,101 @@ interface PanelShellProps {
 export function PanelShell({
   barberiaNombre,
   usuarioEmail,
-  active,
+  slug,
   esDueno,
   children,
 }: PanelShellProps) {
-  const items = NAV_ITEMS.filter((item) => !item.soloDueno || esDueno);
-  return (
-    <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-3xl space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <Link
-              href="/panel"
-              className="text-sm text-muted-foreground hover:underline"
-            >
-              Panel
-            </Link>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {barberiaNombre}
-            </h1>
-            <p className="text-sm text-muted-foreground">{usuarioEmail}</p>
-          </div>
-          <form action={cerrarSesionAction}>
-            <Button type="submit" variant="outline" size="sm">
-              Salir
-            </Button>
-          </form>
-        </header>
+  const items = panelNavItems(esDueno);
+  const { primary, more } = panelMobileNav(esDueno);
 
-        <nav aria-label="Secciones del panel">
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+  return (
+    <div className="min-h-dvh bg-muted/30 md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:gap-4 md:overflow-y-auto md:border-r md:bg-background/60 md:px-4 md:py-6">
+        <div className="space-y-1 px-2">
+          <Link
+            href="/panel"
+            className="text-xs font-medium tracking-wide text-muted-foreground uppercase hover:underline"
+          >
+            Panel
+          </Link>
+          <p className="truncate text-base font-semibold">{barberiaNombre}</p>
+        </div>
+
+        <nav aria-label="Secciones del panel" className="flex-1">
+          <ul className="space-y-1">
             {items.map((item) => (
-              <li key={item.label}>
-                {item.disabled || !item.href ? (
-                  <span
-                    aria-disabled="true"
-                    title="Próximamente"
-                    className="flex h-10 items-center justify-center rounded-md border bg-card px-3 text-sm text-muted-foreground"
-                  >
-                    {item.label}
-                  </span>
-                ) : (
-                  <Link
-                    href={item.href}
-                    aria-current={active === item.section ? "page" : undefined}
-                    className={cn(
-                      "flex h-10 items-center justify-center rounded-md border bg-card px-3 text-sm transition-colors hover:bg-accent",
-                      active === item.section
-                        ? "border-primary font-medium text-foreground"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                )}
+              <li key={item.key}>
+                <NavLink
+                  href={item.href}
+                  className="flex h-10 items-center rounded-md px-3 text-sm transition-colors hover:bg-accent"
+                  activeClassName="bg-accent font-medium text-foreground"
+                  inactiveClassName="text-muted-foreground"
+                >
+                  {item.label}
+                </NavLink>
               </li>
             ))}
           </ul>
         </nav>
 
-        {children}
+        <div className="space-y-2 border-t pt-4">
+          <p className="px-2 text-xs text-muted-foreground">Página pública</p>
+          <Link
+            href={`/${slug}`}
+            target="_blank"
+            className="block truncate px-2 text-sm hover:underline"
+          >
+            /{slug}
+          </Link>
+          <div className="[&_button]:w-full">
+            <CopyLinkButton slug={slug} />
+          </div>
+          <form action={cerrarSesionAction}>
+            <Button type="submit" variant="ghost" className="w-full justify-start">
+              Salir
+            </Button>
+          </form>
+        </div>
+      </aside>
+
+      <div className="flex min-h-dvh flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b bg-background/80 px-4 py-3 backdrop-blur md:px-8">
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground md:hidden">Panel</p>
+            <p className="truncate text-base font-semibold md:text-lg">
+              {barberiaNombre}
+            </p>
+          </div>
+          <UserMenu email={usuarioEmail} />
+        </header>
+
+        <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 pt-4 pb-28 md:px-8 md:py-8">
+          {children}
+        </main>
       </div>
-    </main>
+
+      <nav
+        aria-label="Accesos rápidos"
+        className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        <ul className="grid grid-cols-4">
+          {primary.map((item) => (
+            <li key={item.key}>
+              <NavLink
+                href={item.href}
+                className="flex min-h-14 flex-col items-center justify-center px-1 text-xs"
+                activeClassName="font-medium text-foreground"
+                inactiveClassName="text-muted-foreground"
+              >
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+          <li>
+            <MobileMore items={more} usuarioEmail={usuarioEmail} />
+          </li>
+        </ul>
+      </nav>
+    </div>
   );
 }

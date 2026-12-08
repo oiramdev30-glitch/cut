@@ -29,7 +29,7 @@ async function AjustesContent() {
 
   return (
     <PanelShell
-      active="ajustes"
+      slug={barberia.slug}
       esDueno
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}

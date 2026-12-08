@@ -99,7 +99,7 @@ async function HorariosContent({ searchParams }: PageProps) {
 
   return (
     <PanelShell
-      active="horarios"
+      slug={barberia.slug}
       esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}

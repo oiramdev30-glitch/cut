@@ -8,10 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  listAuditoriaAdmin,
-  listBarberiasAdmin,
-} from "@/server/queries/admin";
+import { listBarberiasAdmin } from "@/server/queries/admin";
 
 import { AdminShell } from "./_components/admin-shell";
 import { requireAdmin } from "./_lib/require-admin";
@@ -24,21 +21,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const ACCION_LABEL: Record<string, string> = {
-  "barberia.crear": "Barbería creada",
-  "barberia.suspender": "Barbería suspendida",
-  "barberia.reactivar": "Barbería reactivada",
-  "invitacion.dueno.generar": "Enlace del dueño generado",
-  "invitacion.dueno.revocar": "Invitación del dueño revocada",
-};
-
-function formatFecha(iso: string): string {
-  return new Date(iso).toLocaleString("es-MX", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
 function AdminSkeleton() {
   return (
     <div className="space-y-4" aria-hidden="true">
@@ -49,16 +31,12 @@ function AdminSkeleton() {
 }
 
 async function AdminContent() {
-  const { usuario, database } = await requireAdmin();
-  const [barberias, auditoria] = await Promise.all([
-    listBarberiasAdmin(usuario.id, database),
-    listAuditoriaAdmin(usuario.id, database),
-  ]);
-
+  const { usuario, database, tienePanel } = await requireAdmin();
+  const barberias = await listBarberiasAdmin(usuario.id, database);
   const lista = barberias ?? [];
 
   return (
-    <AdminShell usuarioEmail={usuario.email}>
+    <AdminShell usuarioEmail={usuario.email} tienePanel={tienePanel}>
       <Card>
         <CardHeader>
           <CardTitle>Nueva barbería</CardTitle>
@@ -88,40 +66,6 @@ async function AdminContent() {
             lista.map((barberia) => (
               <BarberiaAcciones key={barberia.id} barberia={barberia} />
             ))
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Últimos movimientos</CardTitle>
-          <CardDescription>
-            Registro de auditoría de las acciones de administración.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!auditoria || auditoria.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Todavía no hay movimientos.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {auditoria.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-md border px-3 py-2 text-sm"
-                >
-                  <p className="font-medium">
-                    {ACCION_LABEL[item.accion] ?? item.accion}
-                    {item.barberiaNombre ? ` · ${item.barberiaNombre}` : ""}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatFecha(item.createdAt)}
-                    {item.adminEmail ? ` · ${item.adminEmail}` : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
           )}
         </CardContent>
       </Card>

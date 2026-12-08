@@ -34,7 +34,7 @@ async function PerfilContent() {
 
   return (
     <PanelShell
-      active="perfil"
+      slug={barberia.slug}
       esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
       usuarioEmail={usuario.email}
