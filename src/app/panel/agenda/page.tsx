@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -40,8 +42,6 @@ export const metadata: Metadata = {
   description: "Revisa y administra las citas de tu barbería.",
 };
 
-export const instant = false;
-
 interface PageProps {
   searchParams: Promise<{
     fecha?: string | string[];
@@ -52,6 +52,15 @@ interface PageProps {
 }
 
 type Vista = "dia" | "semana";
+
+function AgendaSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <div className="h-40 animate-pulse rounded-xl border bg-card" />
+      <div className="h-64 animate-pulse rounded-xl border bg-card" />
+    </div>
+  );
+}
 
 function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -69,7 +78,9 @@ function hrefAgenda(
   return `/panel/agenda?${params.toString()}`;
 }
 
-export default async function AgendaPage({ searchParams }: PageProps) {
+async function AgendaContent({ searchParams }: PageProps) {
+  await connection();
+
   const { usuario, barberia, database, context } = await requirePanel();
   const params = await searchParams;
 
@@ -89,7 +100,7 @@ export default async function AgendaPage({ searchParams }: PageProps) {
       )
     : todosLosBarberos;
   const servicios = await listServicios(barberia.id, database);
-  const pasos = await getPrimerosPasos(barberia.id, database);
+  const pasos = await getPrimerosPasos(barberia.id, database, barberia);
 
   const barberoParam = single(params.barbero);
   const barberoId = esBarberoActual
@@ -563,5 +574,13 @@ async function SemanaView({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+export default function AgendaPage({ searchParams }: PageProps) {
+  return (
+    <Suspense fallback={<AgendaSkeleton />}>
+      <AgendaContent searchParams={searchParams} />
+    </Suspense>
   );
 }

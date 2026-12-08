@@ -10,6 +10,7 @@ import type { Database } from "../db";
 import { tenantFilter } from "../tenant";
 import type { Barbero, Servicio } from "./catalog";
 import { getBarberiaById } from "./barberias";
+import type { Barberia } from "./barberias";
 
 export async function listServiciosPanel(
   barberiaId: string,
@@ -124,9 +125,11 @@ export interface PrimerosPasos {
 
 export async function getPrimerosPasos(
   barberiaId: string,
-  database: Database
+  database: Database,
+  barberiaExistente?: Barberia
 ): Promise<PrimerosPasos | null> {
-  const barberia = await getBarberiaById(barberiaId, database);
+  const barberia =
+    barberiaExistente ?? (await getBarberiaById(barberiaId, database));
   if (!barberia) {
     return null;
   }

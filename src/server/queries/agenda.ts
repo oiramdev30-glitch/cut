@@ -12,6 +12,7 @@ import { addDaysToDateString, localToUtc } from "../../lib/time";
 import type { Database } from "../db";
 import { tenantFilter } from "../tenant";
 import { getBarberiaById } from "./barberias";
+import type { Barberia } from "./barberias";
 
 export interface AgendaServicio {
   nombre: string;
@@ -113,6 +114,14 @@ export async function getAgendaDia(
     return null;
   }
 
+  return buildAgendaDia(input, barberia, database);
+}
+
+async function buildAgendaDia(
+  input: GetAgendaDiaInput,
+  barberia: Barberia,
+  database: Database
+): Promise<AgendaDia> {
   const dayStart = localToUtc(
     input.date,
     "00:00",
@@ -247,28 +256,38 @@ export async function getAgendaSemana(
   database: Database
 ): Promise<AgendaSemana | null> {
   const fechaInicio = mondayOfWeek(input.fechaInicio);
+
+  const barberia = await getBarberiaById(input.barberiaId, database);
+  if (!barberia) {
+    return null;
+  }
+
+  if (
+    input.barberoId &&
+    !(await barberoPertenece(input.barberiaId, input.barberoId, database))
+  ) {
+    return null;
+  }
+
   const dias: AgendaDia[] = [];
 
   for (const date of weekDates(fechaInicio)) {
-    const dia = await getAgendaDia(
-      {
-        barberiaId: input.barberiaId,
-        date,
-        barberoId: input.barberoId,
-      },
-      database
+    dias.push(
+      await buildAgendaDia(
+        {
+          barberiaId: input.barberiaId,
+          date,
+          barberoId: input.barberoId,
+        },
+        barberia,
+        database
+      )
     );
-
-    if (!dia) {
-      return null;
-    }
-
-    dias.push(dia);
   }
 
   return {
     fechaInicio,
-    timezone: dias[0].timezone,
+    timezone: barberia.timezone,
     dias,
   };
 }

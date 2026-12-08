@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   redirect,
+  connection,
   getSessionUser,
   getSessionContext,
   getPanelBarberia,
   esAdminPlataforma,
 } = vi.hoisted(() => ({
   redirect: vi.fn(),
+  connection: vi.fn(async () => undefined),
   getSessionUser: vi.fn(),
   getSessionContext: vi.fn(),
   getPanelBarberia: vi.fn(),
@@ -15,6 +17,7 @@ const {
 }));
 
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/server", () => ({ connection }));
 vi.mock("@/server/db", () => ({ getDatabase: () => ({}) }));
 vi.mock("@/server/panel", () => ({ getPanelBarberia }));
 vi.mock("@/server/admin", () => ({ esAdminPlataforma }));
@@ -33,6 +36,7 @@ beforeEach(() => {
   redirect.mockImplementation(() => {
     throw new Error("NEXT_REDIRECT");
   });
+  connection.mockClear();
   getSessionUser.mockReset();
   getSessionContext.mockReset();
   getPanelBarberia.mockReset();

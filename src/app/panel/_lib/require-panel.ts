@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { cache } from "react";
 
 import { esAdminPlataforma } from "@/server/admin";
 import { getDatabase } from "@/server/db";
@@ -21,15 +23,33 @@ export interface PanelData {
   database: Database;
 }
 
-export async function requirePanel(): Promise<PanelData> {
+/**
+ * Comprueba solo que haya sesión. La usa el guard del layout para que el
+ * cascarón sea estático y la lectura de sesión ocurra dentro de `<Suspense>`.
+ */
+export const requirePanelSession = cache(async (): Promise<UsuarioSesion> => {
+  await connection();
+
+  const usuario = await getSessionUser();
+  if (!usuario) {
+    redirect("/login?next=/panel");
+  }
+
+  return usuario;
+});
+
+/**
+ * Resuelve sesión, membresía, rol y barbería en el servidor. Se cachea por
+ * petición para que el layout y las páginas no dupliquen la lectura de sesión.
+ */
+export const requirePanel = cache(async (): Promise<PanelData> => {
+  await connection();
+
   const database = getDatabase();
   const context = await getSessionContext();
 
   if (!context) {
-    const usuario = await getSessionUser();
-    if (!usuario) {
-      redirect("/login?next=/panel");
-    }
+    const usuario = await requirePanelSession();
 
     if (await esAdminPlataforma(usuario.id, database)) {
       redirect("/admin");
@@ -49,7 +69,7 @@ export async function requirePanel(): Promise<PanelData> {
     barberia,
     database,
   };
-}
+});
 
 export async function requireDuenoPanel(): Promise<PanelData> {
   const data = await requirePanel();
