@@ -499,6 +499,14 @@
 - La autorización por rol se centraliza en `permissions.ts` con `esDueno`/`esBarbero`/`puede`; `PanelShell` recibe un booleano y ya no compara roles. Los mapeos numéricos de `membresias.rol` en `session.ts` e `invitaciones.ts` se conservan como capa de persistencia.
 - Pruebas nuevas: guard de `/admin` con mocks (404 sin sesión/no admin, acceso admin), registro por invitación con Supabase mockeado, dos aceptaciones simultáneas del token de dueño, suspensión/reactivación en reserva pública y cita manual, y guard del panel neutral. Las pruebas de slug se conservaron en `tests/slug.test.ts`.
 
+## Pruebas de concurrencia de invitaciones
+
+- `tests/invitaciones-concurrencia.test.ts` cubre tres escenarios con `Promise.all`: token de barbero con dos usuarios distintos, token de dueño con dos usuarios distintos y el mismo usuario aceptando dos veces.
+- Las pruebas verifican que exactamente una aceptación devuelve `ok`, que la otra devuelve un código tipado de `InvitacionErrorCode`, que solo existe una membresía, que `barberos.usuario_id` queda ligado al ganador y que `invitaciones.usada_at` tiene valor.
+- El helper `test-db.ts` usa `max: 10`; la prueba exige `testClient.options.max >= 5`.
+- Para demostrar el uso de conexiones distintas, la base de pruebas se envuelve en un proxy que registra `pg_backend_pid()` al iniciar cada transacción y espera una barrera hasta que ambas estén abiertas. Así las dos aceptaciones compiten realmente en paralelo sobre conexiones diferentes del pool, no en secuencia.
+- `aceptarInvitacion` ya bloquea usuario, invitación y barbero con `FOR UPDATE` y escribe con condiciones (`usada_at IS NULL`, `revocada_at IS NULL`, `barbero.usuario_id IS NULL`) más `RETURNING`; las pruebas confirman que no requiere cambios.
+
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
 - Administración de plataforma: filtros/paginación de auditoría y alta de admins desde UI.

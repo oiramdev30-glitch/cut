@@ -55,7 +55,7 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - Recordatorios automáticos de WhatsApp vía n8n, después de tener clientes reales. La columna `citas.recordatorio_enviado_at` se conserva para ese flujo y el botón manual "Escribir por WhatsApp" sigue disponible.
 - Las invitaciones se comparten por enlace; no hay envío automático por correo ni WhatsApp, ni limpieza programada de invitaciones expiradas.
 - El registro público y `/panel/nueva` se retiraron; el alta de barberías y el registro de cuentas solo ocurren desde `/admin` y su enlace de invitación.
-- Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts`.
+- Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts` y la concurrencia de invitaciones en `tests/invitaciones-concurrencia.test.ts`.
 
 ---
 
@@ -401,3 +401,32 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `0151256`.
 
 **Pendientes o deuda:** el alta de admins sigue por CLI; no hay UI de filtros/paginación de auditoría. El render autenticado real de `/admin` y la pantalla neutral de `/panel` no se ejercitaron con una sesión real desde el CLI; quedan cubiertos por pruebas con mocks y por el build.
+
+---
+
+## Pruebas de concurrencia de invitaciones
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Escribir las pruebas de concurrencia de `aceptarInvitacion` pendientes de los Prompts 7 y 7.5: dos aceptaciones simultáneas del mismo token para roles `barbero` y `dueno`, y dos aceptaciones simultáneas con el mismo usuario. Verificar una sola membresía, el vínculo del barbero, `usada_at`, errores tipados y el uso de conexiones distintas del pool.
+
+**Qué se hizo y cómo:**
+
+- Nuevo `tests/invitaciones-concurrencia.test.ts` con cuatro pruebas contra `cut_test`:
+  - token de barbero + dos usuarios distintos;
+  - token de dueño + dos usuarios distintos;
+  - mismo usuario aceptando dos veces;
+  - el pool de pruebas tiene `max >= 5`.
+- Cada escenario usa `Promise.all` con dos llamadas a `aceptarInvitacion`, exige exactamente un `ok`, comprueba que el fallo sea un `InvitacionErrorCode` conocido y valida en base una sola membresía, `barberos.usuario_id` del ganador y `invitaciones.usada_at` no nulo.
+- Para demostrar conexiones distintas, la base se envuelve en un proxy que registra `pg_backend_pid()` al abrir cada transacción y usa una barrera para que ambas estén abiertas antes de continuar. La prueba exige dos PIDs distintos.
+- Las pruebas pasaron sin modificar `aceptarInvitacion`: la transacción ya usa `FOR UPDATE` y escrituras condicionales con `RETURNING`, por lo que no hubo 2 oks, errores sin tipar ni membresías duplicadas.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Pruebas de concurrencia de invitaciones`.
+
+**Pruebas:** 23 archivos y **271 pruebas passing** (4 nuevas). La evidencia pedida con `Select-String -Path tests\*.test.ts -Pattern "aceptarInvitacion" | Select-String "Promise"` muestra las tres líneas de `Promise.all` en `tests/invitaciones-concurrencia.test.ts`.
+
+**Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test --run` (23 archivos, 271 pruebas) y `pnpm build` sin errores. Docker y `cut-db` se levantaron con `docker compose up -d` antes de correr las pruebas.
+
+**Commit(s):** `67a293f`.
+
+**Pendientes o deuda:** sin cambios pendientes en `aceptarInvitacion`; mantener estas pruebas si se modifica el flujo de invitaciones.
