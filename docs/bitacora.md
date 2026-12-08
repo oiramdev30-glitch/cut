@@ -603,6 +603,6 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - JS de cliente en `.next/static/chunks`: antes **26 archivos, 880.7 KB raw / 289.0 KB gzip**; después **28 archivos, 893.9 KB raw / 291.0 KB gzip**. El delta neto es **+13.2 KB raw / +2.0 KB gzip** (Turbopack reempaquetó chunks). El chunk de `motion` mide **75.0 KB raw / 27.7 KB gzip**.
 - TTFB con `pnpm start` y 5 peticiones por ruta, sin sesión: `/` 43.6 ms, `/login` 63.2 ms, `/panel` 16.6 ms, `/panel/agenda` 14.0 ms, `/panel/servicios` 13.7 ms, `/panel/barberos` 14.5 ms, `/panel/horarios` 14.7 ms, `/panel/perfil` 13.7 ms, `/panel/ajustes` 13.4 ms, `/admin` 74.8 ms, `/admin/auditoria` 64.7 ms, `/admin/nueva` 61.7 ms. Las rutas del panel sin sesión redirigen a login; la navegación autenticada entre módulos no se pudo cronometrar desde el CLI porque no hay credenciales de prueba. La persistencia del cascarón se validó por estructura (guard en layout, `children` como contenido, `prefetch` y esqueletos de contenido).
 
-**Commit(s):** pendiente.
+**Commit(s):** `7ad3f39` (pulido visual, guía y pruebas).
 
 **Pendientes o deuda:** validar el pulido en dispositivos reales; medir la navegación autenticada con una sesión real; revisar contraste de estados en agenda; no hay Playwright en el proyecto; el saludo depende de la hora local de la barbería y no del navegador.
