@@ -446,7 +446,7 @@
 - `/invitacion/[token]` es pública: muestra la barbería y el barbero, y ofrece iniciar sesión o registrarse con `next` seguro. Con sesión activa muestra el botón de aceptar.
 - `/panel/perfil` permite al barbero editar su nombre; es la única escritura de perfil y usa `perfil.editar`.
 - `PanelShell` recibe el rol y oculta Servicios, Barberos y Ajustes al barbero. Las páginas de dueño siguen usando `requireDuenoPanel`.
-- `/registro` acepta `next` con la misma validación que `/login` (`/` inicial y sin `//`) para volver a la invitación tras crear la cuenta.
+- `/registro` se retiró como formulario público: ahora solo explica que el acceso es por invitación. La cuenta se crea dentro de `/invitacion/[token]`, con el token validado en el servidor.
 
 ### Pruebas y evidencia
 - `tests/permissions.test.ts`: matriz de permisos por rol, tenant ajeno, barbero sin vínculo y códigos de denegación.
@@ -460,7 +460,7 @@
 - `admins_plataforma` es una tabla aparte de `membresias`: un admin de plataforma no pertenece a una barbería. Se relaciona 1:1 con `usuarios` mediante un índice único y una FK.
 - El alta de administradores es operativa y fuera de la UI: `pnpm admin:crear <correo>` exige que el usuario ya exista en `usuarios` y hace `onConflictDoNothing`. No hay auto-servicio ni borrado de admins.
 - La autorización se valida en el servidor con `esAdminPlataforma`/`getAdminContext`; el `adminUsuarioId` que reciben las acciones puras se revalida contra la tabla. Las Server Actions de `/admin` usan el usuario de la sesión, nunca un id enviado por el navegador.
-- `/admin` queda protegido por el proxy (refresco de sesión) y por `requireAdmin`: sin sesión redirige a `/login?next=/admin`; con sesión pero sin registro de admin redirige a `/panel` sin revelar datos.
+- `/admin` queda protegido por el proxy (refresco de sesión) y por `requireAdmin`: sin sesión o con sesión sin registro en `admins_plataforma` ejecuta `notFound()` (404), sin revelar la existencia de la ruta.
 
 ### Alta de barberías e invitación del dueño
 - `crearBarberiaAdmin` crea en una transacción la barbería (zona `America/Mexico_City`, activa), un barbero inicial sin usuario con el nombre de la barbería y una invitación con `rol = "dueno"` para ese barbero.
@@ -478,20 +478,30 @@
 
 ### UI y alcance
 - `/admin` es mobile-first y reutiliza los componentes existentes (`Card`, `Button`, `Input`, `Label`, `Badge`). No se agregó un layout de plataforma separado.
-- El registro público `/panel/nueva` no se retiró para no romper enlaces ni pruebas existentes; el flujo operativo recomendado es crear desde `/admin` y compartir el enlace del dueño.
+- El registro público `/panel/nueva` se retiró junto con su acción pública de crear barbería; el único flujo de alta es crear desde `/admin` y compartir el enlace del dueño.
 - No hay envío automático del enlace del dueño. Se copia y comparte manualmente, igual que las invitaciones de barberos.
 
 ## Corrección - Cache Components y Date.now()
 
 - El error `Next.js encountered the unstable value Date.now() while prerendering` no se corrige con `export const instant = false`: viene del prerender, no de la validación de navegación instantánea. La solución es que la lectura dinámica ocurra en un componente async bajo `<Suspense>` y después de `await connection()`.
 - `/admin` ganó un `layout.tsx` con `<Suspense>` y un fallback simple. El guard (`AdminGuard`) es un componente async hijo; no lee sesión en el layout.
-- `requireAdmin` llama `await connection()` antes de `getSessionUser()`. Sin sesión redirige a `/login?next=/admin`; con sesión pero sin registro en `admins_plataforma` ejecuta `notFound()`.
-- El mismo patrón se aplicó a `/invitacion/[token]` y a `/panel/nueva`, que también prerenderizaban `new Date()` o la sesión de Supabase.
+- `requireAdmin` llama `await connection()` antes de `getSessionUser()`. Sin sesión o sin registro en `admins_plataforma` ejecuta `notFound()`.
+- El mismo patrón se aplicó a `/invitacion/[token]`, que también prerenderizaba `new Date()` o la sesión de Supabase. `/panel/nueva` se eliminó.
 - `next-env.d.ts` no se versiona con la ruta `.next/dev`; se restaura antes de commitear porque es un artefacto de `next dev`.
+
+## Corrección 7.5 - Registro por invitación y cierre de `/panel/nueva`
+
+- `supabase.auth.signUp` vive solo en `src/app/invitacion/[token]/actions.ts`. La acción valida el token contra la base con `getInvitacionPorToken` antes de crear la cuenta; sin token válido devuelve "El acceso es por invitación." y no llama a Supabase. `/registro` quedó como página informativa sin formulario ni acción.
+- Se eliminó `/panel/nueva` junto con `crearBarberiaAction`, la función pura `crearBarberia` y sus pruebas. El alta de barberías solo ocurre desde `/admin`.
+- `/panel` muestra una pantalla neutral a un usuario autenticado sin membresía ("Tu cuenta aún no tiene una barbería asignada. Contacta a quien te invitó."). Si el usuario es admin de plataforma se le redirige a `/admin`; si la membresía existe pero la barbería ya no, también vuelve a `/panel`.
+- `requirePanel` y `requireAdmin` usan `notFound()` para no revelar rutas: `/admin` responde 404 sin sesión o sin registro en `admins_plataforma`.
+- `crearCitaManual` rechaza barberías suspendidas con `NO_ENCONTRADO`; la reserva pública ya las rechazaba vía `getBarberiaBySlug`. Ambas vuelven a funcionar al reactivar.
+- La autorización por rol se centraliza en `permissions.ts` con `esDueno`/`esBarbero`/`puede`; `PanelShell` recibe un booleano y ya no compara roles. Los mapeos numéricos de `membresias.rol` en `session.ts` e `invitaciones.ts` se conservan como capa de persistencia.
+- Pruebas nuevas: guard de `/admin` con mocks (404 sin sesión/no admin, acceso admin), registro por invitación con Supabase mockeado, dos aceptaciones simultáneas del token de dueño, suspensión/reactivación en reserva pública y cita manual, y guard del panel neutral. Las pruebas de slug se conservaron en `tests/slug.test.ts`.
 
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
-- Administración de plataforma: filtros/paginación de auditoría, alta de admins desde UI y decisión sobre retirar el registro público de dueños.
+- Administración de plataforma: filtros/paginación de auditoría y alta de admins desde UI.
 - Envío automático de invitaciones y limpieza de invitaciones expiradas.
 - Después, con clientes reales: recordatorios vía n8n.
 - Callback de confirmación de correo si se activa esa opción en Supabase.

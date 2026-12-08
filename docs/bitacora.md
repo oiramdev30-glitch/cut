@@ -8,7 +8,8 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 
 - Página pública de reservas por barbería en `/[slug]`, con selección de servicio, barbero, fecha y hora, confirmación y token de cancelación.
 - Página de cancelación por token en `/cancelar/[token]`.
-- Autenticación con Supabase (registro, login, logout) y alta de barbería.
+- Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`.
+- Alta de barberías solo desde `/admin`; un usuario autenticado sin membresía ve una pantalla neutral en `/panel`.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
 - Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
@@ -53,7 +54,7 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - Reemplazar el rate limiting en memoria por una solución distribuida antes de producción.
 - Recordatorios automáticos de WhatsApp vía n8n, después de tener clientes reales. La columna `citas.recordatorio_enviado_at` se conserva para ese flujo y el botón manual "Escribir por WhatsApp" sigue disponible.
 - Las invitaciones se comparten por enlace; no hay envío automático por correo ni WhatsApp, ni limpieza programada de invitaciones expiradas.
-- El registro público de dueños por `/panel/nueva` sigue existiendo para compatibilidad; el alta desde `/admin` es el flujo pensado para operar la plataforma.
+- El registro público y `/panel/nueva` se retiraron; el alta de barberías y el registro de cuentas solo ocurren desde `/admin` y su enlace de invitación.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts`.
 
 ---
@@ -373,3 +374,30 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `c9ed17b`.
 
 **Pendientes o deuda:** el render autenticado de `/admin` con la cuenta admin real no se pudo ejercitar desde el CLI (no hay credenciales/sesión disponibles); la verificación fue con build y peticiones HTTP sin sesión. `/panel/agenda` sigue con `instant = false` y lectura directa de sesión/fecha; si reproduce el mismo error con sesión, aplicar el patrón de `connection()`.
+
+---
+
+## Corrección del 7.5 - Acceso por invitación, cierre de `/panel/nueva` y pruebas faltantes
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Cerrar el registro público, eliminar `/panel/nueva`, hacer que `/admin` responda 404 sin sesión o sin ser admin, agregar pruebas de concurrencia/suspensión/registro y centralizar las comprobaciones de rol.
+
+**Qué se hizo y cómo:**
+
+- `signUp` quedó solo en `src/app/invitacion/[token]/actions.ts`. La acción `registrarInvitacionAction` valida el token contra la base antes de crear la cuenta; sin token válido no llama a Supabase. `/registro` ahora solo muestra "El acceso es por invitación" y se eliminó su acción/formulario.
+- Se eliminó `/panel/nueva` con su server action y la función pura `crearBarberia`; el alta sigue en `/admin`. `requirePanel` ya no redirige a esa ruta: sin sesión va a `/login?next=/panel`, un admin de plataforma va a `/admin`, y un usuario con sesión sin membresía ve la pantalla neutral en `/panel`.
+- `requireAdmin` ejecuta `notFound()` tanto sin sesión como sin registro en `admins_plataforma`; ya no redirige.
+- `crearCitaManual` rechaza barberías suspendidas con `NO_ENCONTRADO`; la reserva pública ya devolvía `BARBERIA_NO_ENCONTRADA` vía `getBarberiaBySlug`. Ambas funcionan al reactivar.
+- `permissions.ts` ganó `esDueno`; `requirePanel`, `panel-context`, agenda y horarios lo usan. `PanelShell` recibe `esDueno: boolean` y ya no compara roles. Los mapeos numéricos de persistencia se conservan.
+- Se agregó alias `@` en `vitest.config.mts` para probar guards y acciones de rutas.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Corrección 7.5 - Registro por invitación y cierre de /panel/nueva`.
+
+**Pruebas:** 22 archivos y **267 pruebas passing**. Nuevas: `tests/admin-guard.test.ts` (3), `tests/panel-guard.test.ts` (3), `tests/registro-invitacion.test.ts` (3), `tests/slug.test.ts` (14), concurrencia de token de dueño en `tests/admin.test.ts`, suspensión en `tests/server.test.ts` y `tests/panel-agenda.test.ts`, y `esDueno` en `tests/permissions.test.ts`. Se eliminó `tests/barberia.test.ts` junto con la función retirada.
+
+**Verificación:** `pnpm typecheck`, `pnpm lint`, `pnpm test --run` (22 archivos, 267 pruebas) y `pnpm build` sin errores. El build ya no incluye `/panel/nueva` y deja `/panel` y `/registro` entre las rutas parcialmente prerenderizadas/estáticas. `git grep -n "panel/nueva" -- src tests` sin resultados; `git grep -n "signUp" -- src` solo en `src/app/invitacion/[token]/actions.ts`.
+
+**Commit(s):** `0151256`.
+
+**Pendientes o deuda:** el alta de admins sigue por CLI; no hay UI de filtros/paginación de auditoría. El render autenticado real de `/admin` y la pantalla neutral de `/panel` no se ejercitaron con una sesión real desde el CLI; quedan cubiertos por pruebas con mocks y por el build.
