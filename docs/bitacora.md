@@ -370,6 +370,6 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 
 **Pruebas:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (19 archivos, 261 pruebas) y `pnpm build` sin errores. En `pnpm dev`, `/admin`, `/panel`, `/login`, `/registro` y `/invitacion/abc` respondieron sin el error de `Date.now()` ni en la terminal ni en `.next/dev/logs/next-development.log`. El build deja `/admin`, `/invitacion/[token]` y `/panel/nueva` como rutas parcialmente prerenderizadas. `/admin` sin sesión redirige a `/login?next=/admin`; la redirección se registra como `NEXT_REDIRECT`, no como error de prerender.
 
-**Commit(s):** pendiente.
+**Commit(s):** `c9ed17b`.
 
 **Pendientes o deuda:** el render autenticado de `/admin` con la cuenta admin real no se pudo ejercitar desde el CLI (no hay credenciales/sesión disponibles); la verificación fue con build y peticiones HTTP sin sesión. `/panel/agenda` sigue con `instant = false` y lectura directa de sesión/fecha; si reproduce el mismo error con sesión, aplicar el patrón de `connection()`.
