@@ -1,5 +1,5 @@
-import { ShellSkeleton } from "@/app/_components/shell-skeleton";
+import { AgendaSkeleton } from "../_components/skeletons";
 
 export default function Loading() {
-  return <ShellSkeleton filas={2} />;
+  return <AgendaSkeleton />;
 }

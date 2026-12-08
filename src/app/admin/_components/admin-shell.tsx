@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { MobileMore } from "@/app/_components/mobile-more";
 import { NavLink } from "@/app/_components/nav-link";
+import { NavigationFeedback } from "@/app/_components/navigation-feedback";
 import { UserMenu } from "@/app/_components/user-menu";
 
 import { cerrarSesionAction } from "@/app/panel/actions";
@@ -62,7 +63,8 @@ export function AdminShell({
   const panelHref = tienePanel ? "/panel" : undefined;
 
   return (
-    <div className="panel-theme min-h-dvh w-full overflow-x-hidden bg-background text-foreground md:flex">
+    <NavigationFeedback>
+      <div className="panel-theme min-h-dvh w-full overflow-x-hidden bg-background text-foreground md:flex">
       <aside className="hidden border-r border-border md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-4 md:overflow-y-auto md:px-4 md:py-6">
         <div className="flex items-center gap-3 px-2">
           <Emblema />
@@ -139,7 +141,9 @@ export function AdminShell({
         </header>
 
         <main className="w-full flex-1 px-4 pt-4 pb-28 md:px-8 md:py-8">
-          <div className="mx-auto w-full max-w-5xl space-y-6">{children}</div>
+          <div className="stagger mx-auto w-full max-w-5xl space-y-6">
+            {children}
+          </div>
         </main>
       </div>
 
@@ -182,6 +186,7 @@ export function AdminShell({
           </li>
         </ul>
       </nav>
-    </div>
+      </div>
+    </NavigationFeedback>
   );
 }

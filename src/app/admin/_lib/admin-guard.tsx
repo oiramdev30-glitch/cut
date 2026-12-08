@@ -1,12 +1,18 @@
 import type { ReactNode } from "react";
 
+import { AdminShell } from "../_components/admin-shell";
 import { requireAdmin } from "./require-admin";
 
 /**
- * Verifica la sesión de administrador dentro de un componente async que vive
- * bajo un `<Suspense>` del layout. No lee nada dinámico fuera de él.
+ * Verifica la sesión de administrador y monta el cascarón persistente dentro
+ * del `<Suspense>` del layout. Las páginas quedan como contenido.
  */
 export async function AdminGuard({ children }: { children: ReactNode }) {
-  await requireAdmin();
-  return children;
+  const { usuario, tienePanel } = await requireAdmin();
+
+  return (
+    <AdminShell usuarioEmail={usuario.email} tienePanel={tienePanel}>
+      {children}
+    </AdminShell>
+  );
 }

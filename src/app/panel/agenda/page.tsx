@@ -1,9 +1,11 @@
+import { CalendarOff } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,7 +22,7 @@ import {
 import { hrefAgenda, type AgendaVista } from "@/lib/navigation";
 import { addDaysToDateString, utcToLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { esBarbero, esDueno, puede } from "@/server/permissions";
+import { esBarbero, puede } from "@/server/permissions";
 import {
   getAgendaDia,
   getAgendaSemana,
@@ -31,7 +33,7 @@ import { getPrimerosPasos } from "@/server/queries/panel";
 import { dateSchema } from "@/server/validation";
 
 import { PanelPageHeader } from "../_components/page-header";
-import { PanelShell } from "../_components/panel-shell";
+import { AgendaSkeleton } from "../_components/skeletons";
 import { requirePanel } from "../_lib/require-panel";
 import { CopyLinkButton } from "../copy-link-button";
 import { AgendaToolbar } from "./agenda-toolbar";
@@ -55,15 +57,6 @@ interface PageProps {
   }>;
 }
 
-function AgendaSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden="true">
-      <div className="h-40 animate-pulse rounded-xl border bg-card" />
-      <div className="h-64 animate-pulse rounded-xl border bg-card" />
-    </div>
-  );
-}
-
 function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -71,7 +64,7 @@ function single(value: string | string[] | undefined): string | undefined {
 async function AgendaContent({ searchParams }: PageProps) {
   await connection();
 
-  const { usuario, barberia, database, context } = await requirePanel();
+  const { barberia, database, context } = await requirePanel();
   const params = await searchParams;
 
   const hoy = utcToLocal(new Date(), barberia.timezone).fecha;
@@ -137,12 +130,7 @@ async function AgendaContent({ searchParams }: PageProps) {
   );
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno={esDueno(context)}
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={usuario.email}
-    >
+    <>
       <PanelPageHeader
         title="Agenda"
         description="Revisa y administra las citas de tu barbería."
@@ -269,7 +257,7 @@ async function AgendaContent({ searchParams }: PageProps) {
           </CardContent>
         </Card>
       ) : null}
-    </PanelShell>
+    </>
   );
 }
 
@@ -352,9 +340,11 @@ async function DiaView({
 
         {agenda.citas.length === 0 ? (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              No hay citas para este día.
-            </p>
+            <EmptyState
+              icon={CalendarOff}
+              title="No hay citas para este día"
+              description="Agenda una cita manual o espera una reserva en línea."
+            />
             {puedeEditar ? (
               <div className="rounded-lg border p-3">
                 <p className="mb-3 text-sm font-medium">Agendar cita manual</p>

@@ -17,7 +17,8 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
 - Panel de administración de plataforma en `/admin`: dashboard con cifras agregadas (activas, pendientes, suspendidas, citas del último mes y por semana), alta de barberías en `/admin/nueva`, invitación del dueño con enlace de un solo uso, suspensión/reactivación y auditoría en línea de tiempo en `/admin/auditoria`. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
-- Panel con layout estático: el cascarón y el guard viven bajo `<Suspense>` con `await connection()`, y la sesión se resuelve una sola vez por petición con `cache()` de React. Ninguna ruta del panel lee `Date.now()`/`new Date()` fuera de un hijo async.
+- Panel y `/admin` con cascarón persistente: `PanelGuard`/`AdminGuard` viven en el layout bajo `<Suspense>` con `await connection()`, resuelven la sesión una sola vez por petición con `cache()` de React y montan `PanelShell`/`AdminShell` alrededor del contenido. Las páginas solo renderizan su contenido y los `loading.tsx` muestran esqueletos con la forma de cada módulo; el cascarón no se repinta al navegar. Ninguna ruta lee `Date.now()`/`new Date()` fuera de un hijo async.
+- Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
@@ -571,3 +572,37 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `0a33b53`.
 
 **Pendientes o deuda:** validar el rediseño en dispositivos reales; el avatar del mockup se sustituyó por el menú de iniciales existente; no hay filtros ni paginación de auditoría; el alta de admins sigue por CLI.
+
+---
+
+## Pulido visual: guía, cascarón persistente, esqueletos y movimiento
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Pulir visualmente el panel y `/admin` sin tocar lógica, permisos ni acciones: crear una guía visual permanente, esqueletos con la forma de cada módulo, navegación con respuesta inmediata, animaciones con `prefers-reduced-motion`, estados vacíos útiles, saludo por hora local de la barbería, medir el rendimiento y documentar cada decisión.
+
+**Qué se hizo y cómo:**
+
+- `docs/guia-visual.md`: principios, tokens de color y tipografía, componentes base, reglas de movimiento (150–300 ms, easing `cubic-bezier(0.22, 1, 0.36, 1)`, sin bloquear interacción, respeto a `prefers-reduced-motion`), reglas de esqueletos y estados vacíos.
+- `AGENTS.md`: se agregó la regla permanente de leer `docs/guia-visual.md` antes de tocar cualquier interfaz; la numeración quedó 1–7.
+- Shell persistente: `PanelGuard` resuelve `requirePanelShell()` y monta `PanelShell` solo cuando hay membresía y barbería; si no, renderiza los hijos sin cascarón para conservar la pantalla neutral de `/panel`. `AdminGuard` resuelve `requireAdmin()` y monta `AdminShell`. Ambos viven en su `layout.tsx` bajo `<Suspense>`. Las páginas del panel y del admin se quedaron solo con contenido; se retiraron imports y variables de usuario/rol que ya no usaban.
+- `requirePanelShell` en `src/app/panel/_lib/require-panel.ts`: datos cacheados con `cache()` (usuario, contexto, barbería y base). `requirePanel` ahora se construye sobre ese resultado y conserva las redirecciones; `/panel` también lo usa para no volver a consultar la barbería que ya cargó el guard.
+- Esqueletos por módulo en `src/app/panel/_components/skeletons.tsx` y `src/app/admin/_components/skeletons.tsx` (`InicioSkeleton`, `AgendaSkeleton`, `ServiciosSkeleton`, `BarberosSkeleton`, `HorariosSkeleton`, `PerfilSkeleton`, `AjustesSkeleton`, `AdminResumenSkeleton`, `AdminAuditoriaSkeleton`, `AdminNuevaSkeleton`). Los 9 `loading.tsx` y los fallbacks de `Suspense` usan el esqueleto de contenido; `ShellSkeleton` queda solo como fallback del layout en la primera carga.
+- `NavigationFeedback` (contexto de `pendingHref`) + `LinkStatusWatcher` (`useLinkStatus` dentro de cada `Link`) + `NavLink` marcan el destino como activo desde el toque y dibujan una barra fina superior. Se mantiene `prefetch`, se ignoran clics con modificadores y el estado se limpia al cambiar de ruta o a los 4 s.
+- Movimiento: `globals.css` define `skeleton`, `stagger`, `bar-grow`, `nav-progress` y animaciones de overlay/diálogo, con un bloque global para `prefers-reduced-motion: reduce`. `Button` agregó `active:scale-95`. Los KPIs de Inicio y el admin usan `AnimatedNumber`; la gráfica del admin usa `bar-grow` con retraso escalonado.
+- `motion@15.0.1` se usa solo en `AnimatedNumber` (componente cliente pequeño). El resto de las animaciones son CSS. El contador es hidratación-segura (`useSyncExternalStore` para saber si ya montó), anima el valor y deja el valor final en `sr-only`; con movimiento reducido muestra el valor final sin animación.
+- Estados vacíos con icono, título, descripción y acción en Inicio, Agenda, Servicios, Barberos, Horarios, Perfil, Admin (barberías) y Auditoría. Se agregó `EmptyState` reutilizable.
+- Saludo y primer nombre se movieron a `src/lib/greeting.ts`, con pruebas de límites de hora y de nombres; el saludo usa la hora local de la barbería (`utcToLocal`).
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Pulido visual - cascarón persistente, esqueletos y movimiento`.
+
+**Pruebas:** 25 archivos y **296 pruebas passing** (6 nuevas en `tests/greeting.test.ts`). `pnpm typecheck` y `pnpm lint` sin salida (0 errores). `pnpm build` compila y deja `/panel`, `/panel/*`, `/admin`, `/admin/auditoria` y `/admin/nueva` como Partial Prerender.
+
+**Medición de rendimiento:**
+
+- JS de cliente en `.next/static/chunks`: antes **26 archivos, 880.7 KB raw / 289.0 KB gzip**; después **28 archivos, 893.9 KB raw / 291.0 KB gzip**. El delta neto es **+13.2 KB raw / +2.0 KB gzip** (Turbopack reempaquetó chunks). El chunk de `motion` mide **75.0 KB raw / 27.7 KB gzip**.
+- TTFB con `pnpm start` y 5 peticiones por ruta, sin sesión: `/` 43.6 ms, `/login` 63.2 ms, `/panel` 16.6 ms, `/panel/agenda` 14.0 ms, `/panel/servicios` 13.7 ms, `/panel/barberos` 14.5 ms, `/panel/horarios` 14.7 ms, `/panel/perfil` 13.7 ms, `/panel/ajustes` 13.4 ms, `/admin` 74.8 ms, `/admin/auditoria` 64.7 ms, `/admin/nueva` 61.7 ms. Las rutas del panel sin sesión redirigen a login; la navegación autenticada entre módulos no se pudo cronometrar desde el CLI porque no hay credenciales de prueba. La persistencia del cascarón se validó por estructura (guard en layout, `children` como contenido, `prefetch` y esqueletos de contenido).
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** validar el pulido en dispositivos reales; medir la navegación autenticada con una sesión real; revisar contraste de estados en agenda; no hay Playwright en el proyecto; el saludo depende de la hora local de la barbería y no del navegador.

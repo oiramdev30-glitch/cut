@@ -9,6 +9,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
+import { PageHeader } from "@/app/_components/page-header";
 import { Button } from "@/components/ui/button";
 import {
   getAdminResumen,
@@ -16,9 +18,9 @@ import {
   type AdminResumen,
 } from "@/server/queries/admin";
 
-import { AdminShell } from "./_components/admin-shell";
 import { CitasSemanaChart } from "./_components/citas-semana-chart";
 import { KpiCard } from "./_components/kpi-card";
+import { AdminResumenSkeleton } from "./_components/skeletons";
 import { requireAdmin } from "./_lib/require-admin";
 import { BarberiaAcciones } from "./barberia-acciones";
 
@@ -37,24 +39,8 @@ const RESUMEN_VACIO: AdminResumen = {
   citasPorSemana: [],
 };
 
-function AdminSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden="true">
-      <div className="h-12 animate-pulse rounded-xl border bg-card" />
-      <div className="grid grid-cols-2 gap-3">
-        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
-        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
-        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
-        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
-      </div>
-      <div className="h-52 animate-pulse rounded-2xl border bg-card" />
-      <div className="h-40 animate-pulse rounded-2xl border bg-card" />
-    </div>
-  );
-}
-
 async function AdminContent() {
-  const { usuario, database, tienePanel } = await requireAdmin();
+  const { usuario, database } = await requireAdmin();
   const [resumen, barberias] = await Promise.all([
     getAdminResumen(usuario.id, database),
     listBarberiasAdmin(usuario.id, database),
@@ -64,13 +50,18 @@ async function AdminContent() {
   const lista = barberias ?? [];
 
   return (
-    <AdminShell usuarioEmail={usuario.email} tienePanel={tienePanel}>
-      <Button asChild className="min-h-12 w-full sm:w-auto">
-        <Link href="/admin/nueva">
-          <Plus aria-hidden="true" />
-          Nueva barbería
-        </Link>
-      </Button>
+    <>
+      <PageHeader
+        title="Barberías"
+        description="Crea barberías y gestiona su acceso."
+      >
+        <Button asChild className="min-h-12 w-full sm:w-auto">
+          <Link href="/admin/nueva">
+            <Plus aria-hidden="true" />
+            Nueva barbería
+          </Link>
+        </Button>
+      </PageHeader>
 
       <section
         aria-label="Métricas globales de la plataforma"
@@ -117,11 +108,19 @@ async function AdminContent() {
         </div>
 
         {lista.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              Aún no hay barberías. Crea la primera para empezar.
-            </p>
-          </div>
+          <EmptyState
+            icon={Store}
+            title="Aún no hay barberías"
+            description="Crea la primera para empezar a operar en la plataforma."
+            action={
+              <Button asChild>
+                <Link href="/admin/nueva">
+                  <Plus aria-hidden="true" />
+                  Crear la primera
+                </Link>
+              </Button>
+            }
+          />
         ) : (
           <div className="space-y-3">
             {lista.map((barberia) => (
@@ -130,13 +129,13 @@ async function AdminContent() {
           </div>
         )}
       </section>
-    </AdminShell>
+    </>
   );
 }
 
 export default function AdminPage() {
   return (
-    <Suspense fallback={<AdminSkeleton />}>
+    <Suspense fallback={<AdminResumenSkeleton />}>
       <AdminContent />
     </Suspense>
   );

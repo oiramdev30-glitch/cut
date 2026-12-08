@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 
+import { AnimatedNumber } from "@/app/_components/animated-number";
 import { cn } from "@/lib/utils";
 
 export type KpiTone = "accent" | "success" | "warning" | "danger";
@@ -36,9 +37,13 @@ export function KpiCard({
         />
       </header>
       <div className="mt-4 space-y-1">
-        <span className="block text-3xl font-bold tracking-tight tabular-nums">
-          {value.toLocaleString("es-MX")}
-        </span>
+        <AnimatedNumber
+          className={cn(
+            "block text-3xl font-bold tracking-tight tabular-nums",
+            tone === "accent" && "text-brand-bright"
+          )}
+          value={value}
+        />
         <span className="block text-[11px] text-muted-foreground">
           {sublabel}
         </span>

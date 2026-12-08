@@ -1,6 +1,8 @@
+import { Users } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
 import {
   Card,
   CardContent,
@@ -16,7 +18,7 @@ import {
 } from "@/server/queries/panel";
 
 import { PanelPageHeader } from "../_components/page-header";
-import { PanelShell } from "../_components/panel-shell";
+import { BarberosSkeleton } from "../_components/skeletons";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { AsignacionForm } from "./asignacion-form";
 import { BarberoAcciones } from "./barbero-acciones";
@@ -28,17 +30,8 @@ export const metadata: Metadata = {
   description: "Administra los barberos de tu barbería.",
 };
 
-function BarberosSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden="true">
-      <div className="h-48 animate-pulse rounded-xl border bg-card" />
-      <div className="h-32 animate-pulse rounded-xl border bg-card" />
-    </div>
-  );
-}
-
 async function BarberosContent() {
-  const { usuario, barberia, database } = await requireDuenoPanel();
+  const { barberia, database } = await requireDuenoPanel();
   const [barberos, servicios, invitaciones] = await Promise.all([
     listBarberosPanel(barberia.id, database),
     listServiciosPanel(barberia.id, database),
@@ -74,12 +67,7 @@ async function BarberosContent() {
   );
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={usuario.email}
-    >
+    <>
       <PanelPageHeader
         title="Barberos"
         description="Administra tu equipo, sus servicios y sus accesos."
@@ -107,9 +95,11 @@ async function BarberosContent() {
         </CardHeader>
         <CardContent className="space-y-4">
           {activos.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Aún no tienes barberos.
-            </p>
+            <EmptyState
+              icon={Users}
+              title="Aún no tienes barberos"
+              description="Agrega a tu equipo con el formulario de arriba para asignar servicios y horarios."
+            />
           ) : (
             activos.map((barbero) => (
               <div key={barbero.id} className="rounded-lg border p-4">
@@ -199,7 +189,7 @@ async function BarberosContent() {
           )}
         </CardContent>
       </Card>
-    </PanelShell>
+    </>
   );
 }
 

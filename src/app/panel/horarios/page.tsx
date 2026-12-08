@@ -1,7 +1,9 @@
+import { Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,14 +14,11 @@ import {
 } from "@/components/ui/card";
 import { resolverParametrosBarbero } from "@/lib/availability";
 import type { Intervalo } from "@/lib/schedule";
-import {
-  esBarbero as esBarberoContexto,
-  esDueno,
-} from "@/server/permissions";
+import { esBarbero as esBarberoContexto } from "@/server/permissions";
 import { listBarberosPanel, listHorariosBarberia } from "@/server/queries/panel";
 
 import { PanelPageHeader } from "../_components/page-header";
-import { PanelShell } from "../_components/panel-shell";
+import { HorariosSkeleton } from "../_components/skeletons";
 import { requirePanel } from "../_lib/require-panel";
 import { HorarioEditor } from "./horario-editor";
 
@@ -42,17 +41,8 @@ function semanaVacia(): Semana {
   return semana;
 }
 
-function HorariosSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden="true">
-      <div className="h-24 animate-pulse rounded-xl border bg-card" />
-      <div className="h-96 animate-pulse rounded-xl border bg-card" />
-    </div>
-  );
-}
-
 async function HorariosContent({ searchParams }: PageProps) {
-  const { usuario, barberia, database, context } = await requirePanel();
+  const { barberia, database, context } = await requirePanel();
   const esBarberoActual = esBarberoContexto(context);
   const [barberos, horarios] = await Promise.all([
     listBarberosPanel(barberia.id, database),
@@ -99,35 +89,29 @@ async function HorariosContent({ searchParams }: PageProps) {
   }
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno={esDueno(context)}
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={usuario.email}
-    >
+    <>
       <PanelPageHeader
         title="Horarios"
         description="Define los días y horas de atención de cada barbero."
       />
 
       {barberosDisponibles.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Sin barberos</CardTitle>
-            <CardDescription>
-              {esBarberoActual
-                ? "Tu usuario todavía no está vinculado a un barbero."
-                : "Agrega al menos un barbero para configurar horarios."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {esBarberoActual ? null : (
+        <EmptyState
+          icon={Users}
+          title="Sin barberos"
+          description={
+            esBarberoActual
+              ? "Tu usuario todavía no está vinculado a un barbero."
+              : "Agrega al menos un barbero para configurar horarios."
+          }
+          action={
+            esBarberoActual ? undefined : (
               <Button asChild>
                 <Link href="/panel/barberos">Ir a barberos</Link>
               </Button>
-            )}
-          </CardContent>
-        </Card>
+            )
+          }
+        />
       ) : (
         <>
           <Card>
@@ -185,7 +169,7 @@ async function HorariosContent({ searchParams }: PageProps) {
           ) : null}
         </>
       )}
-    </PanelShell>
+    </>
   );
 }
 

@@ -23,6 +23,13 @@ export interface PanelData {
   database: Database;
 }
 
+export interface PanelShellData {
+  usuario: UsuarioSesion;
+  context: SessionContext | null;
+  barberia: Barberia | null;
+  database: Database;
+}
+
 /**
  * Comprueba solo que haya sesión. La usa el guard del layout para que el
  * cascarón sea estático y la lectura de sesión ocurra dentro de `<Suspense>`.
@@ -39,35 +46,47 @@ export const requirePanelSession = cache(async (): Promise<UsuarioSesion> => {
 });
 
 /**
- * Resuelve sesión, membresía, rol y barbería en el servidor. Se cachea por
- * petición para que el layout y las páginas no dupliquen la lectura de sesión.
+ * Datos del cascarón: sesión, membresía y barbería. No redirige cuando falta
+ * membresía o barbería para que `/panel` pueda mostrar la pantalla neutral.
  */
-export const requirePanel = cache(async (): Promise<PanelData> => {
-  await connection();
-
+export const requirePanelShell = cache(async (): Promise<PanelShellData> => {
+  const usuario = await requirePanelSession();
   const database = getDatabase();
   const context = await getSessionContext();
 
   if (!context) {
-    const usuario = await requirePanelSession();
+    return { usuario, context: null, barberia: null, database };
+  }
 
-    if (await esAdminPlataforma(usuario.id, database)) {
+  const barberia = await getPanelBarberia(context, database);
+
+  return { usuario, context, barberia, database };
+});
+
+/**
+ * Resuelve sesión, membresía, rol y barbería en el servidor. Se cachea por
+ * petición para que el layout y las páginas no dupliquen la lectura de sesión.
+ */
+export const requirePanel = cache(async (): Promise<PanelData> => {
+  const data = await requirePanelShell();
+
+  if (!data.context) {
+    if (await esAdminPlataforma(data.usuario.id, data.database)) {
       redirect("/admin");
     }
 
     redirect("/panel");
   }
 
-  const barberia = await getPanelBarberia(context, database);
-  if (!barberia) {
+  if (!data.barberia) {
     redirect("/panel");
   }
 
   return {
-    context,
-    usuario: context.usuario,
-    barberia,
-    database,
+    context: data.context,
+    usuario: data.usuario,
+    barberia: data.barberia,
+    database: data.database,
   };
 });
 

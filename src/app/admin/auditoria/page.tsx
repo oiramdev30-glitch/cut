@@ -10,9 +10,11 @@ import {
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
+import { PageHeader } from "@/app/_components/page-header";
 import { listAuditoriaAdmin } from "@/server/queries/admin";
 
-import { AdminShell } from "../_components/admin-shell";
+import { AdminAuditoriaSkeleton } from "../_components/skeletons";
 import { requireAdmin } from "../_lib/require-admin";
 
 export const metadata: Metadata = {
@@ -72,42 +74,28 @@ function formatFecha(iso: string): string {
   });
 }
 
-function AuditoriaSkeleton() {
-  return (
-    <div className="space-y-3" aria-hidden="true">
-      <div className="h-6 w-40 animate-pulse rounded bg-muted" />
-      {Array.from({ length: 4 }, (_, index) => (
-        <div
-          key={index}
-          className="h-20 animate-pulse rounded-2xl border bg-card"
-        />
-      ))}
-    </div>
-  );
-}
-
 async function AuditoriaContent() {
-  const { usuario, database, tienePanel } = await requireAdmin();
+  const { usuario, database } = await requireAdmin();
   const auditoria = await listAuditoriaAdmin(usuario.id, database);
 
   return (
-    <AdminShell
-      usuarioEmail={usuario.email}
-      tienePanel={tienePanel}
-      title="Auditoría"
-      subtitle="Administración de plataforma"
-    >
+    <>
+      <PageHeader
+        title="Auditoría"
+        description="Registro de acciones de administración de la plataforma."
+      />
+
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">Actividad reciente</h2>
         <span className="text-sm text-muted-foreground">Últimos eventos</span>
       </div>
 
       {!auditoria || auditoria.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Todavía no hay movimientos.
-          </p>
-        </div>
+        <EmptyState
+          icon={ShieldCheck}
+          title="Todavía no hay movimientos"
+          description="Las acciones de administración aparecerán aquí."
+        />
       ) : (
         <ol className="space-y-3">
           {auditoria.map((item) => {
@@ -148,13 +136,13 @@ async function AuditoriaContent() {
           })}
         </ol>
       )}
-    </AdminShell>
+    </>
   );
 }
 
 export default function AuditoriaPage() {
   return (
-    <Suspense fallback={<AuditoriaSkeleton />}>
+    <Suspense fallback={<AdminAuditoriaSkeleton />}>
       <AuditoriaContent />
     </Suspense>
   );

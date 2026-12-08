@@ -1,5 +1,5 @@
-import { ShellSkeleton } from "@/app/_components/shell-skeleton";
+import { AdminNuevaSkeleton } from "../_components/skeletons";
 
 export default function Loading() {
-  return <ShellSkeleton filas={3} />;
+  return <AdminNuevaSkeleton />;
 }

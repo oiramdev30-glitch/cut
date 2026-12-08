@@ -2,6 +2,7 @@ import {
   Banknote,
   CalendarCheck,
   CalendarDays,
+  CalendarPlus,
   ChevronRight,
   Circle,
   CircleCheck,
@@ -10,30 +11,29 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AnimatedNumber } from "@/app/_components/animated-number";
+import { EmptyState } from "@/app/_components/empty-state";
 import { Button } from "@/components/ui/button";
 import { formatFechaLabel } from "@/lib/agenda";
 import { citaEstadoLabel } from "@/lib/cita-status";
 import { formatMxn } from "@/lib/format";
+import { primerNombre, saludo } from "@/lib/greeting";
 import { hrefAgenda } from "@/lib/navigation";
 import { utcToLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { esAdminPlataforma } from "@/server/admin";
-import { getDatabase } from "@/server/db";
-import { getPanelBarberia } from "@/server/panel";
+import type { Database } from "@/server/db";
 import { esBarbero, esDueno, puede } from "@/server/permissions";
+import type { Barberia } from "@/server/queries/barberias";
 import { getInicioResumen } from "@/server/queries/dashboard";
 import { listBarberos, listServicios } from "@/server/queries/catalog";
 import { getPrimerosPasos } from "@/server/queries/panel";
-import {
-  getSessionContext,
-  getSessionUser,
-  type SessionContext,
-} from "@/server/session";
+import type { SessionContext } from "@/server/session";
 
-import { PanelShell } from "./_components/panel-shell";
+import { InicioSkeleton } from "./_components/skeletons";
+import { requirePanelShell } from "./_lib/require-panel";
 import { cerrarSesionAction } from "./actions";
 import { CopyLinkButton } from "./copy-link-button";
 import { NuevaCitaDialog } from "./agenda/nueva-cita-dialog";
@@ -42,26 +42,6 @@ export const metadata: Metadata = {
   title: "Inicio",
   description: "Resumen de tu barbería.",
 };
-
-const HORARIOS = { manana: 12, tarde: 19, noche: 24 } as const;
-
-function saludo(hora: string): string {
-  const horaNumero = Number.parseInt(hora.slice(0, 2), 10);
-  if (Number.isNaN(horaNumero)) {
-    return "Buen día";
-  }
-  if (horaNumero < HORARIOS.manana) {
-    return "Buen día";
-  }
-  if (horaNumero < HORARIOS.tarde) {
-    return "Buenas tardes";
-  }
-  return "Buenas noches";
-}
-
-function primerNombre(nombre: string): string {
-  return nombre.trim().split(/\s+/)[0] ?? nombre;
-}
 
 interface EstadoEstilo {
   etiqueta: string;
@@ -120,35 +100,17 @@ function SinBarberia() {
   );
 }
 
-function InicioSkeleton() {
-  return (
-    <div className="panel-theme min-h-dvh bg-background px-4 py-8 text-foreground">
-      <div className="mx-auto w-full max-w-3xl space-y-4">
-        <div className="h-16 animate-pulse rounded-xl bg-muted" />
-        <div className="grid grid-cols-2 gap-4">
-          <div className="h-28 animate-pulse rounded-2xl bg-card" />
-          <div className="h-28 animate-pulse rounded-2xl bg-card" />
-          <div className="h-28 animate-pulse rounded-2xl bg-card" />
-          <div className="h-28 animate-pulse rounded-2xl bg-card" />
-        </div>
-        <div className="h-40 animate-pulse rounded-2xl bg-card" />
-      </div>
-    </div>
-  );
-}
-
 interface InicioContenidoProps {
   context: SessionContext;
+  barberia: Barberia;
+  database: Database;
 }
 
-async function InicioContenido({ context }: InicioContenidoProps) {
-  const database = getDatabase();
-  const barberia = await getPanelBarberia(context, database);
-
-  if (!barberia) {
-    return <SinBarberia />;
-  }
-
+async function InicioContenido({
+  context,
+  barberia,
+  database,
+}: InicioContenidoProps) {
   const ahora = new Date();
   const esDuenoActual = esDueno(context);
   const esBarberoActual = esBarbero(context);
@@ -158,17 +120,10 @@ async function InicioContenido({ context }: InicioContenidoProps) {
 
   if (esBarberoActual && !context.barberoId) {
     return (
-      <PanelShell
-        slug={barberia.slug}
-        esDueno={esDuenoActual}
-        barberiaNombre={barberia.nombre}
-        usuarioEmail={context.usuario.email}
-      >
-        <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          Tu usuario todavía no está vinculado a un barbero. Pide al dueño que
-          complete tu acceso para ver tu resumen.
-        </div>
-      </PanelShell>
+      <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+        Tu usuario todavía no está vinculado a un barbero. Pide al dueño que
+        complete tu acceso para ver tu resumen.
+      </div>
     );
   }
 
@@ -223,12 +178,7 @@ async function InicioContenido({ context }: InicioContenidoProps) {
   const mostrarPasos = esDuenoActual && pasos !== null && !pasos.completo;
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno={esDuenoActual}
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={context.usuario.email}
-    >
+    <>
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <p className="text-[13px] text-muted-foreground">
@@ -280,11 +230,12 @@ async function InicioContenido({ context }: InicioContenidoProps) {
             />
           </header>
           <div className="space-y-1">
-            <p className="text-3xl font-bold tracking-tight tabular-nums">
-              {resumen.citasHoy}
-            </p>
+            <AnimatedNumber
+              className="block text-3xl font-bold tracking-tight text-brand-bright tabular-nums"
+              value={resumen.citasHoy}
+            />
             <p className="text-[11px] text-muted-foreground tabular-nums">
-              {resumen.completadasHoy} completadas
+              <AnimatedNumber value={resumen.completadasHoy} /> completadas
             </p>
           </div>
         </article>
@@ -298,9 +249,11 @@ async function InicioContenido({ context }: InicioContenidoProps) {
             />
           </header>
           <div className="space-y-1">
-            <p className="text-3xl font-bold tracking-tight text-brand-bright tabular-nums">
-              {formatMxn(resumen.ingresosHoyCentavos)}
-            </p>
+            <AnimatedNumber
+              className="block text-3xl font-bold tracking-tight text-brand-bright tabular-nums"
+              value={resumen.ingresosHoyCentavos}
+              format={formatMxn}
+            />
             <p className="text-[11px] text-muted-foreground">
               Estimado MXN
             </p>
@@ -348,9 +301,10 @@ async function InicioContenido({ context }: InicioContenidoProps) {
             />
           </header>
           <div className="space-y-1">
-            <p className="text-3xl font-bold tracking-tight tabular-nums">
-              {resumen.citasSemana}
-            </p>
+            <AnimatedNumber
+              className="block text-3xl font-bold tracking-tight tabular-nums"
+              value={resumen.citasSemana}
+            />
             <p className="text-[11px] text-muted-foreground">Citas totales</p>
           </div>
         </article>
@@ -441,9 +395,37 @@ async function InicioContenido({ context }: InicioContenidoProps) {
         </div>
 
         {resumen.proximas.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-            No hay citas próximas.
-          </div>
+          <EmptyState
+            icon={CalendarPlus}
+            title="No hay citas próximas"
+            description="Cuando alguien reserve o agendes una cita, aparecerá aquí."
+            action={
+              puedeAgendar ? (
+                <NuevaCitaDialog
+                  barberos={barberos.map((barbero) => ({
+                    id: barbero.id,
+                    nombre: barbero.nombre,
+                  }))}
+                  servicios={servicios.map((servicio) => ({
+                    id: servicio.id,
+                    nombre: servicio.nombre,
+                  }))}
+                  fecha={resumen.fechaHoy}
+                  barberoInicial={barberoId}
+                  triggerLabel="Nueva cita"
+                  triggerVariant="outline"
+                  triggerSize="sm"
+                  triggerIcono
+                />
+              ) : (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={hrefAgenda(resumen.fechaHoy, "dia", barberoId)}>
+                    Ver agenda
+                  </Link>
+                </Button>
+              )
+            }
+          />
         ) : (
           <ul className="space-y-2">
             {resumen.proximas.map((cita) => {
@@ -509,27 +491,31 @@ async function InicioContenido({ context }: InicioContenidoProps) {
           </ul>
         )}
       </section>
-    </PanelShell>
+    </>
   );
 }
 
 async function InicioContent() {
-  await connection();
+  const { usuario, context, barberia, database } = await requirePanelShell();
 
-  const usuario = await getSessionUser();
-  if (!usuario) {
-    redirect("/login?next=/panel");
-  }
-
-  const context = await getSessionContext();
   if (!context) {
-    if (await esAdminPlataforma(usuario.id, getDatabase())) {
+    if (await esAdminPlataforma(usuario.id, database)) {
       redirect("/admin");
     }
     return <SinBarberia />;
   }
 
-  return <InicioContenido context={context} />;
+  if (!barberia) {
+    return <SinBarberia />;
+  }
+
+  return (
+    <InicioContenido
+      context={context}
+      barberia={barberia}
+      database={database}
+    />
+  );
 }
 
 export default function PanelPage() {

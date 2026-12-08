@@ -1,7 +1,8 @@
-import { Clock } from "lucide-react";
+import { Clock, Scissors } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
 import {
   Card,
   CardContent,
@@ -13,7 +14,7 @@ import { formatMxn } from "@/lib/format";
 import { listServiciosPanel } from "@/server/queries/panel";
 
 import { PanelPageHeader } from "../_components/page-header";
-import { PanelShell } from "../_components/panel-shell";
+import { ServiciosSkeleton } from "../_components/skeletons";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { ServicioAcciones } from "./servicio-acciones";
 import { ServicioForm } from "./servicio-form";
@@ -23,28 +24,14 @@ export const metadata: Metadata = {
   description: "Administra los servicios de tu barbería.",
 };
 
-function ServiciosSkeleton() {
-  return (
-    <div className="space-y-4" aria-hidden="true">
-      <div className="h-56 animate-pulse rounded-xl border bg-card" />
-      <div className="h-32 animate-pulse rounded-xl border bg-card" />
-    </div>
-  );
-}
-
 async function ServiciosContent() {
-  const { usuario, barberia, database } = await requireDuenoPanel();
+  const { barberia, database } = await requireDuenoPanel();
   const servicios = await listServiciosPanel(barberia.id, database);
   const activos = servicios.filter((servicio) => !servicio.archivedAt);
   const archivados = servicios.filter((servicio) => servicio.archivedAt);
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={usuario.email}
-    >
+    <>
       <PanelPageHeader
         title="Servicios"
         description="Administra el catálogo y los precios de tu barbería."
@@ -73,9 +60,11 @@ async function ServiciosContent() {
         </CardHeader>
         <CardContent className="space-y-4">
           {activos.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Aún no tienes servicios. Agrega el primero arriba.
-            </p>
+            <EmptyState
+              icon={Scissors}
+              title="Aún no tienes servicios"
+              description="Agrega el primero en el formulario de arriba para que tus clientes puedan reservar."
+            />
           ) : (
             activos.map((servicio) => (
               <div
@@ -162,7 +151,7 @@ async function ServiciosContent() {
           )}
         </CardContent>
       </Card>
-    </PanelShell>
+    </>
   );
 }
 

@@ -50,11 +50,12 @@ export function CitasSemanaChart({ semanas }: CitasSemanaChartProps) {
                     <div
                       className={
                         esActual
-                          ? "w-full max-w-9 rounded-t-md bg-brand"
-                          : "w-full max-w-9 rounded-t-md border border-brand-bright/40 bg-brand-muted"
+                          ? "bar-grow w-full max-w-9 rounded-t-md bg-brand"
+                          : "bar-grow w-full max-w-9 rounded-t-md border border-brand-bright/40 bg-brand-muted"
                       }
                       style={{
                         height: `${semana.total > 0 ? Math.max(altura, 6) : 0}%`,
+                        animationDelay: `${indice * 70}ms`,
                       }}
                     />
                   </div>

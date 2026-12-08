@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card";
 
 import { PanelPageHeader } from "../_components/page-header";
-import { PanelShell } from "../_components/panel-shell";
+import { AjustesSkeleton } from "../_components/skeletons";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { AjustesForm } from "./ajustes-form";
 
@@ -19,22 +19,11 @@ export const metadata: Metadata = {
   description: "Configura los ajustes generales de tu barbería.",
 };
 
-function AjustesSkeleton() {
-  return (
-    <div className="h-96 animate-pulse rounded-xl border bg-card" aria-hidden="true" />
-  );
-}
-
 async function AjustesContent() {
-  const { usuario, barberia } = await requireDuenoPanel();
+  const { barberia } = await requireDuenoPanel();
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={usuario.email}
-    >
+    <>
       <PanelPageHeader
         title="Ajustes"
         description="Configura los datos generales y las reglas de reserva."
@@ -51,7 +40,7 @@ async function AjustesContent() {
           <AjustesForm barberia={barberia} />
         </CardContent>
       </Card>
-    </PanelShell>
+    </>
   );
 }
 

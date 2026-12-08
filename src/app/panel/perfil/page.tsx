@@ -1,6 +1,8 @@
+import { User } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/app/_components/empty-state";
 import {
   Card,
   CardContent,
@@ -8,11 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { esDueno } from "@/server/permissions";
 import { getBarberoById } from "@/server/queries/catalog";
 
 import { PanelPageHeader } from "../_components/page-header";
-import { PanelShell } from "../_components/panel-shell";
+import { PerfilSkeleton } from "../_components/skeletons";
 import { requirePanel } from "../_lib/require-panel";
 import { PerfilForm } from "./perfil-form";
 
@@ -21,25 +22,14 @@ export const metadata: Metadata = {
   description: "Edita tu nombre como barbero.",
 };
 
-function PerfilSkeleton() {
-  return (
-    <div className="h-64 animate-pulse rounded-xl border bg-card" aria-hidden="true" />
-  );
-}
-
 async function PerfilContent() {
-  const { usuario, barberia, database, context } = await requirePanel();
+  const { barberia, database, context } = await requirePanel();
   const barbero = context.barberoId
     ? await getBarberoById(barberia.id, context.barberoId, database)
     : null;
 
   return (
-    <PanelShell
-      slug={barberia.slug}
-      esDueno={esDueno(context)}
-      barberiaNombre={barberia.nombre}
-      usuarioEmail={usuario.email}
-    >
+    <>
       <PanelPageHeader
         title="Mi perfil"
         description="Así te ven tus clientes en la página pública y en la agenda."
@@ -56,13 +46,15 @@ async function PerfilContent() {
           {barbero ? (
             <PerfilForm nombre={barbero.nombre} />
           ) : (
-            <p className="text-sm text-muted-foreground">
-              Tu usuario todavía no está vinculado a un barbero.
-            </p>
+            <EmptyState
+              icon={User}
+              title="Sin barbero vinculado"
+              description="Tu usuario todavía no está vinculado a un barbero."
+            />
           )}
         </CardContent>
       </Card>
-    </PanelShell>
+    </>
   );
 }
 

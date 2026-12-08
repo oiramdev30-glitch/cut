@@ -568,3 +568,33 @@
 - `/admin/nueva` reutiliza `crearBarberiaAdminAction` y `AdminCrearFormState`; no cambia validaciones ni permisos. La vista previa de la URL es relativa (`/slug`) para no inventar un dominio. El estado de éxito vive en el mismo componente porque el token solo existe una vez en la respuesta de la acción.
 - `/admin/auditoria` conserva `listAuditoriaAdmin` y solo cambia la presentación a línea de tiempo. No se muestran filtros ni paginación porque no existen en la consulta.
 - Sin datos ficticios: se omitieron los textos y cifras del mockup (nombres, dominios, "24 activas", "30 en total", "Sem 46", avatar de ejemplo). Se usan cifras reales o estados vacíos.
+
+## Pulido visual - cascarón persistente, esqueletos y movimiento
+
+### Cascarón en el layout
+- `PanelGuard` y `AdminGuard` viven en `src/app/panel/layout.tsx` y `src/app/admin/layout.tsx` dentro de `<Suspense>`, y montan `PanelShell`/`AdminShell` alrededor de `children`. Las páginas solo devuelven contenido. Esto corrige el problema de que cada `loading.tsx` pintaba un `ShellSkeleton` completo y el cascarón se repintaba al cambiar de módulo.
+- `requirePanelShell()` se envuelve en `cache()` y resuelve usuario, contexto, barbería y base una sola vez por petición. No redirige cuando falta membresía o barbería; el guard devuelve `children` sin shell para conservar la pantalla neutral de `/panel`. `requirePanel()` se construye sobre él y conserva las redirecciones existentes (login, admin de plataforma, pantalla neutral y rol no dueño).
+- `/panel` también usa `requirePanelShell()`, así reutiliza la barbería que ya cargó el guard en lugar de consultarla de nuevo. `AdminGuard` conserva `requireAdmin()` con `notFound()` y la redirección de administradores de plataforma.
+- Los `loading.tsx` por módulo dejaron de renderizar `ShellSkeleton`: ahora renderizan el esqueleto de contenido (`InicioSkeleton`, `AgendaSkeleton`, etc.). `ShellSkeleton` queda solo como fallback del layout en la primera carga. La cabecera, la barra lateral y la barra inferior no se repintan al navegar.
+- `PanelShell` y `AdminShell` envuelven el contenido en `NavigationFeedback`. El `stagger` vive en el contenedor de contenido, por lo que los hijos nuevos se animan sin volver a montar el cascarón.
+
+### Navegación inmediata
+- `NavigationFeedback` guarda un `pendingHref` en contexto y dibuja una barra fina `nav-progress` en la parte superior. `NavLink` marca el enlace como activo desde el clic; `LinkStatusWatcher`, hijo del `Link`, usa `useLinkStatus()` para confirmar la navegación pendiente. Se mantiene `prefetch` y se ignoran clics con `meta/ctrl/shift/alt` o botón distinto de 0.
+- El estado pendiente se limpia al cambiar `pathname` o tras 4 s como red de seguridad. No se agregó estado global ni se tocó la resolución de sesión.
+
+### Esqueletos y estados vacíos
+- Cada esqueleto imita la forma de su pantalla (KPIs 2×2, cabecera, formularios, listas y filas). `Skeleton` centraliza el shimmer con `aria-hidden`; el bloque `prefers-reduced-motion` apaga el shimmer.
+- `EmptyState` centraliza icono en círculo `bg-brand-muted text-brand-bright`, título, descripción y acción opcional. Se usa en Inicio, Agenda, Servicios, Barberos, Horarios, Perfil, Admin y Auditoría; no muestra cifras ficticias.
+
+### Movimiento y dependencia `motion`
+- Se usa CSS para lo simple: `stagger` (fade + 8 px, 40 ms entre hijos), `bar-grow` para la gráfica, `nav-progress`, overlay/diálogo y `active:scale-95` en botones. Todo respeta `prefers-reduced-motion: reduce`.
+- `motion@15.0.1` se agregó solo para `AnimatedNumber`, porque animar un número con `requestAnimationFrame` propio duplicaría lógica, easing y limpieza de suscripciones. El componente es cliente, pequeño y aislado; el resto de la interfaz no importa `motion`.
+- `AnimatedNumber` usa `useReducedMotion` y un `useSyncExternalStore` para saber cuándo ya montó. Así el primer render de servidor y cliente coincide (0), no hay parpadeo del valor final y luego 0, y con movimiento reducido se muestra el valor final sin animar. El valor final queda en `sr-only` para lectores de pantalla.
+- El saludo y el primer nombre se movieron a `src/lib/greeting.ts` (función pura) y usan la hora local de la barbería vía `utcToLocal`; no usan la zona del navegador.
+
+### Rendimiento medido
+- JS de cliente (`.next/static/chunks`): antes de este cambio **26 archivos, 880.7 KB raw / 289.0 KB gzip**; después **28 archivos, 893.9 KB raw / 291.0 KB gzip**. Delta neto **+13.2 KB raw / +2.0 KB gzip**, porque Turbopack reempaquetó chunks. El chunk que contiene `motion` pesa **75.0 KB raw / 27.7 KB gzip** y solo se carga en las pantallas que usan `AnimatedNumber`.
+- TTFB con `pnpm start`, 5 peticiones por ruta, sin sesión: `/` 43.6 ms, `/login` 63.2 ms, `/panel` 16.6 ms, `/panel/agenda` 14.0 ms, `/panel/servicios` 13.7 ms, `/panel/barberos` 14.5 ms, `/panel/horarios` 14.7 ms, `/panel/perfil` 13.7 ms, `/panel/ajustes` 13.4 ms, `/admin` 74.8 ms, `/admin/auditoria` 64.7 ms, `/admin/nueva` 61.7 ms. Las rutas del panel sin sesión redirigen a login; la navegación autenticada entre módulos no se pudo cronometrar desde el CLI por falta de credenciales de prueba. La mejora estructural se apoya en el cascarón persistente, `prefetch` y los esqueletos de contenido.
+
+### Alcance
+- No se cambió lógica de negocio, permisos ni Server Actions. Los cambios son de presentación, carga y navegación; las pruebas existentes siguen pasando y se agregaron pruebas puras de `greeting`.
