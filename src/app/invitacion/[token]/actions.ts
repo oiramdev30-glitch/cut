@@ -83,10 +83,29 @@ export async function registrarInvitacionAction(
   });
 
   if (error) {
-    return {
-      error:
-        "No pudimos crear la cuenta. Revisa los datos e inténtalo de nuevo.",
-    };
+    console.error("No se pudo crear la cuenta con Supabase.", {
+      code: error.code,
+      status: error.status,
+      message: error.message,
+    });
+
+    switch (error.code) {
+      case "weak_password":
+        return { error: "La contraseña no cumple los requisitos" };
+      case "over_email_send_rate_limit":
+        return { error: "Intenta de nuevo en unos minutos" };
+      case "user_already_exists":
+      case "email_exists":
+        return {
+          error:
+            "Si ya tienes cuenta, inicia sesión desde la invitación",
+        };
+      default:
+        return {
+          error:
+            "No pudimos crear la cuenta. Revisa los datos e inténtalo de nuevo.",
+        };
+    }
   }
 
   if (data.session) {

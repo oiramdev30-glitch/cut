@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { invitaciones, usuarios } from "../src/db/schema";
 import { hashToken } from "../src/server/tokens";
@@ -32,6 +40,17 @@ function formulario(email: string, password: string): FormData {
   return formData;
 }
 
+async function crearInvitacionValida(): Promise<void> {
+  await db.insert(invitaciones).values({
+    barberiaId: BARBERIA_A,
+    barberoId: BARBERO_A1,
+    rol: "dueno",
+    creadaPor: CREADA_POR,
+    tokenHash: hashToken(TOKEN_VALIDO),
+    expiraAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  });
+}
+
 beforeEach(async () => {
   await truncateAll();
   await seedServerFixtures();
@@ -40,6 +59,10 @@ beforeEach(async () => {
     .values({ id: CREADA_POR, email: "admin@example.com", nombre: "Admin" });
   signUp.mockReset();
   signUp.mockResolvedValue({ data: { session: null }, error: null });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 afterAll(async () => {
@@ -79,14 +102,7 @@ describe("registro desde invitación", () => {
   });
 
   it("crea la cuenta solo con un token de invitación válido", async () => {
-    await db.insert(invitaciones).values({
-      barberiaId: BARBERIA_A,
-      barberoId: BARBERO_A1,
-      rol: "dueno",
-      creadaPor: CREADA_POR,
-      tokenHash: hashToken(TOKEN_VALIDO),
-      expiraAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    });
+    await crearInvitacionValida();
 
     const result = await registrarInvitacionAction(
       TOKEN_VALIDO,
@@ -102,5 +118,82 @@ describe("registro desde invitación", () => {
       })
     );
     expect(result.message).toContain("Revisa tu correo");
+  });
+
+  it.each([
+    [
+      "weak_password",
+      422,
+      "La contraseña no cumple los requisitos",
+    ],
+    [
+      "over_email_send_rate_limit",
+      429,
+      "Intenta de nuevo en unos minutos",
+    ],
+    [
+      "user_already_exists",
+      422,
+      "Si ya tienes cuenta, inicia sesión desde la invitación",
+    ],
+    [
+      "email_exists",
+      422,
+      "Si ya tienes cuenta, inicia sesión desde la invitación",
+    ],
+  ])(
+    "mapea el error %s a un mensaje útil",
+    async (code, status, expected) => {
+      await crearInvitacionValida();
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      signUp.mockResolvedValue({
+        data: { session: null },
+        error: { code, status, message: "Error de Supabase" },
+      });
+
+      const result = await registrarInvitacionAction(
+        TOKEN_VALIDO,
+        {},
+        formulario("nuevo@example.com", "secreto123")
+      );
+
+      expect(result).toEqual({ error: expected });
+    }
+  );
+
+  it("registra solo code, status y message, nunca datos sensibles", async () => {
+    await crearInvitacionValida();
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    signUp.mockResolvedValue({
+      data: { session: null },
+      error: {
+        code: "weak_password",
+        status: 422,
+        message: "Password should be longer",
+      },
+    });
+
+    await registrarInvitacionAction(
+      TOKEN_VALIDO,
+      {},
+      formulario("secreto@example.com", "clave-secreta")
+    );
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(consoleError).toHaveBeenCalledWith(
+      "No se pudo crear la cuenta con Supabase.",
+      {
+        code: "weak_password",
+        status: 422,
+        message: "Password should be longer",
+      }
+    );
+
+    const registrado = JSON.stringify(consoleError.mock.calls);
+    expect(registrado).not.toContain("secreto@example.com");
+    expect(registrado).not.toContain("clave-secreta");
+    expect(registrado).not.toContain(TOKEN_VALIDO);
   });
 });
