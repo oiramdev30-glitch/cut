@@ -348,3 +348,28 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `5839a53`.
 
 **Pendientes o deuda:** no hay UI para consultar la auditoría con filtros ni para borrar admins; el alta de administradores sigue siendo por CLI; el registro público `/panel/nueva` no se retiró.
+
+---
+
+## Corrección - Cache Components y `Date.now()` en `/admin`
+
+**Fecha:** 2026-12-07
+
+**Qué se pidió:** Corregir el error "Blocking Route: Next.js encountered the unstable value Date.now() while prerendering" al abrir `/admin` en `pnpm dev`, sin desactivar Cache Components ni usar `export const dynamic`. El guard de admin y toda lectura de sesión, cookies, headers o fecha deben ocurrir en un componente async envuelto en `<Suspense>`, y el cascarón de la página no debe leer nada dinámico.
+
+**Qué se hizo y cómo:**
+
+- Nuevo `src/app/admin/layout.tsx`: cascarón estático con `<Suspense>` y un fallback simple. El guard vive en `src/app/admin/_lib/admin-guard.tsx`, un componente async hijo.
+- `src/app/admin/_lib/require-admin.ts`: `await connection()` antes de leer la sesión con `getSessionUser()` y `getAdminContext()`. Un usuario autenticado sin registro en `admins_plataforma` ahora recibe `notFound()` (404); sin sesión sigue redirigiendo a `/login?next=/admin`.
+- `src/app/admin/page.tsx`: se quitó `export const instant = false`; la lectura dinámica queda dentro del Suspense del layout y del Suspense de la página.
+- Mismo patrón en `/invitacion/[token]`: `params`, `getInvitacionPorToken` (que usa `new Date()`) y `getSessionUser()` se movieron a un componente async dentro de `<Suspense>` con `await connection()`. Se quitó `instant = false`.
+- `/panel/nueva`: `NuevaBarberiaContent` ahora hace `await connection()` antes de `getSessionUser()`.
+- `next-env.d.ts` se restauró: el cambio a `.next/dev` es un artefacto de `next dev` y no se commitea.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección `Corrección - Cache Components y Date.now()`. `connection()` marca el punto de lectura dinámica; `instant = false` por sí solo no evita el error de prerender de `Date.now()`/`new Date()` (documentado por Next 16.5).
+
+**Pruebas:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (19 archivos, 261 pruebas) y `pnpm build` sin errores. En `pnpm dev`, `/admin`, `/panel`, `/login`, `/registro` y `/invitacion/abc` respondieron sin el error de `Date.now()` ni en la terminal ni en `.next/dev/logs/next-development.log`. El build deja `/admin`, `/invitacion/[token]` y `/panel/nueva` como rutas parcialmente prerenderizadas. `/admin` sin sesión redirige a `/login?next=/admin`; la redirección se registra como `NEXT_REDIRECT`, no como error de prerender.
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** el render autenticado de `/admin` con la cuenta admin real no se pudo ejercitar desde el CLI (no hay credenciales/sesión disponibles); la verificación fue con build y peticiones HTTP sin sesión. `/panel/agenda` sigue con `instant = false` y lectura directa de sesión/fecha; si reproduce el mismo error con sesión, aplicar el patrón de `connection()`.

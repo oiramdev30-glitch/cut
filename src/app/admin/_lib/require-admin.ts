@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { getAdminContext } from "@/server/admin";
 import type { Database } from "@/server/db";
@@ -16,6 +17,8 @@ export interface AdminData {
  * servidor. Un usuario autenticado sin ese registro no puede entrar a /admin.
  */
 export async function requireAdmin(): Promise<AdminData> {
+  await connection();
+
   const usuario = await getSessionUser();
 
   if (!usuario) {
@@ -26,7 +29,7 @@ export async function requireAdmin(): Promise<AdminData> {
   const admin = await getAdminContext(database);
 
   if (!admin) {
-    redirect("/panel");
+    notFound();
   }
 
   return { usuario: admin.usuario, database };

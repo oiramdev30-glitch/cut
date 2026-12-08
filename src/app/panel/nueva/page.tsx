@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,8 @@ function NuevaBarberiaSkeleton() {
 }
 
 async function NuevaBarberiaContent() {
+  await connection();
+
   const usuario = await getSessionUser();
   if (!usuario) {
     redirect("/login?next=/panel/nueva");

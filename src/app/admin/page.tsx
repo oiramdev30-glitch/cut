@@ -24,8 +24,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const instant = false;
-
 const ACCION_LABEL: Record<string, string> = {
   "barberia.crear": "Barbería creada",
   "barberia.suspender": "Barbería suspendida",

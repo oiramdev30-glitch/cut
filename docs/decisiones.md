@@ -481,6 +481,14 @@
 - El registro público `/panel/nueva` no se retiró para no romper enlaces ni pruebas existentes; el flujo operativo recomendado es crear desde `/admin` y compartir el enlace del dueño.
 - No hay envío automático del enlace del dueño. Se copia y comparte manualmente, igual que las invitaciones de barberos.
 
+## Corrección - Cache Components y Date.now()
+
+- El error `Next.js encountered the unstable value Date.now() while prerendering` no se corrige con `export const instant = false`: viene del prerender, no de la validación de navegación instantánea. La solución es que la lectura dinámica ocurra en un componente async bajo `<Suspense>` y después de `await connection()`.
+- `/admin` ganó un `layout.tsx` con `<Suspense>` y un fallback simple. El guard (`AdminGuard`) es un componente async hijo; no lee sesión en el layout.
+- `requireAdmin` llama `await connection()` antes de `getSessionUser()`. Sin sesión redirige a `/login?next=/admin`; con sesión pero sin registro en `admins_plataforma` ejecuta `notFound()`.
+- El mismo patrón se aplicó a `/invitacion/[token]` y a `/panel/nueva`, que también prerenderizaban `new Date()` o la sesión de Supabase.
+- `next-env.d.ts` no se versiona con la ruta `.next/dev`; se restaura antes de commitear porque es un artefacto de `next dev`.
+
 ## Próximos pasos pendientes
 - Prompt 8: despliegue (Vercel, Supabase real, Turnstile).
 - Administración de plataforma: filtros/paginación de auditoría, alta de admins desde UI y decisión sobre retirar el registro público de dueños.
