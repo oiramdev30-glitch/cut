@@ -1,9 +1,18 @@
 "use client";
 
+import {
+  AlertTriangle,
+  CalendarDays,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  Pause,
+  Play,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AdminBarberiaResumen } from "@/server/queries/admin";
 
@@ -13,19 +22,27 @@ import {
   revocarInvitacionAction,
 } from "./actions";
 
-const ESTADO_LABEL: Record<AdminBarberiaResumen["estado"], string> = {
-  pendiente: "Pendiente del dueño",
-  activa: "Activa",
-  suspendida: "Suspendida",
-};
-
-const ESTADO_VARIANT: Record<
+const ESTADO_META: Record<
   AdminBarberiaResumen["estado"],
-  "default" | "secondary" | "destructive"
+  { label: string; className: string; dot: string }
 > = {
-  pendiente: "secondary",
-  activa: "default",
-  suspendida: "destructive",
+  pendiente: {
+    label: "Pendiente",
+    className: "border-status-noshow/40 bg-status-noshow-bg text-status-noshow",
+    dot: "bg-status-noshow",
+  },
+  activa: {
+    label: "Activa",
+    className:
+      "border-status-confirmed/40 bg-status-confirmed-bg text-status-confirmed",
+    dot: "bg-status-confirmed",
+  },
+  suspendida: {
+    label: "Suspendida",
+    className:
+      "border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled",
+    dot: "bg-status-cancelled",
+  },
 };
 
 function formatFecha(iso: string): string {
@@ -110,35 +127,61 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
     }
   }
 
+  const estado = ESTADO_META[barberia.estado];
+
   return (
-    <div className="rounded-lg border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-1">
-          <p className="font-medium">{barberia.nombre}</p>
-          <p className="text-sm text-muted-foreground">/{barberia.slug}</p>
+    <article className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="truncate text-base font-semibold">{barberia.nombre}</h3>
+          <p className="truncate text-sm text-brand-bright">/{barberia.slug}</p>
         </div>
-        <Badge variant={ESTADO_VARIANT[barberia.estado]}>
-          {ESTADO_LABEL[barberia.estado]}
-        </Badge>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${estado.className}`}
+        >
+          <span
+            className={`size-1.5 rounded-full ${estado.dot}`}
+            aria-hidden="true"
+          />
+          {estado.label}
+        </span>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-1 tabular-nums">
+          <Users className="size-3.5 shrink-0" aria-hidden="true" />
+          {barberia.cantidadBarberos} barbero(s)
+        </span>
+        <span aria-hidden="true">·</span>
+        <span className="inline-flex items-center gap-1 tabular-nums">
+          <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+          {barberia.citasUltimoMes} cita(s)/mes
+        </span>
       </div>
 
-      <p className="mt-2 text-sm text-muted-foreground">
-        {barberia.cantidadBarberos} barbero(s) activo(s) ·{" "}
-        {barberia.citasUltimoMes} cita(s) en los últimos 30 días
-      </p>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="sm">
+      <footer className="flex flex-wrap gap-2 border-t border-border pt-3">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="min-h-11 flex-1 border-border bg-secondary text-foreground hover:bg-accent"
+        >
           <Link href={`/${barberia.slug}`} target="_blank">
+            <ExternalLink aria-hidden="true" />
             Ver página
           </Link>
         </Button>
 
         {barberia.estado === "pendiente" ? (
-          <Button type="button" size="sm" disabled={pending} onClick={generar}>
-            {barberia.invitacionPendiente
-              ? "Generar nuevo enlace"
-              : "Generar enlace del dueño"}
+          <Button
+            type="button"
+            size="sm"
+            className="min-h-11 flex-1"
+            disabled={pending}
+            onClick={generar}
+          >
+            <KeyRound aria-hidden="true" />
+            {barberia.invitacionPendiente ? "Nuevo enlace" : "Invitación"}
           </Button>
         ) : null}
 
@@ -147,10 +190,11 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
             type="button"
             size="sm"
             variant="outline"
+            className="min-h-11 flex-1 border-border bg-secondary text-foreground hover:bg-accent"
             disabled={pending}
             onClick={revocar}
           >
-            Revocar invitación
+            Revocar
           </Button>
         ) : null}
 
@@ -158,44 +202,66 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
           <Button
             type="button"
             size="sm"
+            variant="outline"
+            className="min-h-11 flex-1 border-status-confirmed/40 bg-status-confirmed-bg text-status-confirmed hover:bg-status-confirmed-bg/80"
             disabled={pending}
             onClick={() => cambiar(true)}
           >
+            <Play aria-hidden="true" />
             Reactivar
           </Button>
         ) : (
           <Button
             type="button"
             size="sm"
-            variant="destructive"
+            variant="outline"
+            className="min-h-11 flex-1 border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled hover:bg-status-cancelled-bg/80"
             disabled={pending}
             onClick={() => cambiar(false)}
           >
+            <Pause aria-hidden="true" />
             Suspender
           </Button>
         )}
-      </div>
+      </footer>
 
       {path ? (
-        <div className="mt-3 space-y-2 rounded-md border bg-muted/40 p-3">
-          <p className="text-sm font-medium">Enlace del dueño</p>
-          <p className="break-all text-sm">{path}</p>
+        <div className="space-y-2 rounded-xl border border-border bg-secondary p-3">
+          <div className="flex items-start gap-2 rounded-lg border border-barber-red/40 bg-barber-red-muted p-2">
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0 text-status-cancelled"
+              aria-hidden="true"
+            />
+            <p className="text-xs text-status-cancelled">
+              Este enlace se muestra una sola vez. Cópialo y compártelo ahora.
+            </p>
+          </div>
+          <p className="break-all font-mono text-sm text-brand-bright">
+            {path}
+          </p>
           {expiraAt ? (
             <p className="text-xs text-muted-foreground">
               Expira el {formatFecha(expiraAt)}.
             </p>
           ) : null}
-          <Button type="button" size="sm" variant="outline" onClick={copiar}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-11 w-full border-border bg-secondary"
+            onClick={copiar}
+          >
+            <Copy aria-hidden="true" />
             {copiado ? "Enlace copiado" : "Copiar enlace"}
           </Button>
         </div>
       ) : null}
 
       {error ? (
-        <p className="mt-3 text-sm text-destructive" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
-    </div>
+    </article>
   );
 }

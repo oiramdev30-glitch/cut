@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, isNull, lt } from "drizzle-orm";
 
 import {
   auditoria,
@@ -114,6 +114,100 @@ export async function listBarberiasAdmin(
       invitacionPendiente: pendientesPorBarberia.has(fila.id),
     };
   });
+}
+
+export interface AdminResumenSemana {
+  inicio: string;
+  fin: string;
+  total: number;
+}
+
+/**
+ * Cifras agregadas de la plataforma para el panel de administración. Solo
+ * devuelve conteos: nunca nombres, teléfonos ni citas individuales de clientes.
+ */
+export interface AdminResumen {
+  totalBarberias: number;
+  activas: number;
+  pendientes: number;
+  suspendidas: number;
+  citasUltimoMes: number;
+  citasPorSemana: AdminResumenSemana[];
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+const SEMANA_MS = 7 * DIA_MS;
+
+export async function getAdminResumen(
+  adminUsuarioId: string,
+  database: Database,
+  now: Date = new Date()
+): Promise<AdminResumen | null> {
+  if (!(await esAdminPlataforma(adminUsuarioId, database))) {
+    return null;
+  }
+
+  const haceTreinta = new Date(now.getTime() - 30 * DIA_MS);
+  const semanas = [3, 2, 1, 0].map((indice) => ({
+    inicio: new Date(now.getTime() - (indice + 1) * SEMANA_MS),
+    fin: new Date(now.getTime() - indice * SEMANA_MS),
+  }));
+
+  const [filas, duenos, citasMes] = await Promise.all([
+    database
+      .select({ id: barberias.id, activa: barberias.activa })
+      .from(barberias),
+    database
+      .select({ barberiaId: membresias.barberiaId })
+      .from(membresias)
+      .where(eq(membresias.rol, 0)),
+    database
+      .select({ total: count() })
+      .from(citas)
+      .where(gte(citas.inicio, haceTreinta.toISOString())),
+  ]);
+
+  const conteosSemanas = await Promise.all(
+    semanas.map((semana) =>
+      database
+        .select({ total: count() })
+        .from(citas)
+        .where(
+          and(
+            gte(citas.inicio, semana.inicio.toISOString()),
+            lt(citas.inicio, semana.fin.toISOString())
+          )
+        )
+    )
+  );
+
+  const duenosPorBarberia = new Set(duenos.map((fila) => fila.barberiaId));
+  let activas = 0;
+  let pendientes = 0;
+  let suspendidas = 0;
+
+  for (const fila of filas) {
+    if (!fila.activa) {
+      suspendidas += 1;
+    } else if (duenosPorBarberia.has(fila.id)) {
+      activas += 1;
+    } else {
+      pendientes += 1;
+    }
+  }
+
+  return {
+    totalBarberias: filas.length,
+    activas,
+    pendientes,
+    suspendidas,
+    citasUltimoMes: Number(citasMes[0]?.total ?? 0),
+    citasPorSemana: semanas.map((semana, indice) => ({
+      inicio: semana.inicio.toISOString(),
+      fin: semana.fin.toISOString(),
+      total: Number(conteosSemanas[indice]?.[0]?.total ?? 0),
+    })),
+  };
 }
 
 export interface AuditoriaAdminItem {

@@ -72,8 +72,8 @@ export function PanelShell({
   const { primary, more } = panelMobileNav(esDueno);
 
   return (
-    <div className="panel-theme min-h-dvh bg-background text-foreground md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="hidden border-r border-border md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:gap-4 md:overflow-y-auto md:px-4 md:py-6">
+    <div className="panel-theme min-h-dvh w-full overflow-x-hidden bg-background text-foreground md:flex">
+      <aside className="hidden border-r border-border md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-4 md:overflow-y-auto md:px-4 md:py-6">
         <div className="flex items-center gap-3 px-2">
           <Emblema />
           <div className="min-w-0 space-y-1">
@@ -132,7 +132,7 @@ export function PanelShell({
         </div>
       </aside>
 
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <Emblema className="h-8 md:hidden" />
@@ -148,8 +148,8 @@ export function PanelShell({
           <UserMenu email={usuarioEmail} themeClassName="panel-theme" />
         </header>
 
-        <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 pt-4 pb-28 md:px-8 md:py-8">
-          {children}
+        <main className="w-full flex-1 px-4 pt-4 pb-28 md:px-8 md:py-8">
+          <div className="mx-auto w-full max-w-5xl space-y-6">{children}</div>
         </main>
       </div>
 

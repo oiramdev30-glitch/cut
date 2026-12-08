@@ -7,6 +7,7 @@ import {
   barberias,
   barberos,
   citas,
+  clientes,
   invitaciones,
   membresias,
   usuarios,
@@ -484,5 +485,89 @@ describe("aceptar invitación de dueño", () => {
 
     expect(results.filter((result) => result.ok)).toHaveLength(1);
     expect(results.filter((result) => !result.ok)).toHaveLength(1);
+  });
+});
+
+
+describe("resumen agregado de administración", () => {
+  const CLIENTE_SECRETO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const BARBERIA_C = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc";
+
+  it("devuelve solo conteos agregados y ningún dato de clientes", async () => {
+    const { getAdminResumen } = await import("../src/server/queries/admin");
+
+    await db
+      .update(barberias)
+      .set({ activa: false })
+      .where(eq(barberias.id, BARBERIA_A));
+    await db.insert(membresias).values({
+      barberiaId: BARBERIA_B,
+      usuarioId: USUARIO_NO_ADMIN,
+      rol: 0,
+    });
+    await db.insert(barberias).values({
+      id: BARBERIA_C,
+      nombre: "Barbería C",
+      slug: "barberia-c",
+      timezone: "America/Mexico_City",
+    });
+
+    await db.insert(clientes).values({
+      id: CLIENTE_SECRETO,
+      barberiaId: BARBERIA_B,
+      nombre: "Cliente Secreto",
+      telefonoE164: "+525500000001",
+    });
+
+    const crearCita = (inicio: string) => ({
+      barberiaId: BARBERIA_B,
+      clienteId: CLIENTE_SECRETO,
+      inicio,
+      fin: new Date(new Date(inicio).getTime() + 30 * 60 * 1000).toISOString(),
+      estado: "confirmada",
+    });
+
+    await db.insert(citas).values([
+      crearCita("2026-01-19T15:00:00.000Z"),
+      crearCita("2026-01-07T15:00:00.000Z"),
+      crearCita("2026-01-02T15:00:00.000Z"),
+      crearCita("2025-12-24T15:00:00.000Z"),
+      crearCita("2025-11-01T15:00:00.000Z"),
+    ]);
+
+    const now = new Date("2026-01-20T12:00:00.000Z");
+    const resumen = await getAdminResumen(USUARIO_ADMIN, db, now);
+
+    expect(resumen).not.toBeNull();
+    if (!resumen) {
+      return;
+    }
+
+    expect(resumen.totalBarberias).toBe(3);
+    expect(resumen.activas).toBe(1);
+    expect(resumen.pendientes).toBe(1);
+    expect(resumen.suspendidas).toBe(1);
+    expect(resumen.citasUltimoMes).toBe(4);
+    expect(resumen.citasPorSemana.map((semana) => semana.total)).toEqual([
+      1, 1, 1, 1,
+    ]);
+
+    expect(Object.keys(resumen).sort()).toEqual([
+      "activas",
+      "citasPorSemana",
+      "citasUltimoMes",
+      "pendientes",
+      "suspendidas",
+      "totalBarberias",
+    ]);
+
+    const serializado = JSON.stringify(resumen);
+    expect(serializado).not.toContain("Cliente Secreto");
+    expect(serializado).not.toContain("+525500000001");
+  });
+
+  it("no revela el resumen a quien no es admin", async () => {
+    const { getAdminResumen } = await import("../src/server/queries/admin");
+    expect(await getAdminResumen(USUARIO_NO_ADMIN, db)).toBeNull();
   });
 });
