@@ -3,7 +3,11 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { usesTransactionPooler } from "../src/db/connection-options";
+import { sanitizeConnectionError } from "../src/db/connection-errors";
+import {
+  assertValidDatabaseUrl,
+  usesTransactionPooler,
+} from "../src/db/connection-options";
 import * as schema from "../src/db/schema";
 
 config({ path: ".env.local" });
@@ -15,10 +19,7 @@ async function main(): Promise<void> {
     throw new Error("Uso: pnpm admin:crear <correo>");
   }
 
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error("DATABASE_URL no está definida");
-  }
+  const url = assertValidDatabaseUrl(process.env.DATABASE_URL);
 
   const client = postgres(url, {
     max: 1,
@@ -53,6 +54,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(sanitizeConnectionError(error));
   process.exitCode = 1;
 });

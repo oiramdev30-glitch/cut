@@ -23,6 +23,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
 - Aislamiento multi-tenant en consultas y acciones mediante `src/server/tenant.ts`.
+- `DATABASE_URL` se valida con Zod + `new URL()` al conectar y al arrancar el runtime Node; los errores de conexión se enmascaran para no filtrar la cadena ni la contraseña.
 - Pruebas de integración contra PostgreSQL en Docker, con base `cut_test` recreada en cada corrida.
 
 ### Comandos para levantar el proyecto
@@ -48,9 +49,11 @@ pnpm build
 
 Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 
-- `DATABASE_URL`
+- `DATABASE_URL` (validada con Zod + `new URL()`; si es inválida falla con un mensaje que no incluye el valor)
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cause?.code` y un mensaje con cualquier `postgres://`/`postgresql://...` reemplazado por `postgresql://***`.
 
 ### Pendientes conocidos
 
@@ -728,3 +731,41 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `e8d7973` (código: aislamiento de pruebas, guarda de `db:seed` y detección de pooler) y el commit de esta bitácora.
 
 **Pendientes o deuda:** `.env.local` sigue apuntando a `localhost:5433/cut`; para que la app use Supabase hay que guardar ahí la cadena del Session pooler (5432). No se pudo probar la conexión contra Supabase desde el CLI porque esa cadena no está en el archivo. `db:seed` permanece prohibido en Supabase.
+
+---
+
+## Validación y saneamiento de `DATABASE_URL`
+
+**Fecha:** 2026-12-09
+
+**Qué se pidió:** Diagnosticar sin revelar secretos por qué `DATABASE_URL` provoca `ENOTFOUND`, validarla con Zod + `new URL()` en `src/config/env.ts` y `src/db/connection-options.ts`, sanear los errores de conexión para que nunca impriman la cadena ni la contraseña, agregar pruebas con cadenas falsas y verificar todo.
+
+**Diagnóstico (solo booleanos, host y longitud de contraseña):**
+
+- La cadena actual de `.env.local` usa `postgresql:`, no tiene corchetes, comillas ni espacios, tiene exactamente un `@`, apunta al host `aws-1-us-west-2.pooler.supabase.com` (sí es pooler), puerto `5432`, el usuario empieza con `postgres.` y la contraseña mide 17 caracteres.
+- Defecto exacto: la contraseña contiene un `?` literal sin codificar. `new URL()` interpreta `?` como inicio de la query, deja el host vacío y lanza `TypeError: Invalid URL`; al reconstruir la cadena con `encodeURIComponent` sí parsea. Por eso el cliente termina con un host inválido y reporta `ENOTFOUND`.
+- Corrección para el usuario: reemplazar `?` por `%3F` en la contraseña de la cadena (o usar una contraseña sin caracteres especiales). No se editó `.env.local`.
+
+**Qué se hizo y cómo:**
+
+- `src/db/connection-options.ts`: nueva validación con Zod + `new URL()` que devuelve `{ ok: true }` o `{ ok: false, code, message }` sin incluir el valor. Detecta `FALTA`, `ESPACIOS`, `CORCHETES`, `COMILLAS`, `ARROBAS` (más de un `@`), `CARACTER_INVALIDO` (`?`, `#`, `/`, `\` y `%` mal codificado), `PROTOCOLO`, `PUERTO_INVALIDO`, `HOST_INVALIDO` y `URL_INVALIDA`. Solo acepta PostgreSQL local o `*.pooler.supabase.com`; en el pooler el puerto debe ser 5432 o 6543.
+- `src/config/env.ts`: llama a `assertValidDatabaseUrl` al arrancar el runtime Node; omite la validación en `phase-production-build` y en Edge para que el build no dependa de una cadena válida y el proxy no abra conexiones.
+- `src/db/connection-errors.ts`: `sanitizeConnectionText` reemplaza cualquier `postgres://`/`postgresql://...` por `postgresql://***`; `getConnectionErrorCode` lee `error.code` o `error.cause.code`; `sanitizeConnectionError` imprime mensaje saneado más el código.
+- `src/db/index.ts`, `src/server/db.ts`, `scripts/seed.ts`, `scripts/admin-crear.ts` y `drizzle.config.ts` usan `assertValidDatabaseUrl`; los dos scripts imprimen el catch con `sanitizeConnectionError`.
+- Se eliminó el script temporal de diagnóstico y el archivo suelto `probar-db.mjs` para no dejar cadenas de conexión fuera de `.env.local`.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Validación y saneamiento de `DATABASE_URL`". La validación no se ejecuta durante el build y el saneamiento enmascara la cadena completa, incluida la contraseña.
+
+**Pruebas:** `tests/database-url.test.ts` con 21 pruebas: cadenas válidas (pooler 5432/6543, local, `postgres://` y `%3F` codificado); rechazo de corchetes, doble `@`, sin `@`, `?`, `#` y `%` sin codificar, host directo de Supabase, puerto inválido, protocolo incorrecto, espacios, comillas, vacío y ausente; y saneamiento de errores con `ENOTFOUND` en `cause`. Total del proyecto: 28 archivos y **330 pruebas passing**.
+
+**Verificación:**
+
+- `pnpm typecheck` sin salida.
+- `pnpm lint` sin salida.
+- `pnpm test --run`: 28 archivos, **330 pruebas passing**.
+- `pnpm build`: compila correctamente; panel y admin siguen como Partial Prerender.
+- `pnpm admin:crear alguien@example.com` con la cadena actual responde sin revelar el valor: `DATABASE_URL inválida (CARACTER_INVALIDO): La contraseña de DATABASE_URL contiene "?" sin codificar: usa %3F o simplifica la contraseña.`
+
+**Commit(s):** pendiente de registrar.
+
+**Pendientes o deuda:** corregir el `?` en `.env.local` como `%3F` y volver a probar la conexión; si se usa un host directo de Supabase, cambiar a la cadena del pooler. La validación intencionalmente rechaza hosts remotos que no sean pooler de Supabase.

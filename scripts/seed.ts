@@ -3,7 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { sanitizeConnectionError } from "../src/db/connection-errors";
 import {
+  assertValidDatabaseUrl,
   isLocalDatabaseUrl,
   usesTransactionPooler,
 } from "../src/db/connection-options";
@@ -113,16 +115,10 @@ async function ensureHorario(
 }
 
 async function main(): Promise<void> {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error("DATABASE_URL is not defined. Check .env.local");
-  }
+  const url = assertValidDatabaseUrl(process.env.DATABASE_URL);
 
   if (!isLocalDatabaseUrl(url)) {
-    let host = "(inválido)";
-    try {
-      host = new URL(url).hostname;
-    } catch {}
+    const host = new URL(url).hostname;
     throw new Error(
       `db:seed solo puede ejecutarse contra PostgreSQL local; DATABASE_URL apunta a ${host}.`
     );
@@ -203,6 +199,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(error);
+  console.error(sanitizeConnectionError(error));
   process.exitCode = 1;
 });

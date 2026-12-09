@@ -2,7 +2,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { usesTransactionPooler } from "../db/connection-options";
+import {
+  assertValidDatabaseUrl,
+  usesTransactionPooler,
+} from "../db/connection-options";
 import * as schema from "../db/schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -26,10 +29,7 @@ export function getDatabase(): Database {
     return state.database;
   }
 
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error("DATABASE_URL no está definida");
-  }
+  const url = assertValidDatabaseUrl(process.env.DATABASE_URL);
 
   state.client = postgres(url, {
     max: 10,
