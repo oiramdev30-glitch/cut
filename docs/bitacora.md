@@ -61,8 +61,9 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - El registro público y `/panel/nueva` se retiraron; el alta de barberías y el registro de cuentas solo ocurren desde `/admin` y su enlace de invitación.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts` y la concurrencia de invitaciones en `tests/invitaciones-concurrencia.test.ts`.
 - El esquema de Supabase ya se validó contra el proyecto real: 14 tablas, 108 columnas, 30 constraints, 39 índices, 9 FKs, 14 tablas con RLS, 0 políticas, `citas_sin_traslape`, `btree_gist` en `public` y 3 enums. La única diferencia es semántica/textual en el `WHERE` de la constraint por la versión de PostgreSQL.
-- La app local sigue apuntando a PostgreSQL local (`DATABASE_URL=localhost:5433/cut`); para probar contra Supabase hay que cambiarla por la cadena del pooler y hacer el bootstrap de la sección "Reset y bootstrap de Supabase" de `docs/decisiones.md`. No usar `pnpm db:seed` en Supabase.
-- Si `DATABASE_URL` apunta a Supabase, `pnpm test` intentaría crear `cut_test` en ese servidor. Mantener las pruebas contra PostgreSQL local o separar `TEST_DATABASE_URL` antes de cambiar el entorno.
+- La app local sigue apuntando a PostgreSQL local (`DATABASE_URL=localhost:5433/cut`); para probar contra Supabase hay que guardar la cadena del pooler en `.env.local` y hacer el bootstrap de la sección "Reset y bootstrap de Supabase" de `docs/decisiones.md`. No usar `pnpm db:seed` en Supabase.
+- Las pruebas usan `TEST_DATABASE_URL` si existe; si no, `localhost:5433/cut_test`. La guarda en `tests/helpers/test-database-url.ts` se niega a correr si el host no es local o la base no termina en `_test`, para que `TRUNCATE` nunca toque Supabase.
+- `pnpm db:seed` se niega a correr si `DATABASE_URL` no es local. El seed demo solo sirve para Docker.
 - El SQL es fiel al esquema actual y no incluye todavía el hardening de FKs, checks y `NOT NULL` detectado en la auditoría.
 
 ---
@@ -700,3 +701,30 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** incluido en el commit de esta corrección.
 
 **Pendientes o deuda:** validar el login real de la cuenta de barbería en el navegador; no hay credenciales de prueba en el CLI.
+
+---
+
+## Supabase para la app, Docker para las pruebas
+
+**Fecha:** 2026-12-09
+
+**Qué se pidió:** Garantizar que la app use la base de Supabase mientras las pruebas nunca la tocan; verificar la cadena `DATABASE_URL` (enmascarada) y la conexión con una consulta simple; separar `TEST_DATABASE_URL` con una guarda que rechace hosts no locales o bases que no terminen en `_test`; ajustar `prepare` según el puerto del pooler; confirmar que `db:seed` se niega a correr fuera de localhost; diagnosticar el login de barbería y garantizar que `getSessionContext` maneje usuarios autenticados sin fila en `usuarios` y sin membresía; documentar el procedimiento de reinicio.
+
+**Qué se hizo y cómo:**
+
+- **Verificación de la cadena (enmascarada):** se leyó `DATABASE_URL` de `.env.local` sin imprimir su valor. El host efectivo reportado fue `localhost:5433/cut` (no Supabase) y la consulta `select current_database(), current_user, version()` respondió `CONEXION OK db=cut usuario=cutuser` sobre PostgreSQL 16.16 de Docker. No hay `DATABASE_URL` en el entorno del proceso que sobrescriba el archivo.
+- **Aislamiento de pruebas:** `tests/helpers/test-database-url.ts` centraliza `getTestDatabaseUrl()` y `assertSafeTestDatabaseUrl()`; usa `TEST_DATABASE_URL` o, si no existe, `localhost:5433/cut_test`. Rechaza cualquier host que no sea `localhost`/`127.0.0.1`/`[::1]` y cualquier base que no termine en `_test`. `tests/global-setup.ts` y `tests/helpers/test-db.ts` obtienen la cadena solo por ese helper, y `vitest.config.mts` no carga `.env.local`, por lo que las pruebas nunca leen `DATABASE_URL` de la app. `tests/test-database-url.test.ts` cubre la guarda.
+- **Pooler:** `src/db/connection-options.ts` expone `usesTransactionPooler(url)` (puerto `6543`) e `isLocalDatabaseHost`/`isLocalDatabaseUrl`. `src/db/index.ts`, `src/server/db.ts`, `scripts/seed.ts`, `scripts/admin-crear.ts`, `tests/global-setup.ts` y `tests/helpers/test-db.ts` activan `prepare: false` solo en transaction pooler; en session pooler/directa (`5432`) y local (`5433`) mantienen prepared statements. Documentado en `docs/decisiones.md`.
+- **Sin hardcodes:** `git grep -n "localhost\|5433\|127.0.0.1" -- src scripts drizzle.config.ts` solo devuelve la lista de hosts locales de `src/db/connection-options.ts`; la app, `admin:crear`, `db:migrate` y `db:seed` usan `DATABASE_URL`. `pnpm db:seed` se niega a correr si el host no es local.
+- **Login de barbería:** el fallo previo era pasar una función (`formatMxn`) a `AnimatedNumber` (Client Component), corregido en `d7493b5`; y cuentas de Supabase Auth sin membresía que caen en la pantalla neutral de `/panel`, no en un error de contraseña. `getSessionUser` hace `upsertUsuario` (crea la fila en `usuarios` si no existe y devuelve `null` si falla), y `getSessionContext` devuelve `null` sin membresía. `requirePanelShell` no redirige en ese caso; `/panel` muestra `SinBarberia` y `requirePanel` manda a `/panel` (o `/admin` si es admin de plataforma), sin bucle porque `/login` no redirige a usuarios autenticados. Cubierto por `tests/session.test.ts` (upsert, sin membresía, aislamiento) y `tests/panel-guard.test.ts` (neutral, admin, login).
+- **Procedimiento de reinicio / primer acceso:** 1) crear el usuario en Supabase Auth y confirmarlo; 2) iniciar sesión una vez para que `getSessionUser` cree la fila en `public.usuarios`; 3) con `DATABASE_URL` apuntando a Supabase (Session pooler 5432), correr `pnpm admin:crear <correo>`; 4) entrar a `/admin/nueva` y crear la barbería; 5) compartir la invitación del dueño desde `/admin`; el dueño se registra desde `/invitacion/[token]` y entra al panel; las invitaciones de barberos se generan desde `/panel/barberos`. Las pruebas y el seed demo siguen usando Docker (`localhost:5433/cut_test` y `localhost:5433/cut`).
+
+**Decisiones relevantes:** `docs/decisiones.md`, secciones "Transaction pooler y `prepare`", "Reset y bootstrap de Supabase" y "Validación del esquema real de Supabase y causa del login".
+
+**Pruebas:** `pnpm test --run`: 27 archivos y **309 pruebas passing** (5 de la guarda de `TEST_DATABASE_URL` y 3 de `isLocalDatabaseUrl`).
+
+**Verificación:** `pnpm typecheck` sin salida; `pnpm lint` sin salida; `pnpm test --run` 27 archivos/309 pruebas; `pnpm build` compila y mantiene las rutas del panel/admin como Partial Prerender.
+
+**Commit(s):** `e8d7973` (código: aislamiento de pruebas, guarda de `db:seed` y detección de pooler) y el commit de esta bitácora.
+
+**Pendientes o deuda:** `.env.local` sigue apuntando a `localhost:5433/cut`; para que la app use Supabase hay que guardar ahí la cadena del Session pooler (5432). No se pudo probar la conexión contra Supabase desde el CLI porque esa cadena no está en el archivo. `db:seed` permanece prohibido en Supabase.
