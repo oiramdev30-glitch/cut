@@ -3,7 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { usesTransactionPooler } from "../src/db/connection-options";
+import {
+  isLocalDatabaseUrl,
+  usesTransactionPooler,
+} from "../src/db/connection-options";
 import * as schema from "../src/db/schema";
 
 config({ path: ".env.local" });
@@ -113,6 +116,16 @@ async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) {
     throw new Error("DATABASE_URL is not defined. Check .env.local");
+  }
+
+  if (!isLocalDatabaseUrl(url)) {
+    let host = "(inválido)";
+    try {
+      host = new URL(url).hostname;
+    } catch {}
+    throw new Error(
+      `db:seed solo puede ejecutarse contra PostgreSQL local; DATABASE_URL apunta a ${host}.`
+    );
   }
 
   const client = postgres(url, {

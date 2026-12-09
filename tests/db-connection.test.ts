@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { usesTransactionPooler } from "../src/db/connection-options";
+import {
+  isLocalDatabaseUrl,
+  usesTransactionPooler,
+} from "../src/db/connection-options";
 
 describe("usesTransactionPooler", () => {
   it("detecta el puerto 6543", () => {
@@ -29,5 +32,26 @@ describe("usesTransactionPooler", () => {
 
   it("no marca una URL inválida", () => {
     expect(usesTransactionPooler("no-es-una-url")).toBe(false);
+  });
+});
+
+describe("isLocalDatabaseUrl", () => {
+  it("acepta localhost y loopback", () => {
+    expect(
+      isLocalDatabaseUrl("postgresql://usuario:clave@localhost:5433/cut")
+    ).toBe(true);
+    expect(
+      isLocalDatabaseUrl("postgresql://usuario:clave@127.0.0.1:5433/cut")
+    ).toBe(true);
+  });
+
+  it("rechaza Supabase y hosts remotos", () => {
+    expect(
+      isLocalDatabaseUrl("postgresql://usuario:clave@db.supabase.co:5432/cut")
+    ).toBe(false);
+  });
+
+  it("rechaza una URL inválida", () => {
+    expect(isLocalDatabaseUrl("no-es-una-url")).toBe(false);
   });
 });

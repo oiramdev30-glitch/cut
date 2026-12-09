@@ -1,25 +1,12 @@
-import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import { usesTransactionPooler } from "../../src/db/connection-options";
 import * as schema from "../../src/db/schema";
 
-config({ path: ".env.local" });
+import { getTestDatabaseUrl } from "./test-database-url";
 
-export const TEST_DB_NAME = "cut_test";
-
-export function testDatabaseUrl(): string {
-  const base = process.env.DATABASE_URL;
-  if (!base) {
-    throw new Error("DATABASE_URL is not defined. Check .env.local");
-  }
-  const url = new URL(base);
-  url.pathname = `/${TEST_DB_NAME}`;
-  return url.toString();
-}
-
-const testUrl = testDatabaseUrl();
+const testUrl = getTestDatabaseUrl();
 export const testClient = postgres(testUrl, {
   max: 10,
   prepare: !usesTransactionPooler(testUrl),
