@@ -671,6 +671,32 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - `pnpm test --run`: 26 archivos, **301 pruebas passing**.
 - `pnpm build`: compila correctamente; las rutas del panel y admin siguen como Partial Prerender.
 
-**Commit(s):** pendiente.
+**Commit(s):** `2c4bcd2`.
 
 **Pendientes o deuda:** cambiar `DATABASE_URL` a la cadena de Supabase si se quiere que la app local use ese proyecto; hacer el bootstrap de datos; separar `TEST_DATABASE_URL` antes de apuntar las pruebas a Supabase; crear la migración Drizzle de hardening para eliminar el drift entre el SQL y `src/db/schema/`.
+
+---
+
+## Corrección - función no serializable en `AnimatedNumber`
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Corregir el error al iniciar sesión con una cuenta de barbería: `Functions cannot be passed directly to Client Components... {value: 0, format: function}`.
+
+**Qué se hizo y cómo:**
+
+- La causa era que `src/app/panel/page.tsx` pasaba `format={formatMxn}` desde un Server Component a `AnimatedNumber`, que es Client Component. Las funciones no se pueden serializar en la frontera servidor/cliente.
+- `AnimatedNumber` ahora recibe `format?: "number" | "mxn"` (string serializable) y resuelve el formateo dentro del cliente importando `formatMxn` desde `src/lib/format.ts`.
+- La página de Inicio usa `format="mxn"`. El resto de usos conserva el formato numérico por defecto.
+- Se retiró el import de `formatMxn` que quedó sin uso en `src/app/panel/page.tsx`.
+
+**Verificación:**
+
+- `pnpm typecheck` sin salida.
+- `pnpm lint` sin salida.
+- `pnpm test --run`: 26 archivos, **301 pruebas passing**.
+- `pnpm build`: compila correctamente; las rutas del panel y admin siguen como Partial Prerender.
+
+**Commit(s):** incluido en el commit de esta corrección.
+
+**Pendientes o deuda:** validar el login real de la cuenta de barbería en el navegador; no hay credenciales de prueba en el CLI.

@@ -18,7 +18,6 @@ import { EmptyState } from "@/app/_components/empty-state";
 import { Button } from "@/components/ui/button";
 import { formatFechaLabel } from "@/lib/agenda";
 import { citaEstadoLabel } from "@/lib/cita-status";
-import { formatMxn } from "@/lib/format";
 import { primerNombre, saludo } from "@/lib/greeting";
 import { hrefAgenda } from "@/lib/navigation";
 import { utcToLocal } from "@/lib/time";
@@ -252,7 +251,7 @@ async function InicioContenido({
             <AnimatedNumber
               className="block text-3xl font-bold tracking-tight text-brand-bright tabular-nums"
               value={resumen.ingresosHoyCentavos}
-              format={formatMxn}
+              format="mxn"
             />
             <p className="text-[11px] text-muted-foreground">
               Estimado MXN

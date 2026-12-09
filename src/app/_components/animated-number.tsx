@@ -3,9 +3,11 @@
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { formatMxn } from "@/lib/format";
+
 interface AnimatedNumberProps {
   value: number;
-  format?: (value: number) => string;
+  format?: "number" | "mxn";
   className?: string;
   duration?: number;
 }
@@ -14,11 +16,15 @@ function formatoPorDefecto(value: number): string {
   return value.toLocaleString("es-MX");
 }
 
+function formatear(value: number, format: "number" | "mxn"): string {
+  return format === "mxn" ? formatMxn(value) : formatoPorDefecto(value);
+}
+
 const sinSuscripcion = () => () => {};
 
 export function AnimatedNumber({
   value,
-  format = formatoPorDefecto,
+  format = "number",
   className,
   duration = 0.7,
 }: AnimatedNumberProps) {
@@ -48,8 +54,8 @@ export function AnimatedNumber({
 
   return (
     <span className={className}>
-      <span aria-hidden="true">{format(Math.round(display))}</span>
-      <span className="sr-only">{format(value)}</span>
+      <span aria-hidden="true">{formatear(Math.round(display), format)}</span>
+      <span className="sr-only">{formatear(value, format)}</span>
     </span>
   );
 }
