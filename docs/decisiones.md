@@ -640,3 +640,11 @@
 - `src/config/env.ts` valida `DATABASE_URL` al arrancar en runtime Node, pero omite la validación durante `phase-production-build` y en Edge: el build no debe depender de una cadena de base válida y Edge no abre conexiones. `next-env.d.ts` sigue siendo un artefacto que se restaura antes de commitear.
 - `src/db/connection-errors.ts` sanea cualquier `postgres://`/`postgresql://...` a `postgresql://***`, busca `error.code` o `error.cause.code` y arma un mensaje único. `scripts/admin-crear.ts`, `scripts/seed.ts`, `drizzle.config.ts`, `src/db/index.ts` y `src/server/db.ts` usan `assertValidDatabaseUrl`; los scripts imprimen con `sanitizeConnectionError`.
 - El objetivo es que el operador vea el código y la causa (`ENOTFOUND`, `ECONNREFUSED`) sin que la contraseña o la cadena completa aparezcan en la terminal, en logs ni en commits.
+
+## Causa del login silencioso y upsert explícito
+
+- La causa reproducible fue un proceso `next start` iniciado antes de corregir `.env.local`: conservaba la `DATABASE_URL` con el `?` sin codificar. `getSessionUser` atrapaba el error de conexión, lo descartaba y devolvía `null`; `requirePanelSession` interpretaba eso como falta de sesión y redirigía a `/login?next=/panel` sin mostrar ni registrar el fallo.
+- `loginAction` ahora hace el upsert en `usuarios` antes de redirigir. Si el upsert falla, devuelve un error neutral y no redirige; el usuario vuelve a ver el formulario con un mensaje, no un bucle silencioso. El upsert sigue siendo idempotente y `getSessionUser` lo conserva como red de seguridad para sesiones ya existentes.
+- Los errores de Supabase se registran solo con `code`, `status` y `message`; nunca con el correo ni la contraseña. Los errores de base posteriores al login se registran con `sanitizeConnectionError`, que enmascara la cadena. Esto convierte un fallo opaco en un mensaje visible y un log accionable.
+- `next` se valida como ruta interna relativa y se rechazan `/login` y sus subrutas. El proxy y `requirePanelSession` solo mandan a `/login` cuando no hay usuario; `/login` no expulsa a usuarios autenticados, así que no existe un ciclo entre ambos.
+- La comparación de proyecto se hace por ref, sin imprimir claves: el ref de `NEXT_PUBLIC_SUPABASE_URL` coincide con el de `DATABASE_URL`, y la anon key publishable responde a `/auth/v1/settings` (200 con key, 401 sin key).

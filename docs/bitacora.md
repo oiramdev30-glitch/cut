@@ -8,7 +8,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 
 - Página pública de reservas por barbería en `/[slug]`, con selección de servicio, barbero, fecha y hora, confirmación y token de cancelación.
 - Página de cancelación por token en `/cancelar/[token]`.
-- Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`.
+- Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`. Tras autenticar, el login hace upsert explícito en `usuarios`; si falla, muestra un error neutral y no redirige. Los errores de Supabase se registran solo con `code`, `status` y `message`, y el parámetro `next` no permite volver a `/login`.
 - Alta de barberías solo desde `/admin`; un usuario autenticado sin membresía ve una pantalla neutral en `/panel`.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
 - Inicio del panel en `/panel`: resumen de citas de hoy, ingresos estimados, próxima cita, citas de la semana, primeros pasos y próximas citas. Las cifras del barbero se limitan a sus propias citas.
@@ -64,7 +64,7 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 - El registro público y `/panel/nueva` se retiraron; el alta de barberías y el registro de cuentas solo ocurren desde `/admin` y su enlace de invitación.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts` y la concurrencia de invitaciones en `tests/invitaciones-concurrencia.test.ts`.
 - El esquema de Supabase ya se validó contra el proyecto real: 14 tablas, 108 columnas, 30 constraints, 39 índices, 9 FKs, 14 tablas con RLS, 0 políticas, `citas_sin_traslape`, `btree_gist` en `public` y 3 enums. La única diferencia es semántica/textual en el `WHERE` de la constraint por la versión de PostgreSQL.
-- La app local sigue apuntando a PostgreSQL local (`DATABASE_URL=localhost:5433/cut`); para probar contra Supabase hay que guardar la cadena del pooler en `.env.local` y hacer el bootstrap de la sección "Reset y bootstrap de Supabase" de `docs/decisiones.md`. No usar `pnpm db:seed` en Supabase.
+- `.env.local` apunta a la base de Supabase por el pooler y a su proyecto de Auth; el ref de `NEXT_PUBLIC_SUPABASE_URL`, la anon key y `DATABASE_URL` coinciden. Las pruebas siguen usando PostgreSQL local (`localhost:5433/cut_test`). No usar `pnpm db:seed` en Supabase.
 - Las pruebas usan `TEST_DATABASE_URL` si existe; si no, `localhost:5433/cut_test`. La guarda en `tests/helpers/test-database-url.ts` se niega a correr si el host no es local o la base no termina en `_test`, para que `TRUNCATE` nunca toque Supabase.
 - `pnpm db:seed` se niega a correr si `DATABASE_URL` no es local. El seed demo solo sirve para Docker.
 - El SQL es fiel al esquema actual y no incluye todavía el hardening de FKs, checks y `NOT NULL` detectado en la auditoría.
@@ -769,3 +769,43 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 **Commit(s):** `7d65c9e` (validación y saneamiento) y el commit de esta bitácora.
 
 **Pendientes o deuda:** corregir el `?` en `.env.local` como `%3F` y volver a probar la conexión; si se usa un host directo de Supabase, cambiar a la cadena del pooler. La validación intencionalmente rechaza hosts remotos que no sean pooler de Supabase.
+
+---
+
+## Diagnóstico y corrección del login silencioso
+
+**Fecha:** 2026-12-09
+
+**Qué se pidió:** Diagnosticar por qué el login vuelve al formulario sin un error útil, registrar solo `code`, `status` y `message` de Supabase, distinguir credenciales inválidas, correo sin confirmar y fallo posterior al login, verificar el upsert en `usuarios` y descartar un bucle de redirección a `/login`, comparar los refs de Supabase sin imprimir claves y cubrir cada rama con un cliente Supabase simulado.
+
+**Diagnóstico:**
+
+- `NEXT_PUBLIC_SUPABASE_URL` y `DATABASE_URL` pertenecen al mismo proyecto: el ref de ambas cadenas es el mismo. La anon key es de tipo publishable; `/auth/v1/settings` respondió 200 con la key y 401 sin ella, así que la key corresponde al proyecto. No se imprimieron claves.
+- En Auth existía un usuario confirmado con `last_sign_in_at` reciente, pero `public.usuarios` seguía vacío.
+- La app que respondía en el puerto 3000 se había iniciado a las 15:19, antes de que `.env.local` se corrigiera a las 15:39. Ese proceso conservaba la `DATABASE_URL` anterior con el `?` sin codificar. `getSessionUser` atrapaba el fallo de conexión y devolvía `null`, por lo que `/panel` redirigía en silencio a `/login?next=/panel`.
+- Se reprodujo el flujo con un usuario temporal de Auth y una cookie creada con el mismo `createServerClient` de `@supabase/ssr`: contra el servidor viejo no se creó la fila ni se mostró el panel neutral; contra un `next start` nuevo en el puerto 3100, con el `.env.local` corregido, se creó la fila y `/panel` mostró la pantalla neutral sin bucle. El usuario temporal y su fila se eliminaron al terminar.
+
+**Qué se hizo y cómo:**
+
+- `loginAction` ahora hace upsert explícito en `usuarios` con `upsertUsuarioDesdeAuth` antes de redirigir. Si el upsert falla, registra el error saneado y devuelve un mensaje neutral sin redirigir; ya no se puede quedar en un bucle silencioso.
+- Los errores de Supabase se registran solo con `{ code, status, message }`. El correo y la contraseña nunca se registran. Se distinguen `email_not_confirmed`, límite de intentos y credenciales inválidas con mensajes en español.
+- `safeNextPath` rechaza `https://`, `//` y rutas que empiezan con `/login`, para que un `next` manipulado no vuelva al formulario. El campo `next` acepta `null`/ausente sin romper la validación.
+- `getSessionUser` ya no descarta el error del upsert: lo registra con `sanitizeConnectionError`, que enmascara cualquier cadena `postgres://`/`postgresql://` y conserva el código.
+- `src/server/session.ts` expone `upsertUsuarioDesdeAuth`, que centraliza el mapeo de `user_metadata` a `usuarios` y reutiliza `upsertUsuario`.
+- `proxy.ts` y `requirePanelSession` solo redirigen a `/login` cuando no hay usuario de Supabase o no se pudo registrar; `/login` no redirige a usuarios autenticados, así que no hay ciclo entre ambos guards.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Causa del login silencioso y upsert explícito". El login falla visiblemente si no se puede escribir en `usuarios`, en vez de autenticar y redirigir a una pantalla que expulsa al usuario.
+
+**Pruebas:** `tests/login.test.ts` con 13 pruebas y un cliente Supabase simulado: validación, credenciales inválidas sin filtrar datos, correo sin confirmar, límite de intentos, upsert y redirección a `next`, `next` inseguro o `/login`, fallo del upsert con cadena enmascarada, usuario ausente y usuario sin correo. Total del proyecto: 29 archivos y **343 pruebas passing**.
+
+**Verificación:**
+
+- `pnpm typecheck` sin salida.
+- `pnpm lint` sin salida.
+- `pnpm test --run`: 29 archivos, **343 pruebas passing**.
+- `pnpm build`: compila correctamente; login, panel y admin siguen como Partial Prerender.
+- E2E con usuario temporal: login con cookie SSR, `/panel` neutral y fila creada en `usuarios` contra el servidor con el entorno corregido; sin fila ni acceso contra el servidor viejo.
+
+**Commit(s):** incluido en el commit de esta corrección.
+
+**Pendientes o deuda:** reiniciar el `next start` del puerto 3000 para que cargue el `.env.local` corregido y el build nuevo; el proceso que estaba activo conservaba el entorno anterior. Las pruebas de login usan el cliente simulado; no hay credenciales reales en el CLI.

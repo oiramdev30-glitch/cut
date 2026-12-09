@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { cache } from "react";
 
+import { sanitizeConnectionError } from "../db/connection-errors";
 import { barberos, membresias, usuarios } from "../db/schema";
 import type { Database } from "./db";
 
@@ -73,6 +74,18 @@ export async function upsertUsuario(
     });
 
   return row;
+}
+
+export async function upsertUsuarioDesdeAuth(
+  user: SupabaseUserLike,
+  database: Database
+): Promise<UsuarioSesion | null> {
+  const input = toSessionUser(user);
+  if (!input) {
+    return null;
+  }
+
+  return upsertUsuario(input, database);
 }
 
 export async function getMembresia(
@@ -175,14 +188,12 @@ export const getSessionUser = cache(
       return null;
     }
 
-    const input = toSessionUser(user);
-    if (!input) {
-      return null;
-    }
-
     try {
-      return await upsertUsuario(input, getDatabase());
-    } catch {
+      return await upsertUsuarioDesdeAuth(user, getDatabase());
+    } catch (error) {
+      console.error("No se pudo registrar el usuario de la sesión.", {
+        message: sanitizeConnectionError(error),
+      });
       return null;
     }
   }
