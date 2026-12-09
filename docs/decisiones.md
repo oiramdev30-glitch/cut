@@ -598,3 +598,36 @@
 
 ### Alcance
 - No se cambió lógica de negocio, permisos ni Server Actions. Los cambios son de presentación, carga y navegación; las pruebas existentes siguen pasando y se agregaron pruebas puras de `greeting`.
+
+## SQL de importación para Supabase
+
+- `esquema-supabase.sql` es una versión fiel del esquema Drizzle actual, no una versión endurecida. Se priorizó que las pruebas posteriores corran contra la misma estructura que usa la app; los FKs faltantes, checks y `NOT NULL` quedan para una migración Drizzle separada.
+- El archivo elimina `\restrict`/`\unrestrict`, el esquema `drizzle` y `drizzle.__drizzle_migrations`. Importar un historial de migraciones vacío haría que `drizzle-kit migrate` intentara replay de `0000`–`0006`; si se usa Drizzle Migrate, conviene correrlo sobre una base vacía, no aplicar este SQL.
+- La transacción `BEGIN`/`COMMIT` evita dejar objetos a medias. `SET LOCAL search_path = public, extensions` permite que `btree_gist` se resuelva tanto si se instala en `public` como si Supabase ya lo tiene en `extensions`.
+- `btree_gist` se instala en `public` con `IF NOT EXISTS` para que la constraint de exclusión no dependa de un `search_path` vacío. Es una decisión de compatibilidad, no de exposición: los `REVOKE` posteriores retiran privilegios a `anon`/`authenticated`.
+- Se revocan privilegios de tablas, secuencias, funciones y `CREATE` sobre `public` a `anon`/`authenticated`, además de los default privileges. La app no usa PostgREST para leer tablas; usa `DATABASE_URL` en el servidor.
+- RLS queda habilitado sin políticas (deny-all para roles no privilegiados). No se usa `FORCE ROW LEVEL SECURITY` porque la app conecta con el rol `postgres` y forzarlo podría romperla; la RLS no es la frontera de tenant de esta app, lo es `src/server/tenant.ts`.
+- Las pruebas de importación se hicieron en una base temporal local de PostgreSQL 16, no en el proyecto real de Supabase. La validación contra Supabase queda pendiente.
+
+## Validación del esquema real de Supabase y causa del login
+
+- La validación se hizo con `supabase db query --linked --project-ref ...`, que usa la Management API y la sesión del CLI; no requiere la contraseña de la base. Las consultas fueron de solo lectura.
+- El esquema público del proyecto CUT coincide con el local: 14 tablas, 108 columnas, 30 constraints, 39 índices, 9 FKs, 14 tablas con RLS, 0 políticas, `citas_sin_traslape`, `btree_gist` en `public` y 3 enums. La única diferencia textual está en el `WHERE` de la constraint de exclusión porque PostgreSQL 17 lo imprime con casts explícitos; es semánticamente equivalente.
+- `drizzle.__drizzle_migrations` no existe en Supabase, como se planeó. No se debe correr `pnpm db:migrate` contra ese proyecto sin reconciliar el historial.
+- Los datos públicos de Supabase están vacíos: 0 usuarios, 0 membresías, 0 barberías, 0 admins, 0 invitaciones y 0 citas. Auth tiene 4 usuarios confirmados; los 4 han iniciado sesión y el último login fue el 2026-12-08 23:35 UTC. Por tanto las credenciales sí funcionan.
+- `.env.local` sigue apuntando a `localhost:5433/cut`, no a Supabase. La app en local está usando PostgreSQL local, no la base del proyecto. En local hay 2 usuarios, 1 membresía, 2 barberías, 1 admin y 4 invitaciones; 2 de los 4 UUID de Auth coinciden con usuarios locales y solo 1 tiene membresía. Un usuario de Auth sin membresía entra a la pantalla neutral de `/panel`; no es un fallo de autenticación.
+- Si se quiere que la app use Supabase, hay que cambiar `DATABASE_URL` por la cadena del pooler del proyecto. No se debe usar `pnpm db:seed` contra Supabase.
+
+## Transaction pooler y `prepare`
+
+- Supabase usa el puerto `6543` para el transaction pooler y `5432` para session pooler o conexión directa. Con transaction pooling no se pueden usar prepared statements por sesión.
+- `src/db/connection-options.ts` expone `usesTransactionPooler(url)`. Los clientes de `src/db/index.ts`, `src/server/db.ts`, `scripts/seed.ts`, `scripts/admin-crear.ts` y `tests/helpers/test-db.ts` activan `prepare: false` solo cuando el puerto es `6543`.
+- En local (`5433`) y en session pooler/directa (`5432`) se mantienen los prepared statements. La detección evita tener que recordar el flag al cambiar de entorno.
+
+## Reset y bootstrap de Supabase
+
+- El reset de datos de la app debe borrar solo las tablas de `public`, el esquema `drizzle` y los enums `estado`, `origen` y `rol`. No debe tocar `auth`, `storage` ni `extensions`.
+- Después del reset se importa `esquema-supabase.sql` desde el SQL Editor de Supabase.
+- Para poblar sin `pnpm db:seed`: crear un usuario en Supabase Auth (correo confirmado), iniciar sesión una vez para que `getSessionUser` cree la fila en `public.usuarios`, ejecutar `pnpm admin:crear <correo>` con `DATABASE_URL` apuntando a Supabase, entrar a `/admin/nueva`, crear la barbería y compartir la invitación del dueño. El dueño se registra desde la invitación y ya puede entrar al panel.
+- `pnpm db:seed` es solo para la base local de demo; crea una barbería ficticia y no debe ejecutarse sobre el proyecto real.
+- Si `DATABASE_URL` apunta a Supabase, `pnpm test` intentaría crear `cut_test` en ese servidor. Las pruebas deben seguir apuntando a PostgreSQL local o usar una variable separada antes de cambiar el entorno.

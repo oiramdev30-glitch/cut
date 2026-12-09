@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { usesTransactionPooler } from "../src/db/connection-options";
 import * as schema from "../src/db/schema";
 
 config({ path: ".env.local" });
@@ -19,7 +20,10 @@ async function main(): Promise<void> {
     throw new Error("DATABASE_URL no está definida");
   }
 
-  const client = postgres(url, { max: 1 });
+  const client = postgres(url, {
+    max: 1,
+    prepare: !usesTransactionPooler(url),
+  });
   const database = drizzle(client, { schema });
 
   try {

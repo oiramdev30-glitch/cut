@@ -19,3 +19,9 @@ out/
 
 # Logs
 *.log
+
+# Generated SQL for Supabase (never commit)
+esquema-*.sql
+
+# Supabase CLI local state
+supabase/.temp/

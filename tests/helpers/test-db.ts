@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { usesTransactionPooler } from "../../src/db/connection-options";
 import * as schema from "../../src/db/schema";
 
 config({ path: ".env.local" });
@@ -18,7 +19,11 @@ export function testDatabaseUrl(): string {
   return url.toString();
 }
 
-export const testClient = postgres(testDatabaseUrl(), { max: 10 });
+const testUrl = testDatabaseUrl();
+export const testClient = postgres(testUrl, {
+  max: 10,
+  prepare: !usesTransactionPooler(testUrl),
+});
 export const testDb = drizzle(testClient, { schema });
 
 export async function truncateAll(): Promise<void> {

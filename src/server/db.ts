@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { usesTransactionPooler } from "../db/connection-options";
 import * as schema from "../db/schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -34,6 +35,7 @@ export function getDatabase(): Database {
     max: 10,
     idle_timeout: 20,
     connect_timeout: 10,
+    prepare: !usesTransactionPooler(url),
   });
   state.database = drizzle(state.client, { schema });
 

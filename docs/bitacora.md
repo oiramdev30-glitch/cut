@@ -60,6 +60,10 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - Las invitaciones se comparten por enlace; no hay envío automático por correo ni WhatsApp, ni limpieza programada de invitaciones expiradas.
 - El registro público y `/panel/nueva` se retiraron; el alta de barberías y el registro de cuentas solo ocurren desde `/admin` y su enlace de invitación.
 - Cobertura de aislamiento multi-tenant: ya cubre las mutaciones principales; mantenerla al agregar nuevas acciones. Las pruebas de permisos viven en `tests/permissions.test.ts` y la concurrencia de invitaciones en `tests/invitaciones-concurrencia.test.ts`.
+- El esquema de Supabase ya se validó contra el proyecto real: 14 tablas, 108 columnas, 30 constraints, 39 índices, 9 FKs, 14 tablas con RLS, 0 políticas, `citas_sin_traslape`, `btree_gist` en `public` y 3 enums. La única diferencia es semántica/textual en el `WHERE` de la constraint por la versión de PostgreSQL.
+- La app local sigue apuntando a PostgreSQL local (`DATABASE_URL=localhost:5433/cut`); para probar contra Supabase hay que cambiarla por la cadena del pooler y hacer el bootstrap de la sección "Reset y bootstrap de Supabase" de `docs/decisiones.md`. No usar `pnpm db:seed` en Supabase.
+- Si `DATABASE_URL` apunta a Supabase, `pnpm test` intentaría crear `cut_test` en ese servidor. Mantener las pruebas contra PostgreSQL local o separar `TEST_DATABASE_URL` antes de cambiar el entorno.
+- El SQL es fiel al esquema actual y no incluye todavía el hardening de FKs, checks y `NOT NULL` detectado en la auditoría.
 
 ---
 
@@ -606,3 +610,67 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 **Commit(s):** `7ad3f39` (pulido visual, guía y pruebas).
 
 **Pendientes o deuda:** validar el pulido en dispositivos reales; medir la navegación autenticada con una sesión real; revisar contraste de estados en agenda; no hay Playwright en el proyecto; el saludo depende de la hora local de la barbería y no del navegador.
+
+---
+
+## SQL de importación para Supabase
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Generar un único archivo SQL listo para importar en Supabase, sin ejecutar migraciones, para hacer las pruebas después.
+
+**Qué se hizo y cómo:**
+
+- `esquema-supabase.sql` en la raíz: transacción única con `BEGIN`/`COMMIT`, las 14 tablas públicas, enums, índices, uniques, PK, checks, FKs, `citas_sin_traslape` y RLS en las 14 tablas.
+- Se eliminaron los meta-comandos `psql` (`\restrict`/`\unrestrict`), el esquema/tabla `drizzle.__drizzle_migrations` y los `SET` de `search_path`/`row_security` del dump.
+- Se agregaron `REVOKE` explícitos para `anon` y `authenticated` sobre tablas, secuencias, funciones y `CREATE` del esquema `public`, además de `ALTER DEFAULT PRIVILEGES`.
+- `.gitignore`: `esquema-*.sql` para no commitear ni el dump ni el SQL generado.
+- El archivo es fiel al esquema Drizzle actual; no incluye el hardening pendiente (FKs faltantes, checks, `NOT NULL` en `citas.estado`/`origen`, índices de agenda). Esos cambios requieren una migración Drizzle nueva.
+- Al omitir `drizzle.__drizzle_migrations`, este SQL no deja preparado `pnpm db:migrate` para Supabase; si más adelante se usa Drizzle Migrate, hay que correrlo sobre una base vacía o reconciliar el historial.
+
+**Validación local:**
+
+- Se creó una base temporal `cut_supabase_check` en PostgreSQL 16 y se importó el archivo completo. Resultado: 14 tablas públicas, 14 con RLS, 9 FKs, 0 políticas, `citas_sin_traslape` presente y `btree_gist` en `public`; sin privilegios para `anon`/`authenticated`.
+- La base temporal y los roles `anon`/`authenticated` creados solo para la prueba se eliminaron después.
+
+**Verificación:**
+
+- `pnpm typecheck` sin salida.
+- `pnpm lint` sin salida.
+- `pnpm test --run`: 25 archivos, **296 pruebas passing**.
+- `pnpm build`: compila correctamente; las rutas del panel y admin siguen como Partial Prerender.
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** importar el SQL en Supabase y probar la app contra ese proyecto; después crear la migración Drizzle de hardening para eliminar el drift entre el SQL y `src/db/schema/`.
+
+---
+
+## Validación de Supabase, pooler y diagnóstico del login
+
+**Fecha:** 2026-12-08
+
+**Qué se pidió:** Verificar la conexión a Supabase, comparar el esquema real con las migraciones, revisar `prepare` para transaction pooler, buscar hardcodes, comprobar el manejo de sesión sin usuario o membresía, diagnosticar el login de barbería, documentar el reset y correr todas las verificaciones.
+
+**Qué se hizo y cómo:**
+
+- Se validó el proyecto CUT con `supabase db query --linked --project-ref ...` (Management API, solo lectura). Resultado: 14 tablas públicas, 108 columnas, 30 constraints, 39 índices, 9 FKs, 14 tablas con RLS, 0 políticas, `citas_sin_traslape`, `btree_gist` en `public`, 3 enums y sin `drizzle.__drizzle_migrations`. La comparación de columnas, constraints, índices, políticas y enums contra la base local dio 0 diferencias; solo cambia la impresión del `WHERE` de la constraint de exclusión entre PostgreSQL 16 y 17.
+- Se comprobó también por PostgREST con la llave anónima que las 14 tablas y sus columnas existen en Supabase; `anon` recibe `permission denied`, consistente con los `REVOKE` del SQL.
+- Datos de Supabase: 0 usuarios, 0 membresías, 0 barberías, 0 admins, 0 invitaciones y 0 citas en `public`; 4 usuarios en Auth, los 4 confirmados y con login, el último el 2026-12-08 23:35 UTC. Los datos públicos están vacíos, pero las credenciales de Auth funcionan.
+- `.env.local` sigue apuntando a `localhost:5433/cut`: la app en local no está usando la base de Supabase. En local hay 2 usuarios, 1 membresía, 2 barberías, 1 admin y 4 invitaciones; 2 UUID de Auth coinciden con usuarios locales y solo 1 tiene membresía. Por eso una cuenta de Auth sin membresía cae en la pantalla neutral de `/panel`; no es un error de contraseña.
+- `getSessionContext` ya maneja bien los casos sin usuario (`getSessionUser` devuelve `null`) y sin membresía (`getSessionContext` devuelve `null`). La pantalla neutral y las redirecciones existentes están cubiertas por `tests/session.test.ts` y `tests/panel-guard.test.ts`. El `catch` de `getSessionUser` oculta errores de base y devuelve `null`; no se cambió para no alterar el comportamiento.
+- `git grep` de `localhost`, `5433` y `127.0.0.1` en `src` y `scripts` no encontró hardcodes. Las cadenas locales solo viven en `.env.local` y `.env.example`.
+- Se agregó `src/db/connection-options.ts` con `usesTransactionPooler(url)` (puerto `6543`). `src/db/index.ts`, `src/server/db.ts`, `scripts/seed.ts`, `scripts/admin-crear.ts` y `tests/helpers/test-db.ts` usan `prepare: false` solo en transaction pooler; en `5432`, `5433` o sin puerto conservan prepared statements.
+- Se documentaron la validación, la causa del login, el pooler y el reset/bootstrap en `docs/decisiones.md`. El reset solo borra las tablas de la app, el esquema `drizzle` y los enums; no toca `auth`, `storage` ni `extensions`. El bootstrap crea un usuario en Auth, inicia sesión una vez, ejecuta `pnpm admin:crear`, crea la barbería desde `/admin/nueva` y comparte la invitación del dueño. `pnpm db:seed` queda prohibido para Supabase.
+
+**Pruebas y verificación:**
+
+- Se agregó `tests/db-connection.test.ts` con 5 casos del detector de transaction pooler.
+- `pnpm typecheck` sin salida.
+- `pnpm lint` sin salida.
+- `pnpm test --run`: 26 archivos, **301 pruebas passing**.
+- `pnpm build`: compila correctamente; las rutas del panel y admin siguen como Partial Prerender.
+
+**Commit(s):** pendiente.
+
+**Pendientes o deuda:** cambiar `DATABASE_URL` a la cadena de Supabase si se quiere que la app local use ese proyecto; hacer el bootstrap de datos; separar `TEST_DATABASE_URL` antes de apuntar las pruebas a Supabase; crear la migración Drizzle de hardening para eliminar el drift entre el SQL y `src/db/schema/`.
