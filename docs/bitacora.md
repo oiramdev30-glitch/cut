@@ -766,6 +766,6 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 - `pnpm build`: compila correctamente; panel y admin siguen como Partial Prerender.
 - `pnpm admin:crear alguien@example.com` con la cadena actual responde sin revelar el valor: `DATABASE_URL inválida (CARACTER_INVALIDO): La contraseña de DATABASE_URL contiene "?" sin codificar: usa %3F o simplifica la contraseña.`
 
-**Commit(s):** pendiente de registrar.
+**Commit(s):** `7d65c9e` (validación y saneamiento) y el commit de esta bitácora.
 
 **Pendientes o deuda:** corregir el `?` en `.env.local` como `%3F` y volver a probar la conexión; si se usa un host directo de Supabase, cambiar a la cadena del pooler. La validación intencionalmente rechaza hosts remotos que no sean pooler de Supabase.
