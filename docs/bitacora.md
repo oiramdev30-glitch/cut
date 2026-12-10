@@ -16,7 +16,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El panel, `/admin` y las pantallas públicas de reserva, confirmación, cancelación, login e invitación comparten el tema y tokens; la raíz `/` conserva el tema base.
 - Disponibilidad pública optimizada a 7 consultas por petición, incluyendo la opción "cualquier barbero": horarios, bloqueos y citas se cargan en lote para todos los barberos del servicio. La precarga del día siguiente es oportunista y las respuestas obsoletas se descartan.
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
-- Panel de administración de plataforma en `/admin`: dashboard con cifras agregadas (activas, pendientes, suspendidas, citas del último mes y por semana), alta de barberías en `/admin/nueva`, invitación del dueño con enlace de un solo uso, suspensión/reactivación y auditoría en línea de tiempo en `/admin/auditoria`. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
+- Panel de administración de plataforma en `/admin`: dashboard con cifras agregadas (activas, pendientes, suspendidas, por vencer, vencidas, inactivas, citas del último mes y por semana), búsqueda por nombre/slug y filtros por estado y plan, alta de barberías en `/admin/nueva`, invitación del dueño con enlace de un solo uso, suspensión/reactivación y auditoría en línea de tiempo en `/admin/auditoria`. Cada barbería tiene detalle en `/admin/barberias/[id]` con plan, pago y vencimiento editables, métricas agregadas, invitación, notas internas y su auditoría. La suscripción se crea en la misma transacción que la barbería. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Panel y `/admin` con cascarón persistente: `PanelGuard`/`AdminGuard` viven en el layout bajo `<Suspense>` con `await connection()`, resuelven la sesión una sola vez por petición con `cache()` de React y montan `PanelShell`/`AdminShell` alrededor del contenido. Las páginas solo renderizan su contenido y los `loading.tsx` muestran esqueletos con la forma de cada módulo; el cascarón no se repinta al navegar. Ninguna ruta lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
@@ -69,6 +69,8 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 - Las pruebas usan `TEST_DATABASE_URL` si existe; si no, `localhost:5433/cut_test`. La guarda en `tests/helpers/test-database-url.ts` se niega a correr si el host no es local o la base no termina en `_test`, para que `TRUNCATE` nunca toque Supabase.
 - `pnpm db:seed` se niega a correr si `DATABASE_URL` no es local. El seed demo solo sirve para Docker.
 - El SQL es fiel al esquema actual y no incluye todavía el hardening de FKs, checks y `NOT NULL` detectado en la auditoría.
+- La migración `0007_smart_nehzno.sql` (suscripciones, notas internas, backfill y RLS) se aplicó en local, pero **no** se aplicó a Supabase. Hay que ejecutar el SQL de esa migración manualmente en el SQL Editor antes de usar estas pantallas contra la base real.
+- La página de detalle `/admin/barberias/[id]` calcula `ultimaActividad` con la última cita (`citas.inicio`) o la última membresía (`membresias.updated_at`); no existe un registro de sesiones, así que una barbería sin citas ni membresías aparece como "sin actividad registrada".
 
 ---
 
@@ -858,3 +860,34 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 **Commit(s):** `eac85bc` (rediseño, optimización y pruebas) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar visualmente en un navegador móvil con datos demo y credenciales reales; el CLI no tiene sesión de barbería. No se midió TTFB ni se automatizó un E2E visual en esta tarea.
+
+---
+
+## Fase E: suscripciones, notas internas y detalle de barbería
+
+**Fecha:** 2026-12-10
+
+**Qué se pidió:** Implementar suscripciones y notas internas de administración, consultas agregadas, acciones de plan y pagos, filtros y tarjetas de alerta en `/admin`, página de detalle por barbería y pruebas, sin exponer datos personales de clientes y sin tocar Supabase, Mercado Pago, correos ni deploy.
+
+**Qué se hizo y cómo:**
+
+- Esquema `suscripciones` (una por barbería, plan/prueba-básico-pro, pago/pendiente-pagado-exento, vencimiento, monto en centavos, autor) y `notas_admin` (texto de 1 a 2000 caracteres, autor y FK). Migración `0007_smart_nehzno.sql` con backfill idempotente de suscripciones `prueba`/`pendiente` para barberías existentes y RLS sin políticas en ambas tablas.
+- El alta de barberías desde `/admin` crea la suscripción en la misma transacción. Las acciones nuevas `cambiarPlan`, `registrarPago`, `crearNota`, `editarNota` y `borrarNota` validan con Zod, verifican `admins_plataforma`, usan transacción y escriben auditoría sin secretos ni texto de notas.
+- `src/server/queries/admin.ts` incorpora `buscarBarberiasAdmin` (texto por nombre/slug, estado, plan, vencidas, por vencer, inactivas y paginación), `getAdminBarberiaDetalle`, `getAdminAlertas`, `listNotasAdmin` y `listAuditoriaBarberia`. Los agregados se cargan en lote; no se consultan clientes ni citas individuales.
+- `/admin` muestra tarjetas de por vencer, vencidas e inactivas, formulario de búsqueda/filtros y enlace a cada detalle. `/admin/barberias/[id]` muestra métricas, plan y pago editables, vencimiento, invitación del dueño, notas CRUD y auditoría, con esqueletos de carga y Suspense.
+- Pruebas nuevas en `tests/admin-suscripciones.test.ts`: backfill idempotente, RLS sin políticas, alta atómica, filtros y paginación, última actividad e inactividad, vencida sin suspensión, pagos, notas con auditoría sin contenido, aislamiento de notas y rechazo a no administradores, además de una prueba explícita de que ninguna consulta de administración expone nombre o teléfono de clientes.
+
+**Pruebas:** 31 archivos y **359 pruebas passing** (345 previas + 14 nuevas).
+
+**Verificación:**
+
+- `pnpm typecheck`: sin errores.
+- `pnpm lint`: sin errores ni advertencias.
+- `pnpm test --run`: 31 archivos, **359 pruebas passing**.
+- `pnpm build`: compila correctamente; `/admin` y `/admin/barberias/[id]` quedan como Partial Prerender y no hay rutas bloqueantes.
+
+**Incidente:** se ejecutó una vez `pnpm db:migrate` sin `DATABASE_URL` local y tomó `.env.local` (pooler de Supabase); falló con código 1 y no se reintentó contra Supabase. La migración se aplicó en local con `postgresql://cutuser:cutpass@localhost:5433/cut`. La migración `0007` **no** está aplicada en Supabase: debe ejecutarse manualmente en el SQL Editor.
+
+**Commit(s):** `1ab6895` (esquema, acciones, UI y pruebas) y el commit de esta bitácora.
+
+**Pendientes o deuda:** aplicar el SQL de `0007_smart_nehzno.sql` en Supabase antes de usar estas pantallas contra la base real; validar visualmente el detalle en móvil con datos reales.
