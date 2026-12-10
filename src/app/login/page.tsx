@@ -1,13 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { PublicShell } from "@/app/_components/public-shell";
+import { Skeleton } from "@/app/_components/skeleton";
 
 import { LoginForm } from "./login-form";
 
@@ -23,9 +18,9 @@ interface PageProps {
 function LoginSkeleton() {
   return (
     <div className="space-y-4" aria-hidden="true">
-      <div className="h-9 w-full animate-pulse rounded-md bg-muted" />
-      <div className="h-9 w-full animate-pulse rounded-md bg-muted" />
-      <div className="h-9 w-full animate-pulse rounded-md bg-muted" />
+      <Skeleton className="h-11 w-full rounded-md" />
+      <Skeleton className="h-11 w-full rounded-md" />
+      <Skeleton className="h-12 w-full rounded-md" />
     </div>
   );
 }
@@ -39,30 +34,38 @@ async function LoginContent({ searchParams }: PageProps) {
 
 export default function LoginPage({ searchParams }: PageProps) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 py-12">
-      <div className="w-full max-w-md space-y-4">
-        <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Panel de la barbería
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Entra para administrar tu negocio.
-          </p>
+    <PublicShell>
+      <main className="flex flex-1 flex-col justify-center gap-6 px-4 py-10">
+        <header className="flex flex-col items-center gap-3 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full border border-border bg-card">
+            <div
+              className="flex h-6 w-2 flex-col overflow-hidden rounded-full"
+              aria-hidden="true"
+            >
+              <div className="flex-1 bg-brand" />
+              <div className="h-0.5 bg-foreground" />
+              <div className="flex-1 bg-barber-red" />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold">Iniciar sesión</h1>
+            <p className="text-[13px] text-muted-foreground">
+              Ingresa a tu panel de barbería
+            </p>
+          </div>
+        </header>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <Suspense fallback={<LoginSkeleton />}>
+            <LoginContent searchParams={searchParams} />
+          </Suspense>
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Iniciar sesión</CardTitle>
-            <CardDescription>
-              Usa el correo y la contraseña de tu cuenta.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Suspense fallback={<LoginSkeleton />}>
-              <LoginContent searchParams={searchParams} />
-            </Suspense>
-          </CardContent>
-        </Card>
-      </div>
-    </main>
+
+        <p className="text-center text-[13px] text-muted-foreground">
+          El acceso a la plataforma es exclusivo por invitación.
+        </p>
+      </main>
+    </PublicShell>
   );
 }

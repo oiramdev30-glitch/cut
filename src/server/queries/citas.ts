@@ -1,6 +1,12 @@
 import { and, eq } from "drizzle-orm";
 
-import { barberias, barberos, cita_servicios, citas } from "../../db/schema";
+import {
+  barberias,
+  barberos,
+  cita_servicios,
+  citas,
+  clientes,
+} from "../../db/schema";
 import type { Database } from "../db";
 import { tenantFilter } from "../tenant";
 
@@ -10,6 +16,8 @@ export interface PublicCita {
   barberiaSlug: string;
   barberiaNombre: string;
   telefonoWhatsapp: string | null;
+  direccion: string | null;
+  clienteNombre: string | null;
   timezone: string;
   inicio: string;
   fin: string;
@@ -25,6 +33,8 @@ const publicCitaSelection = {
   barberiaSlug: barberias.slug,
   barberiaNombre: barberias.nombre,
   telefonoWhatsapp: barberias.telefonoWhatsapp,
+  direccion: barberias.direccion,
+  clienteNombre: clientes.nombre,
   timezone: barberias.timezone,
   inicio: citas.inicio,
   fin: citas.fin,
@@ -46,7 +56,14 @@ function publicCitaQuery(database: Database) {
         eq(barberos.barberiaId, citas.barberiaId)
       )
     )
-    .leftJoin(cita_servicios, eq(cita_servicios.citaId, citas.id));
+    .leftJoin(cita_servicios, eq(cita_servicios.citaId, citas.id))
+    .leftJoin(
+      clientes,
+      and(
+        eq(clientes.id, citas.clienteId),
+        eq(clientes.barberiaId, citas.barberiaId)
+      )
+    );
 }
 
 export async function getCitaByTokenHash(

@@ -1,8 +1,10 @@
 "use client";
 
+import { AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { PasswordInput } from "@/app/_components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,15 +28,31 @@ export function RegistroInvitacionForm({
   const next = `/invitacion/${token}`;
 
   return (
-    <form action={formAction} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="email">Correo</Label>
+    <form action={formAction} className="flex flex-col gap-4">
+      {state.error ? (
+        <div
+          className="flex items-start gap-2 rounded-md border border-status-cancelled bg-status-cancelled-bg p-3"
+          role="alert"
+        >
+          <AlertCircle
+            className="mt-0.5 size-4 shrink-0 text-status-cancelled"
+            aria-hidden="true"
+          />
+          <p className="text-[13px] text-status-cancelled text-pretty">
+            {state.error}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="email">Correo electrónico</Label>
         <Input
           id="email"
           name="email"
           type="email"
           autoComplete="email"
           placeholder="tu@correo.com"
+          className="min-h-11 bg-secondary"
           required
         />
         {state.fieldErrors?.email ? (
@@ -42,12 +60,11 @@ export function RegistroInvitacionForm({
         ) : null}
       </div>
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-1">
         <Label htmlFor="password">Contraseña</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           placeholder="Mínimo 8 caracteres"
           required
@@ -59,26 +76,25 @@ export function RegistroInvitacionForm({
         ) : null}
       </div>
 
-      {state.error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {state.error}
-        </p>
-      ) : null}
-
       {state.message ? (
         <p className="text-sm text-muted-foreground" role="status">
           {state.message}
         </p>
       ) : null}
 
-      <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Creando cuenta..." : "Crear cuenta"}
+      <Button
+        type="submit"
+        className="min-h-12 w-full"
+        size="lg"
+        disabled={pending}
+      >
+        {pending ? "Creando cuenta..." : "Crear mi cuenta"}
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-center text-[13px] text-muted-foreground">
         ¿Ya tienes cuenta?{" "}
         <Link
-          className="font-medium text-foreground underline"
+          className="font-medium text-brand-bright underline"
           href={`/login?next=${encodeURIComponent(next)}`}
         >
           Iniciar sesión

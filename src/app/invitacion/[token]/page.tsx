@@ -1,16 +1,15 @@
+import { AlertCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  iniciales,
+  PublicShell,
+} from "@/app/_components/public-shell";
+import { Skeleton } from "@/app/_components/skeleton";
+import { Button } from "@/components/ui/button";
 import { getInvitacionPorToken } from "@/server/actions/invitaciones";
 import { getDatabase } from "@/server/db";
 import { getSessionUser } from "@/server/session";
@@ -30,37 +29,28 @@ interface PageProps {
 
 function InvitacionSkeleton() {
   return (
-    <Card aria-hidden="true">
-      <CardHeader className="space-y-2">
-        <div className="h-5 w-40 animate-pulse rounded bg-muted" />
-        <div className="h-4 w-56 animate-pulse rounded bg-muted" />
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="h-4 w-full animate-pulse rounded bg-muted" />
-        <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
-      </CardContent>
-    </Card>
+    <PublicShell>
+      <main
+        className="flex flex-1 flex-col justify-center gap-6 px-4 py-10"
+        aria-hidden="true"
+      >
+        <div className="flex flex-col items-center gap-3">
+          <Skeleton className="size-14 rounded-full" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-56 w-full rounded-lg" />
+      </main>
+    </PublicShell>
   );
 }
 
 export default function InvitacionPage({ params }: PageProps) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 py-12">
-      <div className="w-full max-w-md space-y-4">
-        <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Invitación de barbero
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Únete al equipo y administra tu agenda.
-          </p>
-        </div>
-
-        <Suspense fallback={<InvitacionSkeleton />}>
-          <InvitacionContent params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<InvitacionSkeleton />}>
+      <InvitacionContent params={params} />
+    </Suspense>
   );
 }
 
@@ -72,42 +62,77 @@ async function InvitacionContent({ params }: PageProps) {
   const invitacion = await getInvitacionPorToken(token, database);
   const usuario = await getSessionUser();
 
+  if (!invitacion) {
+    return (
+      <PublicShell>
+        <main className="flex flex-1 items-center px-4 py-12">
+          <article className="flex w-full flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-status-cancelled bg-status-cancelled-bg">
+              <AlertCircle
+                className="size-6 text-status-cancelled"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h1 className="text-xl font-semibold">Invitación no válida</h1>
+              <p className="text-sm text-muted-foreground text-pretty">
+                El enlace expiró, ya se usó o fue revocado. Pide uno nuevo al
+                dueño.
+              </p>
+            </div>
+            <Button asChild variant="outline" className="min-h-11 w-full">
+              <Link href="/login">Ir a iniciar sesión</Link>
+            </Button>
+          </article>
+        </main>
+      </PublicShell>
+    );
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {invitacion ? invitacion.barberiaNombre : "Invitación no válida"}
-        </CardTitle>
-        <CardDescription>
-          {invitacion
-            ? `Te invitaron como ${invitacion.barberoNombre}.`
-            : "El enlace expiró, ya se usó o fue revocado. Pide uno nuevo al dueño."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {invitacion ? (
-          usuario ? (
-            <>
+    <PublicShell>
+      <main className="flex flex-1 flex-col justify-center gap-6 px-4 py-10">
+        <header className="flex flex-col items-center gap-3 text-center">
+          <div className="flex size-14 items-center justify-center rounded-full border border-brand/60 bg-brand-muted">
+            <span className="text-base font-semibold text-brand-bright">
+              {iniciales(invitacion.barberiaNombre)}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-brand-bright">
+              Invitación a {invitacion.barberiaNombre}
+            </span>
+            <h1 className="text-xl font-semibold text-balance">
+              {usuario ? "Acepta tu invitación" : "Bienvenido, crea tu acceso"}
+            </h1>
+            <p className="text-[13px] text-muted-foreground text-pretty">
+              {usuario
+                ? `Te invitaron como ${invitacion.barberoNombre}.`
+                : "Configura tu contraseña para comenzar a administrar tu agenda."}
+            </p>
+          </div>
+        </header>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          {usuario ? (
+            <div className="flex flex-col gap-3">
               <p className="text-sm text-muted-foreground">
                 Sesión iniciada como {usuario.email}.
               </p>
               <AceptarForm token={token} />
-            </>
+            </div>
           ) : (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <p className="text-sm text-muted-foreground">
                 Crea una cuenta para aceptar la invitación. Solo puedes
                 registrarte desde un enlace de invitación válido.
               </p>
               <RegistroInvitacionForm token={token} />
             </div>
-          )
-        ) : (
-          <Button asChild variant="outline">
-            <Link href="/login">Ir a iniciar sesión</Link>
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </div>
+      </main>
+    </PublicShell>
   );
 }

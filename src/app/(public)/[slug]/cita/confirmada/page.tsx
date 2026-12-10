@@ -1,17 +1,18 @@
+import { Bookmark, Check, MessageCircle, Plus, Scissors } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
+import { CopyPathButton } from "@/app/_components/copy-path-button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  PublicHeader,
+  PublicHeaderSkeleton,
+  PublicShell,
+} from "@/app/_components/public-shell";
+import { Skeleton } from "@/app/_components/skeleton";
 import { formatLocalDateTime } from "@/lib/booking-dates";
 import { BOOKING_TOKEN_COOKIE } from "@/lib/booking-types";
 import { formatMxn } from "@/lib/format";
@@ -43,10 +44,15 @@ export async function generateMetadata({
 
 function ConfirmationSkeleton() {
   return (
-    <div className="space-y-5" aria-hidden="true">
-      <div className="h-9 w-52 animate-pulse rounded bg-muted" />
-      <div className="h-64 animate-pulse rounded-xl border bg-card" />
-    </div>
+    <PublicShell>
+      <PublicHeaderSkeleton />
+      <div className="flex flex-col gap-5 px-4 py-6" aria-hidden="true">
+        <Skeleton className="mx-auto size-16 rounded-full" />
+        <Skeleton className="mx-auto h-7 w-48" />
+        <Skeleton className="h-64 w-full rounded-lg" />
+        <Skeleton className="h-28 w-full rounded-lg" />
+      </div>
+    </PublicShell>
   );
 }
 
@@ -54,10 +60,12 @@ function MissingBooking({
   slug,
   nombre,
   telefono,
+  direccion,
 }: {
   slug: string;
   nombre: string;
   telefono: string | null;
+  direccion: string | null;
 }) {
   const whatsapp = buildWhatsAppHref(
     telefono,
@@ -65,36 +73,52 @@ function MissingBooking({
   );
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        No encontramos tu reserva
-      </h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>El enlace expiró o la reserva no está disponible</CardTitle>
-          <CardDescription>
-            Si acabas de reservar, vuelve a intentarlo o contacta a{" "}
-            {nombre} para confirmar tu cita.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2 sm:flex-row">
-          <Button asChild>
-            <Link href={`/${slug}`}>Volver a reservar</Link>
-          </Button>
-          {whatsapp ? (
-            <Button asChild variant="outline">
-              <a href={whatsapp} target="_blank" rel="noreferrer">
+    <PublicShell>
+      <PublicHeader
+        nombre={nombre}
+        direccion={direccion}
+        whatsappHref={whatsapp}
+      />
+      <main className="flex flex-1 flex-col gap-4 px-4 py-6">
+        <h1 className="text-xl font-semibold">No encontramos tu reserva</h1>
+
+        <article className="rounded-lg border border-border bg-card p-4">
+          <h2 className="text-base font-semibold">
+            El enlace expiró o la reserva no está disponible
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Si acabas de reservar, vuelve a intentarlo o contacta a {nombre}{" "}
+            para confirmar tu cita.
+          </p>
+
+          <div className="mt-4 flex flex-col gap-2">
+            <Link
+              href={`/${slug}`}
+              className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Volver a reservar
+            </Link>
+            {whatsapp ? (
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold text-status-confirmed"
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
                 Escribir por WhatsApp
               </a>
-            </Button>
-          ) : null}
-        </CardContent>
-      </Card>
-    </div>
+            ) : null}
+          </div>
+        </article>
+      </main>
+    </PublicShell>
   );
 }
 
 async function ConfirmationContent({ params }: PageProps) {
+  await connection();
+
   const { slug } = await params;
   const database = getDatabase();
   const barberia = await getBarberiaBySlug(slug, database);
@@ -102,6 +126,11 @@ async function ConfirmationContent({ params }: PageProps) {
   if (!barberia) {
     notFound();
   }
+
+  const whatsappBarberia = buildWhatsAppHref(
+    barberia.telefonoWhatsapp,
+    `Hola, quiero información sobre una cita en ${barberia.nombre}.`
+  );
 
   const cookieStore = await cookies();
   const token = cookieStore.get(BOOKING_TOKEN_COOKIE)?.value;
@@ -112,6 +141,7 @@ async function ConfirmationContent({ params }: PageProps) {
         slug={slug}
         nombre={barberia.nombre}
         telefono={barberia.telefonoWhatsapp}
+        direccion={barberia.direccion}
       />
     );
   }
@@ -128,6 +158,7 @@ async function ConfirmationContent({ params }: PageProps) {
         slug={slug}
         nombre={barberia.nombre}
         telefono={barberia.telefonoWhatsapp}
+        direccion={barberia.direccion}
       />
     );
   }
@@ -137,91 +168,139 @@ async function ConfirmationContent({ params }: PageProps) {
     cita.telefonoWhatsapp,
     `Hola, acabo de reservar ${cita.servicioNombre ?? "una cita"} el ${local.label}.`
   );
+  const rutaCancelar = `/cancelar/${token}`;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          Reserva en línea
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Cita confirmada
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Te esperamos en {cita.barberiaNombre}.
-        </p>
-      </div>
+    <PublicShell>
+      <PublicHeader
+        nombre={cita.barberiaNombre}
+        direccion={cita.direccion}
+        whatsappHref={whatsappBarberia}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalles de tu cita</CardTitle>
-          <CardDescription>
-            Guarda este enlace para cancelar si lo necesitas.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <dl className="space-y-3 text-sm">
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground">Servicio</dt>
-              <dd className="text-right font-medium">
-                {cita.servicioNombre ?? "Servicio"}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground">Barbero</dt>
-              <dd className="text-right font-medium">
-                {cita.barberoNombre ?? "Cualquiera disponible"}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground">Fecha y hora</dt>
-              <dd className="text-right font-medium">{local.label}</dd>
-            </div>
-            <div className="flex items-start justify-between gap-4 border-t pt-3">
-              <dt className="text-muted-foreground">Precio</dt>
-              <dd className="text-right text-base font-semibold">
-                {formatMxn(cita.totalCentavos ?? 0)}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            {whatsapp ? (
-              <Button asChild variant="outline">
-                <a href={whatsapp} target="_blank" rel="noreferrer">
-                  Escribir por WhatsApp
-                </a>
-              </Button>
-            ) : null}
-            <Button asChild variant="ghost">
-              <Link href={`/${slug}`}>Reservar otra cita</Link>
-            </Button>
+      <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+        <section
+          aria-label="Confirmación de cita"
+          className="flex flex-col items-center gap-3 text-center"
+        >
+          <div className="flex size-16 items-center justify-center rounded-full border border-status-confirmed bg-status-confirmed-bg">
+            <Check
+              className="size-8 text-status-confirmed"
+              strokeWidth={2.5}
+              aria-hidden="true"
+            />
           </div>
-        </CardContent>
-      </Card>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold text-balance">
+              Cita confirmada
+            </h1>
+            <p className="text-sm text-muted-foreground text-pretty">
+              Te esperamos en {cita.barberiaNombre}. No necesitas crear cuenta.
+            </p>
+          </div>
+        </section>
 
-      <Card>
-        <CardContent className="space-y-2 pt-6">
-          <p className="text-sm text-muted-foreground">
-            ¿No puedes asistir? Cancela tu cita desde este enlace.
-          </p>
-          <Button asChild variant="outline" className="w-full sm:w-auto">
-            <Link href={`/cancelar/${token}`}>Cancelar mi cita</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+        <section aria-label="Resumen de tu cita">
+          <article className="divide-y divide-border rounded-lg border border-border bg-card p-4">
+            <div className="flex items-center justify-between gap-3 pb-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Scissors
+                  className="size-4 shrink-0 text-brand-bright"
+                  aria-hidden="true"
+                />
+                <span className="truncate text-base font-semibold">
+                  {cita.servicioNombre ?? "Servicio"}
+                </span>
+              </div>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-brand-bright">
+                {formatMxn(cita.totalCentavos ?? 0)} MXN
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 py-3">
+              <span className="text-[13px] text-muted-foreground">
+                Barbero
+              </span>
+              <span className="text-right text-sm">
+                {cita.barberoNombre ?? "Cualquiera disponible"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 py-3">
+              <span className="text-[13px] text-muted-foreground">
+                Fecha y hora
+              </span>
+              <div className="text-right">
+                <span className="block text-sm font-semibold tabular-nums">
+                  {local.label}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  Hora local de la barbería
+                </span>
+              </div>
+            </div>
+
+            {cita.direccion ? (
+              <div className="flex items-start justify-between gap-3 pt-3">
+                <span className="shrink-0 text-[13px] text-muted-foreground">
+                  Dirección
+                </span>
+                <span className="text-right text-[13px] text-pretty">
+                  {cita.direccion}
+                </span>
+              </div>
+            ) : null}
+          </article>
+        </section>
+
+        <section aria-label="Enlace para gestionar tu cita">
+          <article className="flex flex-col gap-3 rounded-lg border border-brand/60 bg-brand-muted p-4">
+            <div className="flex items-start gap-2 text-brand-bright">
+              <Bookmark className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <p className="text-sm text-pretty">
+                Guarda este enlace para cancelar o cambiar tu cita
+              </p>
+            </div>
+
+            <div className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-card p-2 pl-3">
+              <span className="truncate text-[13px] text-muted-foreground">
+                {rutaCancelar}
+              </span>
+              <CopyPathButton path={rutaCancelar} />
+            </div>
+          </article>
+        </section>
+
+        <section aria-label="Acciones siguientes" className="flex flex-col gap-2">
+          {whatsapp ? (
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-status-confirmed bg-status-confirmed-bg px-4 text-sm font-semibold text-status-confirmed"
+            >
+              <MessageCircle className="size-5" aria-hidden="true" />
+              Escribir por WhatsApp a la barbería
+            </a>
+          ) : null}
+
+          <Link
+            href={`/${slug}`}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-primary-foreground"
+          >
+            <Plus className="size-5" aria-hidden="true" />
+            Reservar otra cita
+          </Link>
+        </section>
+      </main>
+    </PublicShell>
   );
 }
 
 export default function Page({ params }: PageProps) {
   return (
-    <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-xl">
-        <Suspense fallback={<ConfirmationSkeleton />}>
-          <ConfirmationContent params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<ConfirmationSkeleton />}>
+      <ConfirmationContent params={params} />
+    </Suspense>
   );
 }

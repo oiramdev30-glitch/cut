@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { connection } from "next/server";
+import { cache, Suspense } from "react";
 
+import {
+  PublicHeader,
+  PublicHeaderSkeleton,
+  PublicShell,
+} from "@/app/_components/public-shell";
+import { Skeleton } from "@/app/_components/skeleton";
 import { buildDateStrip } from "@/lib/booking-dates";
 import { now, utcToLocal } from "@/lib/time";
+import { buildWhatsAppHref } from "@/lib/whatsapp";
 import { getDatabase } from "@/server/db";
 import {
   getBarberiaBySlug,
@@ -18,11 +26,15 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+const getBarberia = cache((slug: string) =>
+  getBarberiaBySlug(slug, getDatabase())
+);
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const barberia = await getBarberiaBySlug(slug, getDatabase());
+  const barberia = await getBarberia(slug);
 
   if (!barberia) {
     return { title: "Barbería no encontrada" };
@@ -36,26 +48,34 @@ export async function generateMetadata({
 
 function BookingSkeleton() {
   return (
-    <div className="space-y-5" aria-hidden="true">
-      <div className="space-y-2">
-        <div className="h-4 w-28 animate-pulse rounded bg-muted" />
-        <div className="h-9 w-56 animate-pulse rounded bg-muted" />
-        <div className="h-4 w-full animate-pulse rounded bg-muted" />
+    <PublicShell>
+      <PublicHeaderSkeleton />
+      <div className="flex flex-col gap-6 px-4 pt-4 pb-36" aria-hidden="true">
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-40" />
+          {[0, 1, 2].map((item) => (
+            <Skeleton key={item} className="h-[68px] w-full rounded-lg" />
+          ))}
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-36" />
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 9 }, (_, index) => (
+              <Skeleton key={index} className="h-11 rounded-md" />
+            ))}
+          </div>
+        </div>
       </div>
-      {[0, 1, 2].map((item) => (
-        <div
-          key={item}
-          className="h-40 animate-pulse rounded-xl border bg-card"
-        />
-      ))}
-    </div>
+    </PublicShell>
   );
 }
 
 async function BookingContent({ params }: PageProps) {
+  await connection();
+
   const { slug } = await params;
   const database = getDatabase();
-  const barberia = await getBarberiaBySlug(slug, database);
+  const barberia = await getBarberia(slug);
 
   if (!barberia) {
     notFound();
@@ -69,38 +89,45 @@ async function BookingContent({ params }: PageProps) {
 
   const todayLocal = utcToLocal(now(), barberia.timezone).fecha;
   const dates = buildDateStrip(todayLocal, barberia.anticipacionMaxDias);
+  const whatsappHref = buildWhatsAppHref(
+    barberia.telefonoWhatsapp,
+    `Hola, quiero información sobre una cita en ${barberia.nombre}.`
+  );
 
   return (
-    <BookingFlow
-      barberia={{
-        slug: barberia.slug,
-        nombre: barberia.nombre,
-        timezone: barberia.timezone,
-      }}
-      servicios={servicios.map((servicio) => ({
-        id: servicio.id,
-        nombre: servicio.nombre,
-        duracionMin: servicio.duracionMin,
-        precioCentavos: servicio.precioCentavos,
-      }))}
-      barberos={barberos.map((barbero) => ({
-        id: barbero.id,
-        nombre: barbero.nombre,
-      }))}
-      barberosPorServicio={barberosPorServicio}
-      dates={dates}
-    />
+    <PublicShell>
+      <PublicHeader
+        nombre={barberia.nombre}
+        direccion={barberia.direccion}
+        whatsappHref={whatsappHref}
+      />
+      <BookingFlow
+        barberia={{
+          slug: barberia.slug,
+          nombre: barberia.nombre,
+          timezone: barberia.timezone,
+        }}
+        servicios={servicios.map((servicio) => ({
+          id: servicio.id,
+          nombre: servicio.nombre,
+          duracionMin: servicio.duracionMin,
+          precioCentavos: servicio.precioCentavos,
+        }))}
+        barberos={barberos.map((barbero) => ({
+          id: barbero.id,
+          nombre: barbero.nombre,
+        }))}
+        barberosPorServicio={barberosPorServicio}
+        dates={dates}
+      />
+    </PublicShell>
   );
 }
 
 export default function Page({ params }: PageProps) {
   return (
-    <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-xl">
-        <Suspense fallback={<BookingSkeleton />}>
-          <BookingContent params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<BookingSkeleton />}>
+      <BookingContent params={params} />
+    </Suspense>
   );
 }

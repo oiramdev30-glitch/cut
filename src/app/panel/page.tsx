@@ -7,6 +7,8 @@ import {
   Circle,
   CircleCheck,
   Clock,
+  LogOut,
+  Store,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -80,21 +82,35 @@ function estiloEstado(estado: string | null): EstadoEstilo {
 function SinBarberia() {
   return (
     <main className="panel-theme flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6">
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold">
+      <article className="flex w-full max-w-md flex-col items-center gap-5 rounded-2xl border border-border bg-card p-6 text-center">
+        <div className="flex size-16 items-center justify-center rounded-full border border-brand/60 bg-brand-muted">
+          <Store className="size-8 text-brand-bright" aria-hidden="true" />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <h1 className="text-lg font-semibold text-balance">
             Tu cuenta aún no tiene una barbería asignada
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Contacta a quien te invitó para que te envíe un enlace de acceso.
+          <p className="text-sm text-muted-foreground text-pretty">
+            Pide al dueño de tu barbería o al administrador de la plataforma que
+            te envíe un enlace de invitación para activar tu acceso.
           </p>
         </div>
-        <form action={cerrarSesionAction}>
-          <Button type="submit" variant="outline">
-            Cerrar sesión
+
+        <form action={cerrarSesionAction} className="w-full">
+          <Button
+            type="submit"
+            variant="outline"
+            className="min-h-11 w-full gap-2"
+          >
+            <LogOut
+              className="size-4 text-status-cancelled"
+              aria-hidden="true"
+            />
+            Salir
           </Button>
         </form>
-      </div>
+      </article>
     </main>
   );
 }

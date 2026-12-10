@@ -1,19 +1,20 @@
+import { AlertCircle, Scissors } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  PublicHeader,
+  PublicHeaderSkeleton,
+  PublicShell,
+} from "@/app/_components/public-shell";
+import { Skeleton } from "@/app/_components/skeleton";
 import { formatLocalDateTime } from "@/lib/booking-dates";
 import { GENERIC_CANCEL_MESSAGE } from "@/lib/booking-errors";
 import { citaEstadoLabel } from "@/lib/cita-status";
 import { formatMxn } from "@/lib/format";
+import { buildWhatsAppHref } from "@/lib/whatsapp";
 import { getDatabase } from "@/server/db";
 import { getCitaByTokenHashGlobal } from "@/server/queries";
 import { hashToken } from "@/server/tokens";
@@ -31,31 +32,62 @@ export const metadata: Metadata = {
 
 function CancelSkeleton() {
   return (
-    <div className="space-y-5" aria-hidden="true">
-      <div className="h-8 w-44 animate-pulse rounded bg-muted" />
-      <div className="h-64 animate-pulse rounded-xl border bg-card" />
-    </div>
+    <PublicShell>
+      <PublicHeaderSkeleton />
+      <div className="flex flex-col gap-5 px-4 py-6" aria-hidden="true">
+        <Skeleton className="h-8 w-44" />
+        <Skeleton className="h-64 w-full rounded-lg" />
+        <Skeleton className="h-12 w-full rounded-md" />
+      </div>
+    </PublicShell>
   );
+}
+
+function estiloEstado(estado: string | null): string {
+  switch (estado) {
+    case "confirmada":
+      return "bg-status-confirmed-bg text-status-confirmed";
+    case "completada":
+      return "bg-status-completed-bg text-status-completed";
+    case "no_asistio":
+      return "bg-status-noshow-bg text-status-noshow";
+    default:
+      return "bg-status-cancelled-bg text-status-cancelled";
+  }
 }
 
 function InvalidToken() {
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        No pudimos encontrar esta cita
-      </h1>
-      <Card>
-        <CardContent className="pt-6">
-          <p className="text-sm text-muted-foreground">
-            {GENERIC_CANCEL_MESSAGE}
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <PublicShell>
+      <main className="flex flex-1 items-center px-4 py-12">
+        <article className="flex w-full flex-col items-center gap-4 rounded-lg border border-border bg-card p-6 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full border border-status-cancelled bg-status-cancelled-bg">
+            <AlertCircle
+              className="size-6 text-status-cancelled"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold">No pudimos encontrar tu cita</h1>
+            <p className="text-sm text-muted-foreground text-pretty">
+              {GENERIC_CANCEL_MESSAGE}
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border bg-secondary px-4 text-sm font-semibold"
+          >
+            Volver al inicio
+          </Link>
+        </article>
+      </main>
+    </PublicShell>
   );
 }
 
 async function CancelContent({ params }: PageProps) {
+  await connection();
+
   const { token } = await params;
   const cita = await getCitaByTokenHashGlobal(
     hashToken(token),
@@ -68,80 +100,97 @@ async function CancelContent({ params }: PageProps) {
 
   const local = formatLocalDateTime(cita.inicio, cita.timezone);
   const canCancel = cita.estado === "confirmada";
+  const whatsapp = buildWhatsAppHref(
+    cita.telefonoWhatsapp,
+    "Hola, necesito ayuda con la cancelación de mi cita."
+  );
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          Cancelación de cita
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {cita.barberiaNombre}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Estado: {citaEstadoLabel(cita.estado)}
-        </p>
-      </div>
+    <PublicShell>
+      <PublicHeader
+        nombre={cita.barberiaNombre}
+        direccion={cita.direccion}
+        whatsappHref={whatsapp}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Detalles de tu cita</CardTitle>
-          <CardDescription>
-            Revisa la información antes de cancelar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <dl className="space-y-3 text-sm">
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground">Servicio</dt>
-              <dd className="text-right font-medium">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold">Tu cita</h1>
+          <span
+            role="status"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium ${estiloEstado(cita.estado)}`}
+          >
+            <span
+              className="size-1.5 rounded-full bg-current"
+              aria-hidden="true"
+            />
+            {citaEstadoLabel(cita.estado)}
+          </span>
+        </div>
+
+        <article className="divide-y divide-border rounded-lg border border-border bg-card p-4">
+          <div className="flex items-center justify-between gap-3 pb-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <Scissors
+                className="size-4 shrink-0 text-brand-bright"
+                aria-hidden="true"
+              />
+              <span className="truncate text-base font-semibold">
                 {cita.servicioNombre ?? "Servicio"}
-              </dd>
+              </span>
             </div>
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground">Barbero</dt>
-              <dd className="text-right font-medium">
-                {cita.barberoNombre ?? "Cualquiera disponible"}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground">Fecha y hora</dt>
-              <dd className="text-right font-medium">{local.label}</dd>
-            </div>
-            <div className="flex items-start justify-between gap-4 border-t pt-3">
-              <dt className="text-muted-foreground">Precio</dt>
-              <dd className="text-right text-base font-semibold">
-                {formatMxn(cita.totalCentavos ?? 0)}
-              </dd>
-            </div>
-          </dl>
+            <span className="shrink-0 text-sm font-semibold tabular-nums text-brand-bright">
+              {formatMxn(cita.totalCentavos ?? 0)} MXN
+            </span>
+          </div>
 
-          <CancelForm
-            token={token}
-            barberiaSlug={cita.barberiaSlug}
-            telefonoWhatsapp={cita.telefonoWhatsapp}
-            canCancel={canCancel}
-          />
-        </CardContent>
-      </Card>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <span className="text-[13px] text-muted-foreground">Barbero</span>
+            <span className="text-right text-sm">
+              {cita.barberoNombre ?? "Cualquiera disponible"}
+            </span>
+          </div>
 
-      <Button asChild variant="ghost">
-        <Link href={`/${cita.barberiaSlug}`}>
-          Volver a {cita.barberiaNombre}
-        </Link>
-      </Button>
-    </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <span className="text-[13px] text-muted-foreground">
+              Fecha y hora
+            </span>
+            <div className="text-right">
+              <span className="block text-sm font-semibold tabular-nums">
+                {local.label}
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                Hora local de la barbería
+              </span>
+            </div>
+          </div>
+
+          {cita.clienteNombre ? (
+            <div className="flex items-center justify-between gap-3 pt-3">
+              <span className="text-[13px] text-muted-foreground">
+                A nombre de
+              </span>
+              <span className="text-right text-sm">{cita.clienteNombre}</span>
+            </div>
+          ) : null}
+        </article>
+
+        <CancelForm
+          token={token}
+          barberiaSlug={cita.barberiaSlug}
+          telefonoWhatsapp={cita.telefonoWhatsapp}
+          canCancel={canCancel}
+          resumen={`${local.label} · ${cita.servicioNombre ?? "tu cita"}`}
+        />
+      </main>
+    </PublicShell>
   );
 }
 
 export default function Page({ params }: PageProps) {
   return (
-    <main className="min-h-dvh bg-muted/30 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-xl">
-        <Suspense fallback={<CancelSkeleton />}>
-          <CancelContent params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense fallback={<CancelSkeleton />}>
+      <CancelContent params={params} />
+    </Suspense>
   );
 }

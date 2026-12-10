@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import { barbero_servicios, barberos, servicios } from "../../db/schema";
 import type { Database } from "../db";
@@ -132,6 +132,60 @@ export async function listBarberosPorServicio(
   }
 
   return result;
+}
+
+export interface ServicioOverride {
+  duracionMin: number | null;
+  precioCentavos: number | null;
+}
+
+export async function listServicioOverrides(
+  barberiaId: string,
+  servicioId: string,
+  barberoIds: string[],
+  database: Database
+): Promise<Map<string, ServicioOverride>> {
+  if (barberoIds.length === 0) {
+    return new Map();
+  }
+
+  const rows = await database
+    .select({
+      barberoId: barbero_servicios.barberoId,
+      duracionMin: barbero_servicios.duracionMinOverride,
+      precioCentavos: barbero_servicios.precioCentavosOverride,
+    })
+    .from(barbero_servicios)
+    .innerJoin(
+      barberos,
+      and(
+        eq(barberos.id, barbero_servicios.barberoId),
+        eq(barberos.barberiaId, barberiaId)
+      )
+    )
+    .innerJoin(
+      servicios,
+      and(
+        eq(servicios.id, barbero_servicios.servicioId),
+        eq(servicios.barberiaId, barberiaId)
+      )
+    )
+    .where(
+      and(
+        eq(barbero_servicios.servicioId, servicioId),
+        inArray(barbero_servicios.barberoId, barberoIds)
+      )
+    );
+
+  return new Map(
+    rows.map((row) => [
+      row.barberoId,
+      {
+        duracionMin: row.duracionMin,
+        precioCentavos: row.precioCentavos,
+      },
+    ])
+  );
 }
 
 export interface EffectiveService {

@@ -1,16 +1,17 @@
-"use client";
+﻿"use client";
 
+import {
+  CalendarOff,
+  Check,
+  Loader2,
+  RefreshCw,
+  Scissors,
+  Sparkles,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Skeleton } from "@/app/_components/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { bookingErrorMessage } from "@/lib/booking-errors";
@@ -54,28 +55,36 @@ interface FieldErrors {
   telefono?: string;
 }
 
+const STEP_LABELS = [
+  "1. Servicio",
+  "2. Barbero",
+  "3. Fecha y hora",
+  "4. Tus datos",
+] as const;
+
 function StepTitle({
   number,
   title,
-  description,
 }: {
   number: number;
   title: string;
-  description: string;
 }) {
   return (
-    <CardHeader>
-      <div className="flex items-start gap-3">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-          {number}
-        </span>
-        <div className="space-y-1">
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
-      </div>
-    </CardHeader>
+    <div className="flex items-center gap-2">
+      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-muted text-[11px] font-medium tabular-nums text-brand-bright">
+        {number}
+      </span>
+      <h2 className="text-base font-semibold">{title}</h2>
+    </div>
   );
+}
+
+function availabilityKey(
+  servicioId: string,
+  barberoId: string,
+  fecha: string
+): string {
+  return `${servicioId}|${barberoId}|${fecha}`;
 }
 
 export function BookingFlow({
@@ -100,6 +109,7 @@ export function BookingFlow({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const requestId = useRef(0);
+  const prefetched = useRef(new Map<string, AvailabilitySlot[]>());
 
   const servicio = servicios.find((item) => item.id === servicioId) ?? null;
   const barbero = barberos.find((item) => item.id === barberoId) ?? null;
@@ -116,12 +126,82 @@ export function BookingFlow({
     ? utcToLocal(new Date(slotSeleccionado.start), barberia.timezone).hora
     : null;
 
-  async function loadSlots(
+  const currentStep = start ? 4 : servicioId ? 3 : 1;
+  const resumenMeta =
+    [horaSeleccionada, servicio ? formatMxn(servicio.precioCentavos) : null]
+      .filter(Boolean)
+      .join(" · ") || "Elige fecha y hora";
+
+  function prefetchNextDay(
     servicioValue: string,
     barberoValue: string,
     fechaValue: string
   ) {
+    const index = dates.findIndex((item) => item.value === fechaValue);
+    const nextDate = dates[index + 1];
+
+    if (!nextDate) {
+      return;
+    }
+
+    const key = availabilityKey(servicioValue, barberoValue, nextDate.value);
+    if (prefetched.current.has(key)) {
+      return;
+    }
+
+    void loadSlots(servicioValue, barberoValue, nextDate.value, {
+      background: true,
+    });
+  }
+
+  async function loadSlots(
+    servicioValue: string,
+    barberoValue: string,
+    fechaValue: string,
+    options: { background?: boolean; force?: boolean } = {}
+  ) {
     if (!fechaValue) {
+      return;
+    }
+
+    const key = availabilityKey(servicioValue, barberoValue, fechaValue);
+
+    if (!options.force) {
+      const cached = prefetched.current.get(key);
+      if (cached) {
+        prefetched.current.delete(key);
+
+        if (options.background) {
+          return;
+        }
+
+        setSlots(cached);
+        setLoadingSlots(false);
+        setSlotsError(null);
+        setStart((current) =>
+          cached.some((slot) => slot.start === current) ? current : null
+        );
+        prefetchNextDay(servicioValue, barberoValue, fechaValue);
+        return;
+      }
+    }
+
+    if (options.background) {
+      try {
+        const result = await getAvailabilityAction({
+          slug: barberia.slug,
+          date: fechaValue,
+          servicioId: servicioValue,
+          barberoId: barberoValue,
+        });
+
+        if (result.ok) {
+          prefetched.current.set(key, result.slots);
+        }
+      } catch {
+        return;
+      }
+
       return;
     }
 
@@ -151,6 +231,7 @@ export function BookingFlow({
             ? current
             : null
         );
+        prefetchNextDay(servicioValue, barberoValue, fechaValue);
         return;
       }
 
@@ -253,7 +334,7 @@ export function BookingFlow({
         result.code === "SLOT_NO_DISPONIBLE"
       ) {
         setStart(null);
-        void loadSlots(servicioId, barberoId, fecha);
+        void loadSlots(servicioId, barberoId, fecha, { force: true });
       }
     } catch {
       setSubmitError("Ocurrió un error. Inténtalo de nuevo.");
@@ -265,32 +346,47 @@ export function BookingFlow({
   const sinServicios = servicios.length === 0;
 
   return (
-    <div className="space-y-5">
-      <header className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          Reserva en línea
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {barberia.nombre}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Elige tu servicio, barbero y horario. Confirma al final.
-        </p>
-      </header>
+    <>
+      <div
+        aria-label="Progreso de reserva"
+        className="flex flex-col gap-2 border-b border-border bg-secondary/60 px-4 py-3"
+      >
+        <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+          {STEP_LABELS.map((label, index) => (
+            <div
+              key={label}
+              className={cn(
+                "h-1.5 rounded-full",
+                index < currentStep ? "bg-brand" : "bg-border"
+              )}
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-4 gap-1 text-center">
+          {STEP_LABELS.map((label, index) => (
+            <span
+              key={label}
+              className={cn(
+                "text-[11px] font-medium",
+                index < currentStep ? "text-brand-bright" : "text-muted-foreground"
+              )}
+            >
+              {label}
+            </span>
+          ))}
+        </div>
+      </div>
 
-      <Card>
-        <StepTitle
-          number={1}
-          title="Servicio"
-          description="Selecciona lo que necesitas."
-        />
-        <CardContent>
+      <main className="flex flex-1 flex-col gap-6 px-4 pt-4 pb-36">
+        <section aria-label="Paso 1: Elige tu servicio" className="flex flex-col gap-3">
+          <StepTitle number={1} title="Elige un servicio" />
+
           {sinServicios ? (
-            <p className="text-sm text-muted-foreground">
+            <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
               Esta barbería aún no tiene servicios disponibles.
-            </p>
+            </div>
           ) : (
-            <div className="grid gap-3">
+            <div className="flex flex-col gap-2">
               {servicios.map((item) => {
                 const selected = item.id === servicioId;
 
@@ -301,19 +397,31 @@ export function BookingFlow({
                     aria-pressed={selected}
                     onClick={() => selectServicio(item.id)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-4 rounded-xl border bg-card p-4 text-left transition-colors",
+                      "flex min-h-[68px] w-full items-center justify-between gap-3 rounded-lg border p-4 text-left transition-colors",
                       selected
-                        ? "border-primary ring-1 ring-primary"
-                        : "hover:border-foreground/30"
+                        ? "border-brand bg-brand-muted"
+                        : "border-border bg-card hover:bg-secondary"
                     )}
                   >
-                    <span className="space-y-1">
-                      <span className="block font-medium">{item.nombre}</span>
-                      <span className="block text-sm text-muted-foreground">
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-base font-semibold">
+                        {item.nombre}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[13px] tabular-nums",
+                          selected ? "text-brand-bright" : "text-muted-foreground"
+                        )}
+                      >
                         {item.duracionMin} min
                       </span>
                     </span>
-                    <span className="font-semibold">
+                    <span
+                      className={cn(
+                        "shrink-0 text-sm font-semibold tabular-nums",
+                        selected ? "text-brand-bright" : "text-foreground"
+                      )}
+                    >
                       {formatMxn(item.precioCentavos)}
                     </span>
                   </button>
@@ -321,44 +429,54 @@ export function BookingFlow({
               })}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </section>
 
-      {servicio ? (
-        <Card>
-          <StepTitle
-            number={2}
-            title="Barbero"
-            description="Puedes elegir a alguien en específico o dejar que te asignemos."
-          />
-          <CardContent>
+        {servicio ? (
+          <section aria-label="Paso 2: Elige tu barbero" className="flex flex-col gap-3">
+            <StepTitle number={2} title="Elige un barbero" />
+
             {barberosDisponibles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
                 No hay barberos disponibles para este servicio.
-              </p>
+              </div>
             ) : (
-              <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   aria-pressed={barberoId === "any"}
                   onClick={() => selectBarbero("any")}
                   className={cn(
-                    "rounded-xl border bg-card p-4 text-left transition-colors",
+                    "col-span-2 flex min-h-14 items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors",
                     barberoId === "any"
-                      ? "border-primary ring-1 ring-primary"
-                      : "hover:border-foreground/30"
+                      ? "border-brand bg-brand-muted"
+                      : "border-border bg-card hover:bg-secondary"
                   )}
                 >
-                  <span className="block font-medium">
-                    Cualquiera disponible
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-primary-foreground">
+                      <Sparkles className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="flex flex-col">
+                      <span className="text-base font-semibold">
+                        Cualquiera disponible
+                      </span>
+                      <span className="text-[13px] text-brand-bright">
+                        Te asignamos el primer horario libre
+                      </span>
+                    </span>
                   </span>
-                  <span className="block text-sm text-muted-foreground">
-                    Te asignamos al primer barbero con espacio.
-                  </span>
+                  {barberoId === "any" ? (
+                    <Check className="size-5 shrink-0 text-brand-bright" aria-hidden="true" />
+                  ) : null}
                 </button>
 
                 {barberosDisponibles.map((item) => {
                   const selected = item.id === barberoId;
+                  const initials = item.nombre
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((part) => part[0]?.toUpperCase() ?? "")
+                    .join("");
 
                   return (
                     <button
@@ -367,36 +485,36 @@ export function BookingFlow({
                       aria-pressed={selected}
                       onClick={() => selectBarbero(item.id)}
                       className={cn(
-                        "rounded-xl border bg-card p-4 text-left font-medium transition-colors",
+                        "flex min-h-14 items-center gap-2 rounded-lg border p-3 text-left transition-colors",
                         selected
-                          ? "border-primary ring-1 ring-primary"
-                          : "hover:border-foreground/30"
+                          ? "border-brand bg-brand-muted"
+                          : "border-border bg-card hover:bg-secondary"
                       )}
                     >
-                      {item.nombre}
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-brand-bright">
+                        {initials || "?"}
+                      </span>
+                      <span className="min-w-0 truncate text-sm font-medium">
+                        {item.nombre}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             )}
-          </CardContent>
-        </Card>
-      ) : null}
+          </section>
+        ) : null}
 
-      {servicio ? (
-        <Card>
-          <StepTitle
-            number={3}
-            title="Fecha y hora"
-            description="Los horarios están en la zona de la barbería."
-          />
-          <CardContent className="space-y-4">
+        {servicio ? (
+          <section aria-label="Paso 3: Fecha y hora" className="flex flex-col gap-3">
+            <StepTitle number={3} title="Fecha y hora" />
+
             {dates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
+              <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
                 No hay fechas disponibles por ahora.
-              </p>
+              </div>
             ) : (
-              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
+              <div className="flex gap-2 overflow-x-auto pb-1">
                 {dates.map((item) => {
                   const selected = item.value === fecha;
 
@@ -407,17 +525,29 @@ export function BookingFlow({
                       aria-pressed={selected}
                       onClick={() => selectFecha(item.value)}
                       className={cn(
-                        "flex min-w-16 shrink-0 flex-col items-center rounded-xl border px-3 py-2 transition-colors",
+                        "flex min-h-[72px] min-w-[68px] shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-2 transition-colors",
                         selected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "bg-card hover:border-foreground/30"
+                          ? "border-brand bg-brand text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:bg-secondary"
                       )}
                     >
-                      <span className="text-xs uppercase tracking-wide opacity-80">
+                      <span
+                        className={cn(
+                          "text-[11px] font-medium",
+                          selected ? "" : "text-muted-foreground"
+                        )}
+                      >
                         {item.weekday}
                       </span>
-                      <span className="text-lg font-semibold">{item.day}</span>
-                      <span className="text-xs uppercase tracking-wide opacity-80">
+                      <span className="text-xl font-semibold tabular-nums">
+                        {item.day}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[11px] font-medium",
+                          selected ? "" : "text-muted-foreground"
+                        )}
+                      >
                         {item.month}
                       </span>
                     </button>
@@ -427,37 +557,56 @@ export function BookingFlow({
             )}
 
             {loadingSlots ? (
-              <p className="text-sm text-muted-foreground">
-                Cargando horarios...
-              </p>
+              <div
+                className="grid grid-cols-3 gap-2"
+                aria-label="Cargando horarios disponibles"
+              >
+                {Array.from({ length: 9 }, (_, index) => (
+                  <Skeleton key={index} className="h-11 rounded-md" />
+                ))}
+              </div>
             ) : null}
 
             {!loadingSlots && slotsError ? (
-              <div className="space-y-2" role="alert">
+              <div
+                className="flex flex-col items-start gap-2 rounded-lg border border-destructive/40 bg-card p-4"
+                role="alert"
+              >
                 <p className="text-sm text-destructive">{slotsError}</p>
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   onClick={() => {
                     if (servicioId) {
-                      void loadSlots(servicioId, barberoId, fecha);
+                      void loadSlots(servicioId, barberoId, fecha, {
+                        force: true,
+                      });
                     }
                   }}
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-secondary px-3 text-sm font-medium"
                 >
+                  <RefreshCw className="size-4" aria-hidden="true" />
                   Reintentar
-                </Button>
+                </button>
               </div>
             ) : null}
 
             {!loadingSlots && !slotsError && slots.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No hay horarios disponibles este día. Prueba otra fecha.
-              </p>
+              <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-card p-6 text-center">
+                <span className="flex size-12 items-center justify-center rounded-full bg-secondary">
+                  <CalendarOff
+                    className="size-6 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </span>
+                <p className="text-base font-semibold">No hay horarios este día</p>
+                <p className="text-[13px] text-muted-foreground">
+                  Elige otro día en el calendario para ver espacios libres.
+                </p>
+              </div>
             ) : null}
 
             {!loadingSlots && !slotsError && slots.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-3 gap-2">
                 {slots.map((slot) => {
                   const hora = utcToLocal(
                     new Date(slot.start),
@@ -475,10 +624,10 @@ export function BookingFlow({
                         setSubmitError(null);
                       }}
                       className={cn(
-                        "rounded-lg border px-2 py-2 text-sm font-medium transition-colors",
+                        "min-h-11 rounded-md border text-sm font-semibold tabular-nums transition-colors",
                         selected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "bg-card hover:border-foreground/30"
+                          ? "border-brand bg-brand text-primary-foreground"
+                          : "border-border bg-card hover:bg-secondary"
                       )}
                     >
                       {hora}
@@ -487,133 +636,125 @@ export function BookingFlow({
                 })}
               </div>
             ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
+          </section>
+        ) : null}
 
-      {start && servicio ? (
-        <Card>
-          <StepTitle
-            number={4}
-            title="Tus datos"
-            description="Los usamos para confirmar tu cita por WhatsApp."
-          />
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="nombre">Nombre</Label>
-              <Input
-                id="nombre"
-                name="nombre"
-                autoComplete="name"
-                maxLength={200}
-                value={nombre}
-                onChange={(event) => setNombre(event.target.value)}
-                aria-invalid={Boolean(fieldErrors.nombre)}
-                aria-describedby={
-                  fieldErrors.nombre ? "nombre-error" : undefined
-                }
-              />
-              {fieldErrors.nombre ? (
-                <p id="nombre-error" className="text-sm text-destructive">
-                  {fieldErrors.nombre}
+        {start && servicio ? (
+          <section aria-label="Paso 4: Tus datos" className="flex flex-col gap-3">
+            <StepTitle number={4} title="Tus datos" />
+
+            <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
+              <div className="flex flex-col gap-2 rounded-md bg-secondary p-3 text-sm">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Scissors className="size-4 text-brand-bright" aria-hidden="true" />
+                  <span>{servicio.nombre}</span>
+                  <span className="ml-auto tabular-nums text-brand-bright">
+                    {formatMxn(servicio.precioCentavos)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                  <span>{barbero?.nombre ?? "Cualquiera disponible"}</span>
+                  <span className="text-right tabular-nums text-foreground">
+                    {fechaSeleccionada?.label ?? fecha}
+                    {horaSeleccionada ? ` · ${horaSeleccionada}` : ""}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="nombre">Tu nombre</Label>
+                <Input
+                  id="nombre"
+                  name="nombre"
+                  autoComplete="name"
+                  maxLength={200}
+                  placeholder="Ej. Mateo Hernández"
+                  className="min-h-11 bg-secondary"
+                  value={nombre}
+                  onChange={(event) => setNombre(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.nombre)}
+                  aria-describedby={
+                    fieldErrors.nombre ? "nombre-error" : undefined
+                  }
+                />
+                {fieldErrors.nombre ? (
+                  <p id="nombre-error" className="text-sm text-destructive">
+                    {fieldErrors.nombre}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="telefono">Tu WhatsApp</Label>
+                <Input
+                  id="telefono"
+                  name="telefono"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={20}
+                  placeholder="55 0000 0000"
+                  className="min-h-11 bg-secondary tabular-nums"
+                  value={telefono}
+                  onChange={(event) => setTelefono(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.telefono)}
+                  aria-describedby={
+                    fieldErrors.telefono ? "telefono-error" : undefined
+                  }
+                />
+                {fieldErrors.telefono ? (
+                  <p id="telefono-error" className="text-sm text-destructive">
+                    {fieldErrors.telefono}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="hidden" aria-hidden="true">
+                <Label htmlFor="website">Sitio web</Label>
+                <Input
+                  id="website"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(event) => setWebsite(event.target.value)}
+                />
+              </div>
+
+              {submitError ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {submitError}
                 </p>
               ) : null}
             </div>
+          </section>
+        ) : null}
+      </main>
 
-            <div className="space-y-2">
-              <Label htmlFor="telefono">WhatsApp</Label>
-              <Input
-                id="telefono"
-                name="telefono"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                maxLength={20}
-                placeholder="10 dígitos"
-                value={telefono}
-                onChange={(event) => setTelefono(event.target.value)}
-                aria-invalid={Boolean(fieldErrors.telefono)}
-                aria-describedby={
-                  fieldErrors.telefono ? "telefono-error" : undefined
-                }
-              />
-              {fieldErrors.telefono ? (
-                <p id="telefono-error" className="text-sm text-destructive">
-                  {fieldErrors.telefono}
-                </p>
-              ) : null}
-            </div>
+      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-secondary/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-base font-semibold">
+              {servicio?.nombre ?? "Elige un servicio"}
+            </span>
+            <span className="text-[13px] tabular-nums text-brand-bright">
+              {resumenMeta}
+            </span>
+          </div>
 
-            <div className="hidden" aria-hidden="true">
-              <Label htmlFor="website">Sitio web</Label>
-              <Input
-                id="website"
-                name="website"
-                tabIndex={-1}
-                autoComplete="off"
-                value={website}
-                onChange={(event) => setWebsite(event.target.value)}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {start && servicio && horaSeleccionada ? (
-        <Card>
-          <StepTitle
-            number={5}
-            title="Confirma tu cita"
-            description="Revisa los detalles antes de reservar."
-          />
-          <CardContent className="space-y-4">
-            <dl className="space-y-3 text-sm">
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-muted-foreground">Servicio</dt>
-                <dd className="text-right font-medium">{servicio.nombre}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-muted-foreground">Barbero</dt>
-                <dd className="text-right font-medium">
-                  {barbero?.nombre ?? "Cualquiera disponible"}
-                </dd>
-              </div>
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-muted-foreground">Fecha</dt>
-                <dd className="text-right font-medium">
-                  {fechaSeleccionada?.label ?? fecha}
-                </dd>
-              </div>
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-muted-foreground">Hora</dt>
-                <dd className="text-right font-medium">{horaSeleccionada}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-4 border-t pt-3">
-                <dt className="text-muted-foreground">Precio</dt>
-                <dd className="text-right text-base font-semibold">
-                  {formatMxn(servicio.precioCentavos)}
-                </dd>
-              </div>
-            </dl>
-
-            {submitError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {submitError}
-              </p>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={submitting || !servicioId || !start}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-md bg-brand px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand/90 disabled:pointer-events-none disabled:opacity-60"
+          >
+            {submitting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : null}
-
-            <Button
-              type="button"
-              className="w-full"
-              size="lg"
-              disabled={submitting}
-              onClick={handleSubmit}
-            >
-              {submitting ? "Reservando..." : "Reservar"}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-    </div>
+            {submitting ? "Reservando..." : "Reservar"}
+          </button>
+        </div>
+      </footer>
+    </>
   );
 }

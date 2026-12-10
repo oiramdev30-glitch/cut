@@ -1,7 +1,9 @@
 "use client";
 
+import { AlertCircle } from "lucide-react";
 import { useActionState } from "react";
 
+import { PasswordInput } from "@/app/_components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,17 +20,33 @@ export function LoginForm({ next }: { next: string }) {
   );
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
 
-      <div className="space-y-2">
-        <Label htmlFor="email">Correo</Label>
+      {state.error ? (
+        <div
+          className="flex items-start gap-2 rounded-md border border-status-cancelled bg-status-cancelled-bg p-3"
+          role="alert"
+        >
+          <AlertCircle
+            className="mt-0.5 size-4 shrink-0 text-status-cancelled"
+            aria-hidden="true"
+          />
+          <p className="text-[13px] text-status-cancelled text-pretty">
+            {state.error}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="email">Correo electrónico</Label>
         <Input
           id="email"
           name="email"
           type="email"
           autoComplete="email"
           placeholder="tu@correo.com"
+          className="min-h-11 bg-secondary"
           required
         />
         {state.fieldErrors?.email ? (
@@ -36,14 +54,13 @@ export function LoginForm({ next }: { next: string }) {
         ) : null}
       </div>
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-1">
         <Label htmlFor="password">Contraseña</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
-          placeholder="Mínimo 8 caracteres"
+          placeholder="Tu contraseña"
           required
         />
         {state.fieldErrors?.password ? (
@@ -53,19 +70,14 @@ export function LoginForm({ next }: { next: string }) {
         ) : null}
       </div>
 
-      {state.error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {state.error}
-        </p>
-      ) : null}
-
-      <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Entrando..." : "Entrar"}
+      <Button
+        type="submit"
+        className="min-h-12 w-full"
+        size="lg"
+        disabled={pending}
+      >
+        {pending ? "Entrando..." : "Iniciar sesión"}
       </Button>
-
-      <p className="text-center text-sm text-muted-foreground">
-        El acceso es por invitación. Pide un enlace a quien te invitó.
-      </p>
     </form>
   );
 }
