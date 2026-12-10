@@ -1,4 +1,5 @@
 import type { CitaAfectada } from "../queries/agenda";
+import type { PagoEstado, PlanSuscripcion } from "../queries/admin";
 
 export type BookingErrorCode =
   | "DATOS_INVALIDOS"
@@ -170,6 +171,27 @@ export type RevocarInvitacionDuenoResult =
 
 export type CambiarEstadoBarberiaResult =
   | { ok: true; activa: boolean }
+  | { ok: false; code: AdminErrorCode };
+
+export type CambiarPlanAdminResult =
+  | { ok: true; plan: PlanSuscripcion }
+  | { ok: false; code: AdminErrorCode };
+
+export type RegistrarPagoAdminResult =
+  | {
+      ok: true;
+      pagoEstado: PagoEstado;
+      montoCentavos: number | null;
+      venceAt: string | null;
+    }
+  | { ok: false; code: AdminErrorCode };
+
+export type NotaAdminResult =
+  | { ok: true; notaId: string }
+  | { ok: false; code: AdminErrorCode };
+
+export type BorrarNotaAdminResult =
+  | { ok: true; notaId: string }
   | { ok: false; code: AdminErrorCode };
 
 export type PerfilBarberoResult =

@@ -44,6 +44,29 @@ export function AdminAuditoriaSkeleton() {
   );
 }
 
+export function AdminDetalleSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <Skeleton className="h-4 w-28" />
+      <HeaderSkeleton />
+      <div className="grid grid-cols-2 gap-3">
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl" />
+      </div>
+      <Skeleton className="h-56 rounded-2xl" />
+      <Skeleton className="h-44 rounded-2xl" />
+      <Skeleton className="h-40 rounded-2xl" />
+      <div className="space-y-3">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
 export function AdminNuevaSkeleton() {
   return (
     <div className="mx-auto w-full max-w-xl space-y-4" aria-hidden="true">

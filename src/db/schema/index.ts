@@ -4,6 +4,8 @@ export * from "./membresias";
 export * from "./invitaciones";
 export * from "./admins_plataforma";
 export * from "./auditoria";
+export * from "./suscripciones";
+export * from "./notas_admin";
 export * from "./barberos";
 export * from "./servicios";
 export * from "./barbero_servicios";

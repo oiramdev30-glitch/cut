@@ -50,6 +50,13 @@
       "when": 1796686417950,
       "tag": "0006_absent_the_phantom",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796936199196,
+      "tag": "0007_smart_nehzno",
+      "breakpoints": true
     }
   ]
 }

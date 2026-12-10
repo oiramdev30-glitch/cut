@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { AdminBarberiaResumen } from "@/server/queries/admin";
+import type { AdminBarberiaFila } from "@/server/queries/admin";
 
 import {
   cambiarEstadoAction,
@@ -23,7 +23,7 @@ import {
 } from "./actions";
 
 const ESTADO_META: Record<
-  AdminBarberiaResumen["estado"],
+  AdminBarberiaFila["estado"],
   { label: string; className: string; dot: string }
 > = {
   pendiente: {
@@ -53,7 +53,7 @@ function formatFecha(iso: string): string {
 }
 
 interface BarberiaAccionesProps {
-  barberia: AdminBarberiaResumen;
+  barberia: AdminBarberiaFila;
 }
 
 export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
@@ -157,9 +157,23 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
           <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
           {barberia.citasUltimoMes} cita(s)/mes
         </span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">{barberia.cantidadServicios} servicio(s)</span>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Plan <span className="font-medium text-foreground">{barberia.plan}</span>
+        {" · "}
+        {barberia.venceAt
+          ? `Vence el ${formatFecha(barberia.venceAt)}`
+          : "Sin vencimiento"}
+      </p>
+
       <footer className="flex flex-wrap gap-2 border-t border-border pt-3">
+        <Button asChild size="sm" className="min-h-11 flex-1">
+          <Link href={`/admin/barberias/${barberia.id}`}>Ver detalle</Link>
+        </Button>
+
         <Button
           asChild
           variant="outline"
@@ -181,11 +195,11 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
             onClick={generar}
           >
             <KeyRound aria-hidden="true" />
-            {barberia.invitacionPendiente ? "Nuevo enlace" : "Invitación"}
+            {barberia.invitacionDueno === "pendiente" ? "Nuevo enlace" : "Invitación"}
           </Button>
         ) : null}
 
-        {barberia.invitacionPendiente ? (
+        {barberia.invitacionDueno === "pendiente" ? (
           <Button
             type="button"
             size="sm"
