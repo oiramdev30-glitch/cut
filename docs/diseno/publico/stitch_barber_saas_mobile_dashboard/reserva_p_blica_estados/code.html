@@ -1,0 +1,260 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reserva pública (Estados) — El Clásico Barbería</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#60A5FA',
+        'on-accent': '#0B0C0E',
+        'accent-muted': '#172554',
+        'on-accent-muted': '#93C5FD',
+        'barber-red': '#E11D48',
+        'on-barber-red': '#FFFFFF',
+        'barber-red-muted': '#2D1219',
+        'on-barber-red-muted': '#FDA4AF',
+        'status-confirmed': '#34D399',
+        'status-confirmed-bg': '#102820',
+        'status-completed': '#94A3B8',
+        'status-completed-bg': '#1E222A',
+        'status-noshow': '#FB923C',
+        'status-noshow-bg': '#2D1D12',
+        'status-cancelled': '#F87171',
+        'status-cancelled-bg': '#2E1618',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#FAFAFA',
+        'light-on-surface': '#111214',
+        'light-surface-container': '#F4F4F5',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#D4D4D8',
+        'dark-primary': '#2563EB',
+        'dark-on-primary': '#FFFFFF',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-background': '#0B0C0E',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0B0C0E',
+        'dark-surface-container-low': '#121316',
+        'dark-surface-container': '#18191D',
+        'dark-surface-container-high': '#202228',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#52525B',
+        'dark-outline-variant': '#272930',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Acento sutil estilo barbería (azul y rojo) en el borde superior -->
+    <div class="w-full h-0.5 grid grid-cols-2" aria-hidden="true">
+      <div class="bg-dark-primary"></div>
+      <div class="bg-barber-red"></div>
+    </div>
+
+    <!-- Cabecera pública -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-lg flex flex-col gap-gutter-md border-b border-dark-outline-variant">
+      <div class="flex items-start gap-gutter-md">
+        <div role="img" aria-label="Logo de El Clásico Barbería" class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-accent-muted border border-accent flex items-center justify-center shrink-0">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-accent-muted">EC</span>
+        </div>
+
+        <div class="flex flex-col gap-1 min-w-0 flex-1">
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+            El Clásico Barbería
+          </h1>
+          <div class="flex items-start gap-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <i data-lucide="map-pin" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-pretty">
+              Av. Álvaro Obregón 142, Roma Nte., CDMX
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <a href="https://wa.me/525552084410" class="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-status-confirmed font-label text-label-lg">
+        <i data-lucide="message-circle" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+        <span data-design-text-token="label-lg">Escribir por WhatsApp</span>
+      </a>
+    </header>
+
+    <!-- Barra de progreso de 4 pasos -->
+    <div aria-label="Progreso de reserva" class="px-page-margin py-gutter-md bg-dark-surface-container-low border-b border-dark-outline-variant flex flex-col gap-gutter-sm">
+      <div class="grid grid-cols-4 gap-gutter-xs" aria-hidden="true">
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+      </div>
+      <div class="grid grid-cols-4 gap-gutter-xs text-center">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">1. Servicio</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">2. Barbero</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">3. Fecha y hora</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">4. Tus datos</span>
+      </div>
+    </div>
+
+    <!-- Estados de Paso 3 y Paso 4 -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-32 flex flex-col gap-section">
+
+      <!-- Paso 3: Estado de carga tipo esqueleto -->
+      <section aria-label="Estado cargando horarios" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Cargando horarios
+          </h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Esqueleto</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-sm" aria-label="Cargando horarios disponibles">
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container border border-dark-outline-variant"></div>
+        </div>
+      </section>
+
+      <!-- Paso 3: Estado vacío -->
+      <section aria-label="Estado sin horarios disponibles" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Día sin disponibilidad
+          </h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Estado vacío</span>
+        </div>
+
+        <div class="p-gutter-xl rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col items-center text-center gap-gutter-sm">
+          <div class="w-12 h-12 rounded-full bg-dark-surface-container-high flex items-center justify-center">
+            <i data-lucide="calendar-off" class="w-6 h-6 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true"></i>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            No hay horarios este día
+          </span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Elige otro día en el calendario para ver espacios libres.
+          </span>
+        </div>
+      </section>
+
+      <!-- Paso 4: Error de validación en WhatsApp -->
+      <section aria-label="Error en datos de contacto" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Validación de datos
+          </h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-status-cancelled">Error</span>
+        </div>
+
+        <div class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="err-name" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Tu nombre
+            </label>
+            <input id="err-name" type="text" value="Mateo Hernández" class="w-full min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high border border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="err-wa" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Tu WhatsApp
+            </label>
+            <input id="err-wa" type="tel" value="55 482" aria-invalid="true" class="w-full min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high border border-status-cancelled text-light-on-surface dark:text-dark-on-surface font-body text-body-md tabular-nums">
+            <p class="flex items-center gap-1.5 font-body text-body-sm text-status-cancelled">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="body-sm">Ingresa un número de WhatsApp válido de 10 dígitos.</span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Barra inferior fija: Estado del botón enviando -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 bg-light-surface-container dark:bg-dark-surface-container-low border-t border-light-outline dark:border-dark-outline-variant">
+      <div class="max-w-md mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
+            Corte + Barba
+          </span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-accent">
+            14:30 · $380
+          </span>
+        </div>
+
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" disabled aria-busy="true" class="inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg opacity-75 pointer-events-none shrink-0">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg">Reservando...</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+
+
+</body></html>

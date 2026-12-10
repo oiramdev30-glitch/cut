@@ -1,0 +1,519 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reserva tu cita — El Clásico Barbería</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#60A5FA',
+        'on-accent': '#0B0C0E',
+        'accent-muted': '#172554',
+        'on-accent-muted': '#93C5FD',
+        'barber-red': '#E11D48',
+        'on-barber-red': '#FFFFFF',
+        'barber-red-muted': '#2D1219',
+        'on-barber-red-muted': '#FDA4AF',
+        'status-confirmed': '#34D399',
+        'status-confirmed-bg': '#102820',
+        'status-completed': '#94A3B8',
+        'status-completed-bg': '#1E222A',
+        'status-noshow': '#FB923C',
+        'status-noshow-bg': '#2D1D12',
+        'status-cancelled': '#F87171',
+        'status-cancelled-bg': '#2E1618',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#FAFAFA',
+        'light-on-surface': '#111214',
+        'light-surface-container': '#F4F4F5',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#D4D4D8',
+        'dark-primary': '#2563EB',
+        'dark-on-primary': '#FFFFFF',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-background': '#0B0C0E',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0B0C0E',
+        'dark-surface-container-low': '#121316',
+        'dark-surface-container': '#18191D',
+        'dark-surface-container-high': '#202228',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#52525B',
+        'dark-outline-variant': '#272930',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-accent-muted selection:text-on-accent-muted">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Acento sutil estilo barbería (azul y rojo) en el borde superior -->
+    <div class="w-full h-0.5 grid grid-cols-2" aria-hidden="true">
+      <div class="bg-dark-primary"></div>
+      <div class="bg-barber-red"></div>
+    </div>
+
+    <!-- Cabecera pública de la barbería -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-lg flex flex-col gap-gutter-md border-b border-dark-outline-variant">
+      <div class="flex items-start gap-gutter-md">
+        <!-- Círculo reservado para logo (iniciales cuando no hay logo) -->
+        <div role="img" aria-label="Logo de El Clásico Barbería" class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-accent-muted border border-accent flex items-center justify-center shrink-0">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-accent-muted">EC</span>
+        </div>
+
+        <div class="flex flex-col gap-1 min-w-0 flex-1">
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+            El Clásico Barbería
+          </h1>
+          <div class="flex items-start gap-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <i data-lucide="map-pin" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-pretty">
+              Av. Álvaro Obregón 142, Roma Nte., CDMX
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <a href="https://wa.me/525552084410" class="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-status-confirmed font-label text-label-lg hover:bg-dark-surface-container-high transition-colors duration-state-change">
+        <i data-lucide="message-circle" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+        <span data-design-text-token="label-lg">Escribir por WhatsApp</span>
+      </a>
+    </header>
+
+    <!-- Barra de progreso de 4 pasos -->
+    <div aria-label="Progreso de reserva" class="px-page-margin py-gutter-md bg-dark-surface-container-low border-b border-dark-outline-variant flex flex-col gap-gutter-sm">
+      <div class="grid grid-cols-4 gap-gutter-xs" aria-hidden="true">
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+        <div class="h-1.5 rounded-full bg-dark-primary"></div>
+        <div class="h-1.5 rounded-full bg-dark-outline-variant"></div>
+      </div>
+      <div class="grid grid-cols-4 gap-gutter-xs text-center">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">1. Servicio</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">2. Barbero</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">3. Fecha y hora</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">4. Tus datos</span>
+      </div>
+    </div>
+
+    <!-- Contenido principal de reserva -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-32 flex flex-col gap-section">
+
+      <!-- Paso 1: Servicio -->
+      <section aria-label="Paso 1: Elige tu servicio" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent-muted text-on-accent-muted font-label text-label-sm tabular-nums shrink-0">1</span>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Elige un servicio
+          </h2>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <button type="button" data-service="Corte clásico" data-price="$250" aria-pressed="false" class="service-option w-full text-left p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md min-h-[68px] transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Corte clásico</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">30 min</span>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface shrink-0">$250</span>
+          </button>
+
+          <button type="button" data-service="Corte + Barba" data-price="$380" aria-pressed="true" class="service-option w-full text-left p-gutter-lg rounded-lg bg-accent-muted border border-accent flex items-center justify-between gap-gutter-md min-h-[68px] transition-colors duration-state-change">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Corte + Barba</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-on-accent-muted">45 min · Más pedido</span>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-on-accent-muted shrink-0">$380</span>
+          </button>
+
+          <button type="button" data-service="Fade clásico" data-price="$300" aria-pressed="false" class="service-option w-full text-left p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md min-h-[68px] transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Fade clásico</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">40 min</span>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface shrink-0">$300</span>
+          </button>
+
+          <button type="button" data-service="Afeitado tradicional" data-price="$220" aria-pressed="false" class="service-option w-full text-left p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md min-h-[68px] transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Afeitado tradicional</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">30 min</span>
+            </div>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface shrink-0">$220</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Paso 2: Barbero -->
+      <section aria-label="Paso 2: Elige tu barbero" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent-muted text-on-accent-muted font-label text-label-sm tabular-nums shrink-0">2</span>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Elige un barbero
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <!-- Opción por defecto: Cualquiera disponible -->
+          <button type="button" data-barber="Cualquiera disponible" aria-pressed="true" class="barber-option col-span-2 p-gutter-md rounded-lg bg-accent-muted border border-accent flex items-center justify-between gap-gutter-md min-h-[56px] text-left transition-colors duration-state-change">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-10 h-10 rounded-full bg-dark-primary text-dark-on-primary flex items-center justify-center shrink-0">
+                <i data-lucide="sparkles" class="w-5 h-5" aria-hidden="true"></i>
+              </div>
+              <div class="flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Cualquiera disponible</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-accent-muted">Te asignamos el primer horario libre</span>
+              </div>
+            </div>
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-accent shrink-0" aria-hidden="true"></i>
+          </button>
+
+          <!-- Barberos con iniciales -->
+          <button type="button" data-barber="Carlos Méndez" aria-pressed="false" class="barber-option p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center gap-gutter-sm min-h-[56px] text-left transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <div class="w-10 h-10 rounded-full bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-accent">CM</span>
+            </div>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Carlos Méndez</span>
+          </button>
+
+          <button type="button" data-barber="Raúl Vargas" aria-pressed="false" class="barber-option p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center gap-gutter-sm min-h-[56px] text-left transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <div class="w-10 h-10 rounded-full bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-accent">RV</span>
+            </div>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Raúl Vargas</span>
+          </button>
+
+          <button type="button" data-barber="Emilio Navarro" aria-pressed="false" class="barber-option col-span-2 p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex items-center gap-gutter-sm min-h-[56px] text-left transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <div class="w-10 h-10 rounded-full bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-accent">EN</span>
+            </div>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Emilio Navarro</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Paso 3: Fecha y hora -->
+      <section aria-label="Paso 3: Fecha y hora" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent-muted text-on-accent-muted font-label text-label-sm tabular-nums shrink-0">3</span>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Fecha y hora
+          </h2>
+        </div>
+
+        <!-- Tira horizontal de días -->
+        <div class="flex items-center gap-gutter-sm overflow-x-auto pb-1">
+          <button type="button" data-day="jue" aria-pressed="true" class="day-pill flex flex-col items-center justify-center min-w-[68px] min-h-[72px] px-gutter-sm py-gutter-sm rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0 transition-colors duration-state-change">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Jue</span>
+            <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile tabular-nums">10</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">dic</span>
+          </button>
+
+          <button type="button" data-day="vie" aria-pressed="false" class="day-pill flex flex-col items-center justify-center min-w-[68px] min-h-[72px] px-gutter-sm py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Vie</span>
+            <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile tabular-nums">11</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">dic</span>
+          </button>
+
+          <button type="button" data-day="sab" aria-pressed="false" class="day-pill flex flex-col items-center justify-center min-w-[68px] min-h-[72px] px-gutter-sm py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sáb</span>
+            <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile tabular-nums">12</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">dic</span>
+          </button>
+
+          <button type="button" data-day="dom" aria-pressed="false" class="day-pill flex flex-col items-center justify-center min-w-[68px] min-h-[72px] px-gutter-sm py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Dom</span>
+            <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile tabular-nums">13</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">dic</span>
+          </button>
+
+          <button type="button" data-day="lun" aria-pressed="false" class="day-pill flex flex-col items-center justify-center min-w-[68px] min-h-[72px] px-gutter-sm py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shrink-0 transition-colors duration-state-change hover:bg-dark-surface-container-high">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Lun</span>
+            <span data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile tabular-nums">14</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">dic</span>
+          </button>
+        </div>
+
+        <!-- Cuadrícula de horarios -->
+        <div id="slots-grid" class="grid grid-cols-3 gap-gutter-sm">
+          <button type="button" data-time="10:00" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">10:00</button>
+          <button type="button" data-time="10:45" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">10:45</button>
+          <button type="button" data-time="11:30" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">11:30</button>
+          <button type="button" data-time="12:15" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">12:15</button>
+          <button type="button" data-time="14:30" aria-pressed="true" class="slot-btn min-h-[44px] rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg tabular-nums">14:30</button>
+          <button type="button" data-time="15:15" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">15:15</button>
+          <button type="button" data-time="16:00" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">16:00</button>
+          <button type="button" data-time="16:45" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">16:45</button>
+          <button type="button" data-time="17:30" class="slot-btn min-h-[44px] rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface hover:bg-dark-surface-container-high">17:30</button>
+        </div>
+
+        <!-- Estado de carga tipo esqueleto (oculto por defecto, visible al cambiar de día) -->
+        <div id="slots-skeleton" class="hidden grid grid-cols-3 gap-gutter-sm" aria-hidden="true">
+          <div class="h-11 rounded-md bg-dark-surface-container-high"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container-high"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container-high"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container-high"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container-high"></div>
+          <div class="h-11 rounded-md bg-dark-surface-container-high"></div>
+        </div>
+
+        <!-- Estado vacío: No hay horarios este día -->
+        <div id="slots-empty" class="hidden p-gutter-xl rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col items-center text-center gap-gutter-sm">
+          <i data-lucide="calendar-off" class="w-6 h-6 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true"></i>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No hay horarios este día
+          </span>
+        </div>
+      </section>
+
+      <!-- Paso 4: Tus datos -->
+      <section aria-label="Paso 4: Tus datos" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent-muted text-on-accent-muted font-label text-label-sm tabular-nums shrink-0">4</span>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Tus datos
+          </h2>
+        </div>
+
+        <div class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="client-name" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Tu nombre
+            </label>
+            <input id="client-name" type="text" placeholder="Ej. Mateo Hernández" class="w-full min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high border border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-accent focus:ring-0">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="client-whatsapp" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Tu WhatsApp
+            </label>
+            <input id="client-whatsapp" type="tel" placeholder="55 0000 0000" aria-describedby="whatsapp-error" class="w-full min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high border border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md tabular-nums focus:border-accent focus:ring-0">
+            <p id="whatsapp-error" class="hidden flex items-center gap-1.5 font-body text-body-sm text-status-cancelled">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="body-sm">Ingresa un número de WhatsApp válido de 10 dígitos.</span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Barra inferior fija con resumen y botón principal Reservar -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 bg-light-surface-container dark:bg-dark-surface-container-low border-t border-light-outline dark:border-dark-outline-variant">
+      <div class="max-w-md mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col min-w-0">
+          <span id="summary-service" data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
+            Corte + Barba
+          </span>
+          <span id="summary-meta" data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums text-accent">
+            14:30 · $380
+          </span>
+        </div>
+
+        <button id="book-submit-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shrink-0 transition-colors duration-state-change hover:opacity-90 active:scale-[0.99]">
+          <span id="book-submit-label" data-design-text-token="label-lg">Reservar</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      let selectedService = 'Corte + Barba';
+      let selectedPrice = '$380';
+      let selectedTime = '14:30';
+
+      const summaryService = document.getElementById('summary-service');
+      const summaryMeta = document.getElementById('summary-meta');
+
+      function updateSummary() {
+        if (summaryService) summaryService.textContent = selectedService;
+        if (summaryMeta) summaryMeta.textContent = selectedTime + ' · ' + selectedPrice;
+      }
+
+      // Selección de servicio
+      const serviceBtns = document.querySelectorAll('.service-option');
+      serviceBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          serviceBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', String(active));
+            if (active) {
+              b.classList.add('bg-accent-muted', 'border-accent');
+              b.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border-light-outline', 'dark:border-dark-outline-variant');
+            } else {
+              b.classList.remove('bg-accent-muted', 'border-accent');
+              b.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border-light-outline', 'dark:border-dark-outline-variant');
+            }
+          });
+          selectedService = btn.getAttribute('data-service') || selectedService;
+          selectedPrice = btn.getAttribute('data-price') || selectedPrice;
+          updateSummary();
+        });
+      });
+
+      // Selección de barbero
+      const barberBtns = document.querySelectorAll('.barber-option');
+      barberBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          barberBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', String(active));
+            if (active) {
+              b.classList.add('bg-accent-muted', 'border-accent');
+              b.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border-light-outline', 'dark:border-dark-outline-variant');
+            } else {
+              b.classList.remove('bg-accent-muted', 'border-accent');
+              b.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border-light-outline', 'dark:border-dark-outline-variant');
+            }
+          });
+        });
+      });
+
+      // Selección de día (muestra esqueleto breve y estado vacío en domingo)
+      const dayPills = document.querySelectorAll('.day-pill');
+      const slotsGrid = document.getElementById('slots-grid');
+      const slotsSkeleton = document.getElementById('slots-skeleton');
+      const slotsEmpty = document.getElementById('slots-empty');
+
+      dayPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const day = pill.getAttribute('data-day');
+          dayPills.forEach((p) => {
+            const active = p === pill;
+            p.setAttribute('aria-pressed', String(active));
+            if (active) {
+              p.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+              p.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border', 'border-light-outline', 'dark:border-dark-outline-variant');
+            } else {
+              p.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+              p.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border', 'border-light-outline', 'dark:border-dark-outline-variant');
+            }
+          });
+
+          if (slotsGrid && slotsSkeleton && slotsEmpty) {
+            slotsGrid.classList.add('hidden');
+            slotsEmpty.classList.add('hidden');
+            slotsSkeleton.classList.remove('hidden');
+
+            setTimeout(() => {
+              slotsSkeleton.classList.add('hidden');
+              if (day === 'dom') {
+                slotsEmpty.classList.remove('hidden');
+              } else {
+                slotsGrid.classList.remove('hidden');
+              }
+            }, 350);
+          }
+        });
+      });
+
+      // Selección de horario
+      const slotBtns = document.querySelectorAll('.slot-btn');
+      slotBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          slotBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', String(active));
+            if (active) {
+              b.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+              b.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border', 'border-light-outline', 'dark:border-dark-outline-variant');
+            } else {
+              b.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+              b.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border', 'border-light-outline', 'dark:border-dark-outline-variant');
+            }
+          });
+          selectedTime = btn.getAttribute('data-time') || selectedTime;
+          updateSummary();
+        });
+      });
+
+      // Validación y estado enviando del botón Reservar
+      const bookBtn = document.getElementById('book-submit-btn');
+      const bookLabel = document.getElementById('book-submit-label');
+      const waInput = document.getElementById('client-whatsapp');
+      const waError = document.getElementById('whatsapp-error');
+
+      if (bookBtn && bookLabel && waInput && waError) {
+        bookBtn.addEventListener('click', () => {
+          const digits = (waInput.value || '').replace(/\D/g, '');
+          if (digits.length < 10) {
+            waError.classList.remove('hidden');
+            waInput.classList.add('border-status-cancelled');
+            waInput.classList.remove('border-dark-outline');
+            return;
+          }
+          waError.classList.add('hidden');
+          waInput.classList.remove('border-status-cancelled');
+          waInput.classList.add('border-dark-outline');
+          bookBtn.disabled = true;
+          bookBtn.classList.add('opacity-75');
+          bookLabel.textContent = 'Reservando...';
+        });
+      }
+    })();
+  </script>
+
+
+
+</body></html>

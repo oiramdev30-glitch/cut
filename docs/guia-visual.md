@@ -6,8 +6,9 @@ pantalla, revisa esta guía y reutiliza los componentes existentes.
 ## Principios
 
 - Solo presentación: no cambiar lógica de negocio, permisos ni acciones.
-- El panel y `/admin` usan el tema oscuro `.panel-theme`; el resto de la app
-  conserva su tema.
+- El panel, `/admin` y las pantallas públicas de reserva, confirmación,
+  cancelación, login e invitación usan el tema oscuro `.panel-theme`; la raíz
+  `/` conserva el tema base.
 - El texto de interfaz va en español, con tuteo y frases cortas.
 - El dinero se muestra con `formatMxn` (centavos enteros).
 - La cabecera, la barra lateral y la barra inferior viven en el layout
@@ -44,10 +45,33 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
 - `src/app/_components/skeleton.tsx`: bloque con shimmer.
 - `src/app/_components/nav-link.tsx`: enlace con estado activo inmediato.
 - `src/app/_components/animated-number.tsx`: contador animado (motion).
+- `src/app/_components/public-shell.tsx`: cascarón oscuro de las pantallas
+  públicas, con `PublicHeader` y `PublicHeaderSkeleton`.
+- `src/app/_components/password-input.tsx`: contraseña con botón para mostrar u
+  ocultar.
+- `src/app/_components/copy-path-button.tsx`: copia una ruta de gestión al
+  portapapeles con confirmación breve.
 - `src/app/panel/_components/skeletons.tsx` y
   `src/app/admin/_components/skeletons.tsx`: esqueletos por módulo.
 - `src/app/panel/_components/panel-shell.tsx` y
   `src/app/admin/_components/admin-shell.tsx`: cascarón persistente.
+
+## Pantallas públicas
+
+- Los mockups de Stitch viven en `docs/diseno/publico/` y son referencia visual;
+  no copies su HTML ni introduzcas otro sistema de estilos.
+- Usa `PublicShell` para el fondo, la tipografía y los tokens oscuros. Las
+  cabeceras con marca usan `PublicHeader`; si no existe logo, muestra las
+  iniciales del negocio.
+- La reserva se divide en cuatro pasos con barra de resumen fija; en móvil
+  evita columnas y deja una sola columna con objetivos táctiles de al menos
+  44 px.
+- Refleja solo funciones reales. Si el mockup promete una acción que no existe
+  en el producto, omítela y anótalo en la bitácora.
+- `/[slug]/cita/confirmada` y `/cancelar/[token]` usan el mismo cascarón; los
+  estados inválidos muestran una tarjeta centrada con una salida clara.
+- Los esqueletos públicos conservan la forma de la tarjeta, el resumen y la
+  rejilla de horarios; no uses un bloque genérico.
 
 ## Movimiento
 

@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="es-MX" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aceptar invitación — El Clásico Barbería</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#60A5FA',
+        'on-accent': '#0B0C0E',
+        'accent-muted': '#172554',
+        'on-accent-muted': '#93C5FD',
+        'barber-red': '#E11D48',
+        'on-barber-red': '#FFFFFF',
+        'barber-red-muted': '#2D1219',
+        'on-barber-red-muted': '#FDA4AF',
+        'status-confirmed': '#34D399',
+        'status-confirmed-bg': '#102820',
+        'status-completed': '#94A3B8',
+        'status-completed-bg': '#1E222A',
+        'status-noshow': '#FB923C',
+        'status-noshow-bg': '#2D1D12',
+        'status-cancelled': '#F87171',
+        'status-cancelled-bg': '#2E1618',
+        'light-primary': '#1D4ED8',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#FAFAFA',
+        'light-on-surface': '#111214',
+        'light-surface-container': '#F4F4F5',
+        'light-on-surface-variant': '#52525B',
+        'light-outline': '#D4D4D8',
+        'dark-primary': '#2563EB',
+        'dark-on-primary': '#FFFFFF',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-background': '#0B0C0E',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#0B0C0E',
+        'dark-surface-container-low': '#121316',
+        'dark-surface-container': '#18191D',
+        'dark-surface-container-high': '#202228',
+        'dark-on-surface': '#F4F4F5',
+        'dark-on-surface-variant': '#9CA3AF',
+        'dark-outline': '#52525B',
+        'dark-outline-variant': '#272930',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-accent-muted selection:text-on-accent-muted">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Acento sutil estilo barbería (azul y rojo) en el borde superior -->
+    <div class="w-full h-0.5 grid grid-cols-2" aria-hidden="true">
+      <div class="bg-dark-primary"></div>
+      <div class="bg-barber-red"></div>
+    </div>
+
+    <main class="flex-1 px-page-margin py-gutter-xl flex flex-col justify-center gap-section">
+
+      <!-- Bienvenida a la barbería -->
+      <header class="flex flex-col items-center text-center gap-gutter-md">
+        <div class="w-14 h-14 rounded-full bg-accent-muted border border-accent flex items-center justify-center">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-accent-muted">EC</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">
+            Invitación a El Clásico Barbería
+          </span>
+          <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+            Bienvenido, crea tu acceso
+          </h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+            Configura tu contraseña para comenzar a administrar tu agenda y equipo.
+          </p>
+        </div>
+      </header>
+
+      <!-- Formulario de aceptación -->
+      <form class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline-variant flex flex-col gap-gutter-lg">
+
+        <!-- Correo -->
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="invite-email" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Correo electrónico
+          </label>
+          <input id="invite-email" type="email" value="carlos@elclasico.mx" autocomplete="email" class="w-full min-h-[44px] px-gutter-md rounded-md bg-dark-surface-container-high border border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-accent focus:ring-0">
+        </div>
+
+        <!-- Contraseña -->
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="invite-password" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Contraseña
+          </label>
+          <div class="relative flex items-center">
+            <input id="invite-password" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" class="w-full min-h-[44px] pl-gutter-md pr-12 rounded-md bg-dark-surface-container-high border border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-accent focus:ring-0">
+            <button type="button" data-target="invite-password" aria-label="Mostrar u ocultar contraseña" class="toggle-pwd-btn absolute right-0 inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+              <i data-lucide="eye" class="w-5 h-5" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Confirmar contraseña -->
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="invite-confirm-password" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Confirmar contraseña
+          </label>
+          <div class="relative flex items-center">
+            <input id="invite-confirm-password" type="password" placeholder="Repite tu contraseña" autocomplete="new-password" class="w-full min-h-[44px] pl-gutter-md pr-12 rounded-md bg-dark-surface-container-high border border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-accent focus:ring-0">
+            <button type="button" data-target="invite-confirm-password" aria-label="Mostrar u ocultar confirmación de contraseña" class="toggle-pwd-btn absolute right-0 inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+              <i data-lucide="eye" class="w-5 h-5" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Botón Crear mi cuenta -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change hover:opacity-90 active:scale-[0.99]">
+          <span data-design-text-token="label-lg">Crear mi cuenta</span>
+        </button>
+
+      </form>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const btns = document.querySelectorAll('.toggle-pwd-btn');
+      btns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-target');
+          const input = targetId ? document.getElementById(targetId) : null;
+          const icon = btn.querySelector('i, svg');
+          if (!input) return;
+          const isPwd = input.type === 'password';
+          input.type = isPwd ? 'text' : 'password';
+          if (icon) {
+            icon.setAttribute('data-lucide', isPwd ? 'eye-off' : 'eye');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          }
+        });
+      });
+    })();
+  </script>
+
+
+
+</body></html>

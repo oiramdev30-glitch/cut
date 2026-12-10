@@ -6,14 +6,15 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 
 ### Qué funciona
 
-- Página pública de reservas por barbería en `/[slug]`, con selección de servicio, barbero, fecha y hora, confirmación y token de cancelación.
+- Página pública de reservas por barbería en `/[slug]`, rediseñada desde Stitch en cuatro pasos con resumen fijo, selección de servicio, barbero, fecha y hora, confirmación y token de cancelación.
 - Página de cancelación por token en `/cancelar/[token]`.
 - Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`. Tras autenticar, el login hace upsert explícito en `usuarios`; si falla, muestra un error neutral y no redirige. Los errores de Supabase se registran solo con `code`, `status` y `message`, y el parámetro `next` no permite volver a `/login`.
 - Alta de barberías solo desde `/admin`; un usuario autenticado sin membresía ve una pantalla neutral en `/panel`.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
 - Inicio del panel en `/panel`: resumen de citas de hoy, ingresos estimados, próxima cita, citas de la semana, primeros pasos y próximas citas. Las cifras del barbero se limitan a sus propias citas.
 - Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
-- Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El login y la página pública conservan su tema actual; el panel y `/admin` comparten el mismo tema y tokens.
+- Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El panel, `/admin` y las pantallas públicas de reserva, confirmación, cancelación, login e invitación comparten el tema y tokens; la raíz `/` conserva el tema base.
+- Disponibilidad pública optimizada a 7 consultas por petición, incluyendo la opción "cualquier barbero": horarios, bloqueos y citas se cargan en lote para todos los barberos del servicio. La precarga del día siguiente es oportunista y las respuestas obsoletas se descartan.
 - Invitaciones de barberos con su usuario: el dueño genera un enlace de un solo uso, el barbero lo acepta desde `/invitacion/[token]`, y puede desvincularse. Permisos centralizados en `src/server/permissions.ts`.
 - Panel de administración de plataforma en `/admin`: dashboard con cifras agregadas (activas, pendientes, suspendidas, citas del último mes y por semana), alta de barberías en `/admin/nueva`, invitación del dueño con enlace de un solo uso, suspensión/reactivación y auditoría en línea de tiempo en `/admin/auditoria`. Solo entra quien tiene registro en `admins_plataforma` (se otorga con `pnpm admin:crear <correo>`).
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
@@ -809,3 +810,51 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 **Commit(s):** incluido en el commit de esta corrección.
 
 **Pendientes o deuda:** reiniciar el `next start` del puerto 3000 para que cargue el `.env.local` corregido y el build nuevo; el proceso que estaba activo conservaba el entorno anterior. Las pruebas de login usan el cliente simulado; no hay credenciales reales en el CLI.
+
+---
+
+## Rediseño público desde Stitch y disponibilidad en lote
+
+**Fecha:** 2026-12-10
+
+**Qué se pidió:** Rediseñar con los mockups de Stitch las pantallas públicas y de acceso, sin alterar la lógica; optimizar la disponibilidad y medir sus consultas; verificar typecheck, lint, pruebas y build; documentar lo omitido y entregar tabla pantalla por pantalla.
+
+**Qué se hizo y cómo:**
+
+- Se revisaron `docs/bitacora.md`, `docs/decisiones.md`, `docs/guia-visual.md` y los ocho mockups de `docs/diseno/publico/stitch_barber_saas_mobile_dashboard/`.
+- Docker Desktop no estaba corriendo; se inició y `docker compose up -d` dejó PostgreSQL disponible en `localhost:5433` (`cut-db`).
+- Se creó `PublicShell`/`PublicHeader` con `.panel-theme` para unificar el tema oscuro, la marca, la dirección y el enlace de WhatsApp. El logo se resuelve con las iniciales del negocio.
+- `/[slug]` quedó en cuatro pasos con progreso, barra de resumen fija, esqueletos con forma de horarios, reintento y mensajes de error. Se conservaron la validación de nombre/teléfono, el honeypot, las Server Actions y el token de cancelación.
+- La confirmación muestra el resumen real, la dirección, el enlace de cancelación con botón de copiar y WhatsApp. La página de cancelación muestra el estado con badge, datos del cliente y un diálogo inferior de confirmación; los estados inválidos o no cancelables tienen salidas claras.
+- Login, invitación y “sin barbería” se rediseñaron con el mismo tema. Se añadió `PasswordInput` para mostrar/ocultar la contraseña y se conservaron los mensajes de error, el parámetro `next` seguro y el registro exclusivo por invitación.
+- La disponibilidad pasó a resolver barbería/servicio/barbero una vez y a cargar horarios, bloqueos y citas en lote con `getDaysDataForBarbers` y `listServicioOverrides`. El total medido con `postgres` en modo `debug` es **7 consultas** por petición, incluida la opción `"any"` con dos barberos.
+- La precarga del día siguiente es oportunista; las respuestas obsoletas se descartan con un identificador monotónico. Se corrigió la rama de precarga para que no actualice la UI del día visible.
+- `PublicCita` incorpora `direccion` y `clienteNombre` mediante un left join a `clientes`; no se agregaron consultas por pantalla.
+- Se actualizaron `docs/guia-visual.md` y `docs/decisiones.md`, y se añadieron `tests/availability-queries.test.ts` y los mockups.
+
+**Tabla por pantalla:**
+
+| Pantalla | Se conservó | Cambios principales | Omitido |
+| --- | --- | --- | --- |
+| `/[slug]` reserva | Servicios, barberos, fechas, horarios, validación, honeypot y Server Actions | Cuatro pasos, progreso, resumen fijo, cabecera con marca, esqueletos, reintento y precarga | Acciones sin backend como agregar al calendario; logo real (se usan iniciales) |
+| `/[slug]/cita/confirmada` | Lectura por cookie, WhatsApp y enlace de cancelación | Ticket de confirmación, dirección, botón de copiar enlace y acciones finales | Zona horaria técnica; “agregar al calendario” |
+| `/cancelar/[token]` válida | Búsqueda global por token, estados y plazo | Badge de estado, resumen, cliente y diálogo inferior | Ninguno adicional |
+| `/cancelar/[token]` inválida/no cancelable | Mensaje genérico y estados no cancelables | Tarjeta centrada, icono de error y contacto por WhatsApp | Acciones que el producto no permite |
+| `/login` | `loginAction`, `next` seguro, upsert y mensajes | Shell oscuro, banner de error, campos y `PasswordInput` | Textos/acciones ficticias del mockup |
+| `/invitacion/[token]` | Registro solo por invitación, aceptar y validar token | Cabecera con iniciales, formularios oscuros y toggle de contraseña | Registro público |
+| `/panel` sin barbería | Cerrar sesión y mensaje neutral | Tarjeta con icono, explicación y botón “Salir” | Datos de ejemplo |
+
+**Pruebas:**
+
+- `tests/availability-queries.test.ts` verifica 7 consultas y que `barberias`, `servicios` y `barberos` se consulten una sola vez.
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` sin errores.
+- `pnpm lint`: `$ eslint` sin errores.
+- `pnpm test --run`: **30 archivos, 345 pruebas passing** en 80.08 s.
+- `pnpm build`: `✓ Compiled successfully in 1570ms`; TypeScript en 4.5 s; 20/20 páginas; sin rutas bloqueantes. Las rutas públicas siguen como Partial Prerender.
+
+**Commit(s):** `eac85bc` (rediseño, optimización y pruebas) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar visualmente en un navegador móvil con datos demo y credenciales reales; el CLI no tiene sesión de barbería. No se midió TTFB ni se automatizó un E2E visual en esta tarea.
