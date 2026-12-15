@@ -69,7 +69,7 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 - Las pruebas usan `TEST_DATABASE_URL` si existe; si no, `localhost:5433/cut_test`. La guarda en `tests/helpers/test-database-url.ts` se niega a correr si el host no es local o la base no termina en `_test`, para que `TRUNCATE` nunca toque Supabase.
 - `pnpm db:seed` se niega a correr si `DATABASE_URL` no es local. El seed demo solo sirve para Docker.
 - El SQL es fiel al esquema actual y no incluye todavía el hardening de FKs, checks y `NOT NULL` detectado en la auditoría.
-- La migración `0007_smart_nehzno.sql` (suscripciones, notas internas, backfill y RLS) se aplicó en local, pero **no** se aplicó a Supabase. Hay que ejecutar el SQL de esa migración manualmente en el SQL Editor antes de usar estas pantallas contra la base real.
+- `pnpm db:migrate` usa `MIGRATE_DATABASE_URL` (por defecto `localhost:5433/cut`) y se niega a correr si el host no es local. Supabase se actualiza pegando SQL a mano; **Supabase está en la migración 0007**. Para una migración nueva: `pnpm db:generate`, revisar el SQL generado y pegarlo en el SQL Editor de Supabase.
 - La página de detalle `/admin/barberias/[id]` calcula `ultimaActividad` con la última cita (`citas.inicio`) o la última membresía (`membresias.updated_at`); no existe un registro de sesiones, así que una barbería sin citas ni membresías aparece como "sin actividad registrada".
 
 ---
@@ -886,8 +886,40 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 - `pnpm test --run`: 31 archivos, **359 pruebas passing**.
 - `pnpm build`: compila correctamente; `/admin` y `/admin/barberias/[id]` quedan como Partial Prerender y no hay rutas bloqueantes.
 
-**Incidente:** se ejecutó una vez `pnpm db:migrate` sin `DATABASE_URL` local y tomó `.env.local` (pooler de Supabase); falló con código 1 y no se reintentó contra Supabase. La migración se aplicó en local con `postgresql://cutuser:cutpass@localhost:5433/cut`. La migración `0007` **no** está aplicada en Supabase: debe ejecutarse manualmente en el SQL Editor.
+**Incidente:** se ejecutó una vez `pnpm db:migrate` sin `DATABASE_URL` local y tomó `.env.local` (pooler de Supabase); falló con código 1 y no se reintentó contra Supabase. La migración se aplicó en local con `postgresql://cutuser:cutpass@localhost:5433/cut` y su SQL se aplicó manualmente en Supabase; **Supabase queda en la migración 0007**.
 
 **Commit(s):** `1ab6895` (esquema, acciones, UI y pruebas) y el commit de esta bitácora.
 
-**Pendientes o deuda:** aplicar el SQL de `0007_smart_nehzno.sql` en Supabase antes de usar estas pantallas contra la base real; validar visualmente el detalle en móvil con datos reales.
+**Pendientes o deuda:** validar visualmente el detalle en móvil con datos reales.
+
+---
+
+## Protección de `db:migrate` contra Supabase
+
+**Fecha:** 2026-12-10
+
+**Qué se pidió:** Evitar que `pnpm db:migrate` corra por accidente contra Supabase. Debe usar `MIGRATE_DATABASE_URL` (por defecto `localhost:5433/cut`), negarse si el host no es local, no imprimir secretos, tener prueba de la guarda y documentar el flujo de migraciones.
+
+**Qué se hizo y cómo:**
+
+- `pnpm db:migrate` ahora ejecuta `scripts/db-migrate.ts` en lugar de `drizzle-kit migrate`. El script resuelve `MIGRATE_DATABASE_URL`; si no existe o está vacía, usa `postgresql://cutuser:cutpass@localhost:5433/cut`.
+- La guarda pura vive en `src/db/migrate-url.ts`: acepta solo `localhost`, `127.0.0.1` y `[::1]`; cualquier otro host devuelve `HOST_NO_LOCAL` y las cadenas inválidas `URL_INVALIDA`. Los mensajes no incluyen la cadena, la contraseña ni el host remoto.
+- El script aplica las migraciones con `drizzle-orm/postgres-js/migrator`, sin volver a leer `.env.local`, e imprime solo el host local. Si la guarda falla, sale con código 1 antes de conectar.
+- Se ajustó `validateDatabaseUrl` para revisar corchetes solo en las credenciales y permitir hosts IPv6 locales como `[::1]`, conservando la detección de `[YOUR-PASSWORD]`.
+- Pruebas nuevas en `tests/migrate-url.test.ts`: valor por defecto, variable vacía, hosts locales, rechazo al pooler de Supabase y a cualquier host no local, protocolo inválido y credenciales inválidas, verificando que los mensajes no filtran la cadena.
+
+**Flujo de migraciones:** para una migración nueva se corre `pnpm db:generate`, se revisa el SQL generado en `src/db/migrations/` y se pega manualmente en el SQL Editor de Supabase. No se ejecuta `pnpm db:migrate` contra Supabase. **Supabase está en la migración 0007.**
+
+**Pruebas:** 32 archivos y **365 pruebas passing** (359 previas + 6 nuevas).
+
+**Verificación:**
+
+- `pnpm typecheck`: sin errores.
+- `pnpm lint`: sin errores.
+- `pnpm test --run`: 32 archivos, **365 pruebas passing**.
+- `pnpm build`: compila correctamente; sin rutas bloqueantes.
+- Guarda probada por CLI: con `MIGRATE_DATABASE_URL` apuntando al pooler de Supabase, `pnpm db:migrate` salió con código 1 y mensaje que no imprimió la cadena; con el valor por defecto aplicó las migraciones locales y terminó con código 0.
+
+**Commit(s):** `70f5690` (guarda, script y pruebas) y el commit de esta bitácora.
+
+**Pendientes o deuda:** `db:studio` sigue usando `DATABASE_URL` de `.env.local`; no se tocó porque solo `db:migrate` estaba en el alcance.

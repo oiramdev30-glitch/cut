@@ -668,3 +668,12 @@
 - Una suscripción vencida solo se marca: no cambia `barberias.activa` ni dispara suspensión automática. La decisión de suspender sigue siendo manual del administrador.
 - Las consultas de administración devuelven solo agregados y metadatos de la barbería; no seleccionan `clientes`, nombres de clientes ni teléfonos. Las notas se auditan con `{ notaId }`, sin el texto, para que el contenido interno no termine en la auditoría.
 - Incidente de operación: se ejecutó una vez `pnpm db:migrate` sin forzar `DATABASE_URL` local y tomó el valor de `.env.local` (pooler de Supabase); el comando falló con código 1. No se volvió a intentar contra Supabase. La migración se aplicó correctamente en local con `postgresql://cutuser:cutpass@localhost:5433/cut`. Como el historial de Drizzle no existe en Supabase, la migración `0007` debe aplicarse manualmente desde el SQL Editor; no se debe correr `pnpm db:migrate` contra el proyecto real sin reconciliar ese historial.
+
+## Guarda de `db:migrate`
+
+- El incidente de Fase E vino de que `drizzle.config.ts` carga `.env.local`, que apunta a Supabase. Para que no vuelva a pasar, `pnpm db:migrate` ya no invoca `drizzle-kit migrate` directamente: ejecuta `scripts/db-migrate.ts`, que resuelve `MIGRATE_DATABASE_URL` con valor por defecto `postgresql://cutuser:cutpass@localhost:5433/cut`.
+- La resolución vive en `src/db/migrate-url.ts` como función pura y probable. Acepta solo hosts `localhost`, `127.0.0.1` y `[::1]`; cualquier otro host devuelve `{ ok: false, code: "HOST_NO_LOCAL" }`. Las cadenas inválidas devuelven `URL_INVALIDA`. Los mensajes nunca incluyen la cadena, la contraseña ni el host remoto.
+- El script imprime solo el host local y aplica las migraciones con `drizzle-orm/postgres-js/migrator`, sin volver a leer `.env.local`. Si la guarda falla, termina con código 1 antes de abrir conexión.
+- `db:generate` sigue usando Drizzle Kit y `.env.local` porque solo genera SQL y no conecta a la base. `db:studio` no se tocó.
+- Supabase se actualiza pegando el SQL generado en el SQL Editor. Supabase está en la migración `0007`; para una migración nueva se corre `pnpm db:generate`, se revisa el archivo y se pega manualmente, sin ejecutar `pnpm db:migrate` contra el proyecto real.
+- La validación de `DATABASE_URL` ahora revisa corchetes solo en las credenciales (`userInfo`), no en toda la cadena, para permitir hosts IPv6 locales como `[::1]` sin dejar de detectar `[YOUR-PASSWORD]`.
