@@ -94,15 +94,6 @@ export function validateDatabaseUrl(
     };
   }
 
-  if (/\[|\]/.test(value)) {
-    return {
-      ok: false,
-      code: "CORCHETES",
-      message:
-        "DATABASE_URL tiene corchetes: reemplaza [YOUR-PASSWORD] por tu contraseña real.",
-    };
-  }
-
   if (/["']/.test(value)) {
     return {
       ok: false,
@@ -138,6 +129,15 @@ export function validateDatabaseUrl(
       code: "URL_INVALIDA",
       message:
         "DATABASE_URL no se puede parsear como URL. Revisa el formato postgresql://usuario:contraseña@host:puerto/base.",
+    };
+  }
+
+  if (/\[|\]/.test(userInfo)) {
+    return {
+      ok: false,
+      code: "CORCHETES",
+      message:
+        "DATABASE_URL tiene corchetes: reemplaza [YOUR-PASSWORD] por tu contraseña real.",
     };
   }
 
