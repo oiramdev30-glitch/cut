@@ -23,6 +23,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Panel y `/admin` con cascarón persistente: `PanelGuard`/`AdminGuard` viven en el layout bajo `<Suspense>` con `await connection()`, resuelven la sesión una sola vez por petición con `cache()` de React y montan `PanelShell`/`AdminShell` alrededor del contenido. Las páginas solo renderizan su contenido y los `loading.tsx` muestran esqueletos con la forma de cada módulo; el cascarón no se repinta al navegar. Ninguna ruta lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
+- Componentes base propios: `Select` de Radix en `src/components/ui/select.tsx` (sin `<select>` en el código, 44 px, ítem activo resaltado), `DatePicker` con `react-day-picker` (español, semana desde lunes, hoja inferior en móvil) y `TimePicker` en rejilla por paso de agenda, ambos con "hoy" siempre en la zona de la barbería vía `src/lib/time.ts` y cadenas "YYYY-MM-DD"/"HH:mm" (`src/lib/pickers.ts`); `ConfirmDialog` sobre `AlertDialog` en todas las confirmaciones existentes y toasts Sonner (`AppToaster`) en panel, admin y pantallas públicas, elevados sobre la barra inferior y la de guardado en móvil.
 - Navegación móvil del panel con drawer lateral agrupado (`PanelMobileDrawer` + `PanelNavSections`): botón ☰ en la cabecera, secciones Operación, Tu negocio y Cuenta definidas una sola vez en `panelNavGroups` (`src/lib/navigation.ts`) y compartidas con el sidebar de escritorio; visibilidad por rol con `esDueno(context)` de `permissions.ts`; enlace público con copiar; barra inferior con Inicio, Agenda, Servicios y Horarios para el dueño; el drawer respeta `UnsavedChangesProvider` y solo se cierra tras confirmar la salida. Los títulos de grupo son `<h3>` no interactivos (11 px, mayúsculas, `tracking-widest`, tono atenuado, sin icono), con `role="group"` y `aria-labelledby`, separados entre sí por `border-t` sutil.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
@@ -1109,3 +1110,58 @@ ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `88bf1fe` (títulos de grupo, iconos y guía visual) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar visualmente la jerarquía de títulos en móvil y escritorio reales.
+
+---
+
+## Componentes base: selects, calendarios y alertas con diseño propio
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Reemplazar todos los `<select>` nativos por un `Select` propio sobre shadcn/Radix (tema oscuro, 44 px, teclado accesible); reemplazar los inputs de fecha/hora por `DatePicker` (Popover + `react-day-picker`, español desde lunes, hoy en la zona de la barbería vía `src/lib/time.ts`) y `TimePicker` por paso de agenda; crear `ConfirmDialog` sobre `AlertDialog` y usarlo en todas las confirmaciones existentes; instalar Sonner con el tema del panel sin tapar barra inferior ni barra de guardado; respetar `prefers-reduced-motion`, foco visible y `aria-*`; justificar dependencias en `docs/decisiones.md`, documentar en `docs/guia-visual.md`, pruebas puras nuevas sin romper las 410 previas, y commit + push. Solo presentación: sin cambios de lógica, permisos, acciones, `Suspense` ni `await connection()`.
+
+**Qué se hizo y cómo:**
+
+- Búsqueda antes/después con `git grep` en `src`: `<select` bajó de 9 líneas a 0; `type="date"|type="time"` (en PowerShell se ejecutó como `git grep -n -E 'type=.date.|type=.time.' -- src`) bajó de 13 a 0; `window.confirm` bajó de 4 a 0, sin `alert()` residual.
+- `Select`: nuevo primitivo Radix en `src/components/ui/select.tsx` (vía el paquete `radix-ui` ya presente, sin dependencia nueva). Trigger e ítems `min-h-11`, `ChevronDown`, activo con `bg-brand-muted` y marca, contenido con `panel-theme` al portalizarse. Como Radix no admite valores vacíos, los "todos/ninguno" usan centinelas (`__todos`, `__ninguno`) mapeados a `""`/`undefined` en cada sitio; con `name`, el valor viaja en el formulario y `disabled` lo omite igual que el nativo (verificado en el fuente del BubbleInput de Radix). En `/admin` los filtros GET se aislaron en el cliente `FiltroSelect`.
+- `DatePicker` (`src/components/ui/date-picker.tsx`): Popover en escritorio y hoja inferior (Dialog) en móvil (<640 px), `react-day-picker` en español con `weekStartsOn={1}`, seleccionado en `brand`, hoy marcado y fuera de `[desde, hasta]` deshabilitado, botones "Hoy" y "Limpiar" opcionales. Exige la prop `hoy` calculada en servidor con `utcToLocal(new Date(), timezone)`; el componente nunca usa la fecha del navegador y solo convierte cadenas "YYYY-MM-DD" al mediodía UTC. `TimePicker` (`src/components/ui/time-picker.tsx`): rejilla Popover de horas alineadas al paso, con `role="listbox"`. La lógica pura vive en `src/lib/pickers.ts` (`esFechaValida`, `fechaTextoAFechaUtc`/`fechaUtcATexto`, `hoyEnZonaHoraria`, `rangoFechas`, `esFechaEnRango`, `generarHorasPorPaso`) y el paso resuelto por barbero se calcula en servidor con `resolverParametrosBarbero` (mapa `pasoPorBarbero` en Agenda e Inicio).
+- `ConfirmDialog` (`src/app/_components/confirm-dialog.tsx`) sobre `AlertDialog` de Radix: variantes `peligro`/`aviso`/`exito`/`info` con icono en círculo de token, botones de 44 px con carga (`aria-busy`, spinner), cierre decidido por el resultado de `onConfirm` (`false` deja el diálogo abierto tras un error). Cableado en: cancelar cita del panel y pública, eliminar aviso, archivar servicio y barbero, suspender/reactivar barbería (lista y detalle admin), borrar nota, desligar barbero, quitar logo en Marca y salida con cambios sin guardar (`cerrarAlConfirmar={false}` en `UnsavedChangesProvider`). Quitar un bloqueo no tenía confirmación previa y no se le agregó una.
+- Toasts: `AppToaster` (Sonner, tema oscuro) montado una vez dentro de `.panel-theme` en `PanelShell`, `AdminShell` y `PublicShell`; en móvil con `mobileOffset` inferior `calc(env(safe-area-inset-bottom) + 8rem)` para no tapar barra inferior ni barra de guardado (en escritorio, `offset` inferior de 5.5rem). Se usa en guardados (borrador de Marca vía `useBorrador`, ajustes, barbero, servicios, perfil, asignación, aviso, horarios, admin/nueva), copiados (enlaces en panel, admin y pública) y errores de acciones en los componentes migrados, conservando los mensajes de campo `role="alert"`.
+- `src/app/globals.css`: animaciones `dialog-in/out` (propiedad `scale`, sin tocar el `transform` de Radix) para select/popover/alert-dialog, variables e iconos de Sonner por tipo con tokens `status-*`/`brand`, y desactivación de las animaciones nuevas con `prefers-reduced-motion`.
+- Dependencias nuevas en `package.json`: `sonner@^2.0.8` y `react-day-picker@^10.0.3`, justificadas en `docs/decisiones.md`; componentes documentados en `docs/guia-visual.md` (sección "Controles base").
+
+**Tabla de pantallas que cambiaron:**
+
+| Pantalla | Selects | Fecha/hora | Confirmación / toast |
+| --- | --- | --- | --- |
+| `/panel/agenda` (barra, cita manual, detalle, bloqueo) | Barbero (barra, bloqueo, manual, reprogramar) | Fecha de barra y reprogramación; hora manual/reprogramación/bloqueo por paso resuelto | Cancelar cita con `ConfirmDialog`; éxito/error de crear, bloquear, reprogramar y quitar bloqueo con toast |
+| `/panel` (Inicio) | Hereda el de nueva cita | Hereda fecha/hora de nueva cita (`hoy` = `fechaHoy` del resumen) | Guardado/copiado con toast |
+| `/panel/horarios` | Copiar de otro barbero | Inicio/fin en rejilla por el paso del editor | Guardar con toast (éxito y aviso de citas fuera de horario) |
+| `/panel/barberos` | Paso de agenda | — | Archivar con `ConfirmDialog`; desligar con `ConfirmDialog`; copiar/revocar/guardar con toast |
+| `/panel/servicios` | — | — | Archivar con `ConfirmDialog`; guardar con toast |
+| `/panel/ajustes` | Paso de agenda | — | Guardar con toast |
+| `/panel/avisos` | Tipo | Inicio/fin opcionales con `DatePicker` (hoy de la barbería) | Eliminar con `ConfirmDialog`; crear/editar con toast |
+| `/panel/marca` | — | — | Quitar logo con `ConfirmDialog`; guardado del borrador con toast |
+| `/panel/perfil` | — | — | Guardar con toast |
+| `/admin` | Filtros estado/plan/vencimiento (`FiltroSelect`) | — | Suspender/reactivar con `ConfirmDialog`; invitación y copiado con toast |
+| `/admin/barberias/[id]` | Plan y estado de pago | Vencimiento con `DatePicker` (hoy en la zona de esa barbería) | Suspender/reactivar y borrar nota con `ConfirmDialog`; plan/pago/notas con toast |
+| `/admin/nueva` | — | — | Crear y copiar enlace con toast |
+| `/cancelar/[token]` | — | — | Confirmación con `ConfirmDialog` (centrada); resultado con toast |
+| Cascarones (`PanelShell`, `AdminShell`, `PublicShell`) | — | — | Monta `AppToaster` una vez por página |
+| `/[slug]` reserva y raíz `/` | Sin cambios (sin selects ni fechas nativas) | Sin cambios | Solo heredan el `AppToaster` de `PublicShell` |
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Componentes base: selects, calendarios y alertas con diseño propio". `hoy` siempre lo calcula el servidor con `src/lib/time.ts` y llega como prop; centinelas de `Select` para el valor vacío; contrato de cierre de `ConfirmDialog` con `false`/`cerrarAlConfirmar`; offsets de Sonner sobre ambas barras.
+
+**Pruebas:** `tests/pickers.test.ts` con 14 pruebas nuevas: validez de calendario (incluido 29/02 y 30/02), ida y vuelta texto↔mediodía UTC, "hoy" por zona (`America/Mexico_City`, `Pacific/Auckland`, DST de `America/New_York`), rangos inclusivos cruzando año bisiesto, `esFechaEnRango` con extremos abiertos y rejillas de 15/30 min con rango `[desde, hasta]` y pasos inválidos. Total del proyecto: 35 archivos y **424 pruebas passing** (las 410 previas siguen pasando).
+
+**Verificación:**
+
+- `git grep -n '<select' -- src` (después): sin resultados. `git grep -n -E 'type=.date.|type=.time.' -- src` (después): sin resultados. `git grep -n -E 'window\.confirm|window\.alert' -- src` (después): sin resultados. Sin `@ts-ignore` ni `any` nuevos (`git grep` de `ts-ignore|ts-expect-error|: any|as any` sin resultados; los literales `"any"` de barbero son previos).
+- `pnpm typecheck`: `$ tsc --noEmit` con salida limpia, `TYPECHECK_EXIT:0`.
+- `pnpm lint`: `$ eslint` con salida limpia, `LINT_EXIT:0`.
+- `pnpm test --run`: `Test Files 35 passed (35)` · `Tests 424 passed (424)` · `Duration 102.98s`, contra PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: `✓ Compiled successfully in 2.7s`; TypeScript en 7.0 s; 23/23 páginas generadas; panel y admin como Partial Prerender (`◐`), sin "Blocking Route".
+- Smoke con `pnpm exec next start -p 3100`: `/` 200, `/login` 200, `/panel` 307 (a login sin sesión); el servidor se detuvo al terminar. Se conservaron `Suspense` + `await connection()` (sin cambios en el diff) y no se tocaron lógica, permisos ni acciones; solo sale como prop de presentación el `hoy`/paso ya calculados en servidor.
+
+**Commit(s):** `a8e1919` (código, pruebas, guía y decisiones) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar visualmente los selectores, el calendario y la hoja inferior en móvil real (`matchMedia` <640px) y Safari iOS; confirmar con una sesión admin real que los filtros GET de `/admin` viajan con el campo oculto de Radix (el componente cliente está verificado por tipo y por el fuente de Radix, no con credenciales en el CLI).
