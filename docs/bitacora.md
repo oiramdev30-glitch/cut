@@ -24,6 +24,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Panel y `/admin` con cascarón persistente: `PanelGuard`/`AdminGuard` viven en el layout bajo `<Suspense>` con `await connection()`, resuelven la sesión una sola vez por petición con `cache()` de React y montan `PanelShell`/`AdminShell` alrededor del contenido. Las páginas solo renderizan su contenido y los `loading.tsx` muestran esqueletos con la forma de cada módulo; el cascarón no se repinta al navegar. Ninguna ruta lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
 - Componentes base propios: `Select` de Radix en `src/components/ui/select.tsx` (sin `<select>` en el código, 44 px, ítem activo resaltado), `DatePicker` con `react-day-picker` (español, semana desde lunes, hoja inferior en móvil) y `TimePicker` en rejilla por paso de agenda, ambos con "hoy" siempre en la zona de la barbería vía `src/lib/time.ts` y cadenas "YYYY-MM-DD"/"HH:mm" (`src/lib/pickers.ts`); `ConfirmDialog` sobre `AlertDialog` en todas las confirmaciones existentes y toasts Sonner (`AppToaster`) en panel, admin y pantallas públicas, elevados sobre la barra inferior y la de guardado en móvil.
+- Guardado unificado también en `/panel/ajustes`, `/panel/perfil` y la edición de cada servicio en `/panel/servicios`: los tres corren como borrador con `FormularioConBarra`/`useBorrador` (comparadores puros en `src/lib/ajustes-borrador.ts`, `src/lib/perfil-borrador.ts` y `src/lib/servicio-borrador.ts`, con normalización de espacios, teléfono, números y precio en centavos), barra fija con "Guardar cambios" solo si hay diferencias reales, salida confirmada por `UnsavedChangesProvider` + `ConfirmDialog`, `beforeunload` y toasts del propio `useBorrador`. Servicios es lista: el alta conserva su formulario con botón propio y cada servicio se edita en `ServicioEditarDialog` (diálogo con `BarraGuardado` estática y confirmación al cerrar con cambios); activar/desactivar y archivar siguen inmediatos en la tarjeta.
 - Navegación móvil del panel con drawer lateral agrupado (`PanelMobileDrawer` + `PanelNavSections`): botón ☰ en la cabecera, secciones Operación, Tu negocio y Cuenta definidas una sola vez en `panelNavGroups` (`src/lib/navigation.ts`) y compartidas con el sidebar de escritorio; visibilidad por rol con `esDueno(context)` de `permissions.ts`; enlace público con copiar; barra inferior con Inicio, Agenda, Servicios y Horarios para el dueño; el drawer respeta `UnsavedChangesProvider` y solo se cierra tras confirmar la salida. Los títulos de grupo son `<h3>` no interactivos (11 px, mayúsculas, `tracking-widest`, tono atenuado, sin icono), con `role="group"` y `aria-labelledby`, separados entre sí por `border-t` sutil.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
@@ -1165,3 +1166,46 @@ ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `a8e1919` (código, pruebas, guía y decisiones) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar visualmente los selectores, el calendario y la hoja inferior en móvil real (`matchMedia` <640px) y Safari iOS; confirmar con una sesión admin real que los filtros GET de `/admin` viajan con el campo oculto de Radix (el componente cliente está verificado por tipo y por el fuente de Radix, no con credenciales en el CLI).
+
+---
+
+## Guardado unificado en Ajustes, Perfil y Servicios
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Llevar el patrón de Marca (`FormularioConBarra`, `useBorrador`, `BarraGuardado`, `UnsavedChangesProvider`) a Ajustes y Perfil como pantallas completas, y a cada servicio como edición en hoja/diálogo con el mismo patrón; el alta de servicio conserva su flujo con botón propio y los interruptores activar/desactivar/archivar siguen inmediatos con toast y confirmación donde aplique. Mantener los avisos existentes (p. ej. `horariosDesalineados`), pruebas puras de comparación por formulario (revertir = sin cambios, normalización de números y espacios) sin romper las previas, y commit + push con bitácora. Solo presentación e interacción: sin cambios de validaciones, permisos, acciones, `Suspense` ni `await connection()`.
+
+**Qué se hizo y cómo:**
+
+- Ajustes (`/panel/ajustes`) y Perfil (`/panel/perfil`) se reescribieron como borrador único con `FormularioConBarra` (destino de regreso `/panel`): un solo botón de guardado —el de la barra fija, visible solo con diferencias reales—, `Regresar`/`beforeunload`/botón atrás y enlaces del panel confirmados por `UnsavedChangesProvider` con `ConfirmDialog`, y toasts de éxito/error del propio `useBorrador`. Se retiraron los botones de envío propios y los efectos locales de toast con `useActionState`.
+- Servicios: la edición por tarjeta dejó el `<details>` inline y ahora es `ServicioEditarDialog` (`src/app/panel/servicios/servicio-editar-dialog.tsx`), un `Dialog` por servicio con `useBorrador` y `BarraGuardado variante="estatica"` (etiqueta "Cerrar"): "Guardar cambios" solo aparece con diferencias, guardar con éxito cierra el diálogo, y cerrar con cambios (X, Escape, clic fuera o "Cerrar") abre `ConfirmDialog` con los textos puros de `estadoConfirmacionSalida`. El alta sigue siendo el formulario de la tarjeta "Nuevo servicio" con su botón "Agregar servicio". Activar/desactivar (`alternarServicioAction`) y archivar/restaurar quedan como acciones inmediatas en la tarjeta, con toast y la confirmación de archivar ya existente. El aviso de `horariosDesalineados` de Barberos no se tocó: sigue en pantalla (`role="status"`) y con toast `warning`.
+- Lógica pura nueva, mismo patrón que `marca-borrador.ts`: `src/lib/ajustes-borrador.ts`, `src/lib/perfil-borrador.ts` y `src/lib/servicio-borrador.ts`, cada uno con su borrador inicial, comparador y `guardar*Borrador` que no llama a la acción cuando no hay diferencias reales. Normalización: textos con espacios colapsados, teléfono sin separadores en Ajustes, números por valor con `normalizarNumeroBorrador` nuevo en `src/lib/borrador.ts` ("015" = "15") y precio de servicio en centavos enteros. Revertir todos los campos al valor guardado deja la pantalla sin cambios (la barra oculta "Guardar cambios" y el proveedor no bloquea).
+- `BarraGuardado` ganó dos props opcionales sin alterar el comportamiento por defecto: `variante` ("fija" por defecto; "estatica" para diálogos, sin posicionamiento fijo) y `etiquetaRegresar` (por defecto "Regresar"). Las acciones de servidor no cambiaron: cada borrador arma el mismo `FormData` de antes y llama a `actualizarAjustesAction`, `actualizarPerfilAction` o `actualizarServicioAction`; la validación definitiva sigue en servidor.
+
+**Tabla de qué cambió por pantalla:**
+
+| Pantalla | Antes | Ahora |
+| --- | --- | --- |
+| `/panel/ajustes` | `useActionState` con botón "Guardar ajustes" siempre visible | Borrador único con barra fija: "Guardar cambios" solo con diferencias, salir confirma, un solo guardado |
+| `/panel/perfil` | `useActionState` con botón "Guardar" siempre visible | Borrador único con barra fija igual que Marca; nombre con espacios normalizados |
+| `/panel/servicios` (alta) | Formulario "Nuevo servicio" con botón "Agregar servicio" | Sin cambio de flujo (sigue con botón propio) |
+| `/panel/servicios` (edición) | Formulario inline en `<details>` con botón "Guardar cambios" siempre visible | Diálogo por servicio con borrador, barra estática ("Cerrar" / "Guardar cambios" solo con diferencias) y confirmación al cerrar con cambios |
+| `/panel/servicios` (activar/archivar) | Acciones inmediatas con toast y confirmación al archivar | Sin cambio |
+| `/panel/barberos` (`horariosDesalineados`) | Aviso en pantalla + toast `warning` al guardar | Sin cambio (aviso conservado) |
+| `/panel/marca` | Borrador con barra fija | Sin cambio; comparte la barra extendida con variante estática |
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Guardado unificado en Ajustes, Perfil y Servicios". Comparadores puros por formulario con normalización de espacios/teléfono/números/precio en centavos; diálogo de Servicios con barra estática reutilizando `useBorrador`; acciones de servidor intactas vía el mismo `FormData`.
+
+**Pruebas:** `tests/borradores-formularios.test.ts` con 14 pruebas nuevas: `normalizarNumeroBorrador`, igualdad/reversión sin cambios y normalización de espacios, teléfono y números en Ajustes, nombre en Perfil, precio en centavos y revertir en Servicios, y que `guardar*Ajustes/Perfil/ServicioBorrador` no llama a la acción sin diferencias (ni cuando el borrador solo cambia el formato) y sí una vez con cambios, propagando el error. Total del proyecto: 36 archivos y **438 pruebas passing** (las 424 previas siguen pasando).
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` con salida limpia, `TYPECHECK_EXIT:0`.
+- `pnpm lint`: `$ eslint` con salida limpia, `LINT_EXIT:0`.
+- `pnpm test --run`: `Test Files 36 passed (36)` · `Tests 438 passed (438)` · `Duration 84.63s`, contra PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: `✓ Compiled successfully in 506ms`; 23/23 páginas generadas; `/panel/ajustes`, `/panel/perfil` y `/panel/servicios` como Partial Prerender (`◐`), sin "Blocking Route" (un primer smoke falló por lanzar el servidor durante un build truncado; tras reconstruir completo, `next start -p 3100` respondió `/` 200, `/login` 200 y `/panel/servicios` 307 sin sesión).
+- Sin cambios en `src/server` ni en las acciones de Ajustes/Perfil/Servicios (`git diff --name-only` sobre esas rutas, vacío); `Suspense` + `await connection()` intactos.
+
+**Commit(s):** `6b08fd5` (código, pruebas, guía y decisiones) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar en navegador real el diálogo de edición de servicio (apertura, cierre con cambios y guardado) y la barra fija de Ajustes/Perfil en móvil; el registro de cambios sin guardar convive con varios diálogos montados en la lista de Servicios (solo se registra el editor con cambios), y conviene confirmarlo con una sesión real de dueño.
