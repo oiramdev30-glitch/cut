@@ -14,6 +14,7 @@ import { EmptyState } from "@/app/_components/empty-state";
 import { PageHeader } from "@/app/_components/page-header";
 import { Button } from "@/components/ui/button";
 import { formatMxn } from "@/lib/format";
+import { utcToLocal } from "@/lib/time";
 import {
   getAdminBarberiaDetalle,
   listAuditoriaBarberia,
@@ -113,6 +114,8 @@ async function DetalleContent({
   if (!detalle) {
     notFound();
   }
+
+  const hoy = utcToLocal(new Date(), detalle.timezone).fecha;
 
   const pasos = Object.entries(detalle.primerosPasos) as [
     keyof typeof PASO_LABELS,
@@ -235,7 +238,7 @@ async function DetalleContent({
         </div>
       </section>
 
-      <AdminAccionesDetalle barberia={detalle} />
+      <AdminAccionesDetalle barberia={detalle} hoy={hoy} />
 
       <NotasPanel barberiaId={detalle.id} notas={notas ?? []} />
 

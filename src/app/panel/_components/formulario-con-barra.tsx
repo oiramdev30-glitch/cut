@@ -13,6 +13,8 @@ import {
   type SetStateAction,
 } from "react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { estadoBarraGuardado } from "@/lib/borrador";
 
@@ -136,19 +138,22 @@ export function useBorrador<T>({
         setError(resultado.error);
         setCampoError(resultado.campo ?? null);
         setCodigoError(resultado.codigo ?? null);
+        toast.error(resultado.error);
         return;
       }
 
       setGuardado(resultado.valor);
       setBorradorState(resultado.valor);
       setExito(true);
+      toast.success(mensajeExito);
     } catch {
       setError("No pudimos guardar los cambios. Inténtalo de nuevo.");
+      toast.error("No pudimos guardar los cambios. Inténtalo de nuevo.");
     } finally {
       guardandoRef.current = false;
       setGuardando(false);
     }
-  }, [borrador, guardado, guardar, hayCambios]);
+  }, [borrador, guardado, guardar, hayCambios, mensajeExito]);
 
   const regresar = useCallback(() => {
     solicitarNavegacion(() => {

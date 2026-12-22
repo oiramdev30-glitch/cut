@@ -2,6 +2,7 @@
 
 import { Check, Link as LinkIcon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -29,9 +30,11 @@ export function CopyLinkButton({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      toast.success(copiadoLabel);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      toast.error("No pudimos copiar el enlace.");
     }
   }
 

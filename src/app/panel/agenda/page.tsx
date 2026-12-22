@@ -14,11 +14,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  formatFechaCorta,
-  formatFechaLabel,
-  mondayOfWeek,
-} from "@/lib/agenda";
+import { formatFechaCorta, formatFechaLabel, mondayOfWeek } from "@/lib/agenda";
+import { resolverParametrosBarbero } from "@/lib/availability";
 import { hrefAgenda, type AgendaVista } from "@/lib/navigation";
 import { addDaysToDateString, utcToLocal } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -116,6 +113,13 @@ async function AgendaContent({ searchParams }: PageProps) {
     id: servicio.id,
     nombre: servicio.nombre,
   }));
+  // Paso resuelto por barbero (solo presentación): rejilla del TimePicker.
+  const pasoPorBarbero: Record<string, number> = Object.fromEntries(
+    todosLosBarberos.map((barbero) => [
+      barbero.id,
+      resolverParametrosBarbero(barberia, barbero).pasoMin,
+    ]),
+  );
 
   const ahora = new Date();
   const mostrarPrimerosPasos =
@@ -202,6 +206,9 @@ async function AgendaContent({ searchParams }: PageProps) {
       {vista === "dia" ? (
         <DiaView
           fecha={fecha}
+          hoy={hoy}
+          pasoMin={barberia.pasoAgendaMin}
+          pasoPorBarbero={pasoPorBarbero}
           barberoId={barberoId}
           barberoNombre={barberoNombre}
           barberiaId={barberia.id}
@@ -216,6 +223,7 @@ async function AgendaContent({ searchParams }: PageProps) {
         <SemanaView
           fecha={fecha}
           hoy={hoy}
+          pasoPorBarbero={pasoPorBarbero}
           barberoId={barberoId}
           barberiaId={barberia.id}
           barberiaNombre={barberia.nombre}
@@ -232,6 +240,8 @@ async function AgendaContent({ searchParams }: PageProps) {
             barberos={barberosOpciones}
             servicios={serviciosOpciones}
             fecha={fecha}
+            hoy={hoy}
+            pasoPorBarbero={pasoPorBarbero}
             barberoInicial={barberoId}
             triggerSize="lg"
             triggerClassName="rounded-full shadow-lg"
@@ -263,6 +273,9 @@ async function AgendaContent({ searchParams }: PageProps) {
 
 interface DiaViewProps {
   fecha: string;
+  hoy: string;
+  pasoMin: number;
+  pasoPorBarbero: Record<string, number>;
   barberoId?: string;
   barberoNombre: string | null;
   barberiaId: string;
@@ -276,6 +289,9 @@ interface DiaViewProps {
 
 async function DiaView({
   fecha,
+  hoy,
+  pasoMin,
+  pasoPorBarbero,
   barberoId,
   barberoNombre,
   barberiaId,
@@ -314,6 +330,8 @@ async function DiaView({
                 barberos={barberosOpciones}
                 servicios={serviciosOpciones}
                 fecha={fecha}
+                hoy={hoy}
+                pasoPorBarbero={pasoPorBarbero}
                 barberoInicial={barberoId}
                 triggerClassName="hidden md:inline-flex"
               />
@@ -321,6 +339,8 @@ async function DiaView({
                 barberos={barberosOpciones}
                 fecha={fecha}
                 timezone={agenda.timezone}
+                hoy={hoy}
+                pasoMin={pasoMin}
               />
             </div>
           ) : null}
@@ -352,6 +372,8 @@ async function DiaView({
                   barberos={barberosOpciones}
                   servicios={serviciosOpciones}
                   fecha={fecha}
+                  hoy={hoy}
+                  pasoPorBarbero={pasoPorBarbero}
                   barberoInicial={barberoId}
                 />
               </div>
@@ -365,6 +387,8 @@ async function DiaView({
                 cita={cita}
                 timezone={agenda.timezone}
                 fechaDia={fecha}
+                hoy={hoy}
+                pasoPorBarbero={pasoPorBarbero}
                 barberiaNombre={barberiaNombre}
                 puedeEditar={puedeEditar}
                 iniciada={new Date(cita.inicio).getTime() <= ahora.getTime()}
@@ -381,6 +405,7 @@ async function DiaView({
 interface SemanaViewProps {
   fecha: string;
   hoy: string;
+  pasoPorBarbero: Record<string, number>;
   barberoId?: string;
   barberiaId: string;
   barberiaNombre: string;
@@ -393,6 +418,7 @@ interface SemanaViewProps {
 async function SemanaView({
   fecha,
   hoy,
+  pasoPorBarbero,
   barberoId,
   barberiaId,
   barberiaNombre,
@@ -463,6 +489,8 @@ async function SemanaView({
                         cita={cita}
                         timezone={semana.timezone}
                         fechaDia={dia.date}
+                        hoy={hoy}
+                        pasoPorBarbero={pasoPorBarbero}
                         barberiaNombre={barberiaNombre}
                         puedeEditar={puedeEditar}
                         iniciada={

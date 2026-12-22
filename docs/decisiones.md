@@ -754,3 +754,96 @@
 - Pruebas puras en `tests/navigation.test.ts` cubren grupos e ítems por rol,
   Inicio, barra móvil y ausencia de ítems/claves/hrefs duplicados. No se
   cambiaron Server Actions, permisos, validaciones ni lógica de negocio.
+
+## Componentes base: selects, calendarios y alertas con diseño propio
+
+### Dependencias nuevas y justificación
+
+- `sonner@^2.0.8`: toasts accesibles y tematizables con CSS, sin montar
+  un sistema propio de avisos. Se limitó su API a `toast.success/error/
+  warning/info` desde componentes cliente existentes.
+- `react-day-picker@^10.0.3`: calendario con navegación por teclado,
+  localización española (semana desde lunes con `weekStartsOn={1}`),
+  modificadores `today`/`selected`/`disabled` y zona horaria explícita
+  (`timeZone`). Construirlo a mano duplicaría la rejilla de meses con
+  focos y flechas.
+- `Select`, `Popover` y `AlertDialog` salen del paquete `radix-ui`
+  (`^1.8.1`) ya presente (lo usan `Dialog` y `Slot`): no se agregó
+  ninguna dependencia `@radix-ui/react-select` suelto. Esta decisión
+  sustituye a la del Prompt 6 ("`Select` es un `<select>` nativo
+  estilizado para evitar dependencias adicionales").
+
+### Selects
+
+- `src/components/ui/select.tsx` expone los primitivos de shadcn sobre
+  Radix con tokens del panel: trigger e ítems `min-h-11` (44 px),
+  `ChevronDown`, ítem marcado con `bg-brand-muted` y `Check`, foco
+  visible con `ring`. El contenido se portaliza, así que lleva
+  `panel-theme` (mismo criterio que los `DialogContent` del panel).
+- Radix no admite valores de ítem vacíos. Los sitios que antes usaban
+  `value=""` ("Todos", "Elige un barbero") usan centinelas (`__todos`,
+  `__ninguno`) mapeados en el `onValueChange` a `""`/`undefined`; los
+  filtros GET de `/admin` envían el centinela y `leerFiltros` ya lo
+  descarta por no estar en la lista de estados/planes/vistas.
+- Con `name`, Radix mantiene un `<select>` oculto sincronizado
+  («BubbleInput»): el valor viaja en el formulario y `disabled` lo
+  omite, igual que el nativo que reemplaza (relevante para
+  `pasoAgendaMin` en Ajustes/Barberos). En `/admin` los filtros se
+  aislaron en el componente cliente `FiltroSelect` porque la página
+  es de servidor y el formulario es GET.
+
+### Fechas y horas: "hoy" en la zona de la barbería
+
+- `DatePicker` exige la prop `hoy` ("YYYY-MM-DD") y nunca calcula la
+  fecha con el reloj del navegador. Cada página de servidor la pasa ya
+  calculada con `utcToLocal(new Date(), barberia.timezone)` de
+  `src/lib/time.ts` (agenda, avisos, detalle admin) o reutiliza el
+  `fechaHoy` del resumen de Inicio, que nace de la misma conversión.
+  El instante `new Date()` es solo el "ahora" universal; el día
+  calendario sale de la zona indicada.
+- Los componentes trabajan solo con cadenas: "YYYY-MM-DD" se convierte
+  a Date al mediodía UTC (`fechaTextoAFechaUtc`, mismo patrón que
+  `src/lib/agenda.ts`) y el calendario corre con `timeZone="UTC"`, así
+  ningún navegador desplaza el día por su propio offset. Las horas son
+  "HH:mm" alineadas al paso con `generarHorasPorPaso` de
+  `src/lib/pickers.ts`.
+- `TimePicker` usa el paso resuelto del barbero seleccionado en los
+  flujos de agenda (servidor: `resolverParametrosBarbero` por barbero,
+  mapa `pasoPorBarbero`), el de la barbería en bloqueos y el
+  `pasoAgendaMin` ya propalado en Horarios. Es solo presentación: el
+  servidor sigue validando alineación y traslapes como antes.
+- En móvil el `DatePicker` se abre como hoja inferior con `Dialog`
+  (mismo patrón que la cancelación pública anterior); en escritorio,
+  como `Popover`. La lógica pura vive en `src/lib/pickers.ts` y se
+  cubre en `tests/pickers.test.ts` (validez de calendario, ida y vuelta
+  al mediodía UTC, "hoy" por zona con DST, rangos inclusivos y
+  rejillas por paso).
+
+### ConfirmDialog y toasts
+
+- `ConfirmDialog` (`src/app/_components/confirm-dialog.tsx`) envuelve
+  `AlertDialog`: el `Action` de Radix no cierra solo; el cierre lo
+  decide el resultado de `onConfirm` (`false` = quedarse abierto, p.
+  ej. tras un error anunciado con toast). `cerrarAlConfirmar={false}`
+  se usa solo en `UnsavedChangesProvider`, donde `decidir()` ya cambia
+  `open` y un segundo cierre se interpretaría como "seguir editando".
+  Reemplaza los cuatro `window.confirm` residuales y las
+  confirmaciones en dos pasos de la agenda, avisos, archivado de
+  servicio/barbero, logo, cancelación pública y salida sin guardar.
+  Quitar un bloqueo no tenía confirmación previa y no se le agregó una.
+- Sonner se monta una sola vez por cascarón (`AppToaster` en
+  `PanelShell`, `AdminShell` y `PublicShell`, siempre dentro de
+  `.panel-theme`). `mobileOffset` lo eleva `8rem + safe-area` sobre el
+  borde inferior (barra inferior 3.5rem + barra de guardado) y el
+  `offset` de escritorio lo deja sobre la barra de guardado. Los
+  mensajes de campo con `role="alert"` se conservan; el toast
+  complementa en "guardado", "copiado" y errores de acción.
+- Las animaciones de select/popover/alert-dialog reutilizan los
+  keyframes `dialog-in`/`dialog-out` existentes, que animan la
+  propiedad `scale` (no `transform`, que Radix usa para posicionar), y
+  se desactivan con `prefers-reduced-motion` en `globals.css`.
+- Alcance: solo presentación. No se tocaron Server Actions, permisos,
+  validaciones ni consultas; `Suspense` + `await connection()` se
+  conservan intactos. El cableado nuevo es de props de servidor a
+  cliente (`hoy`, `pasoPorBarbero`) ya calculadas con las funciones
+  puras existentes.

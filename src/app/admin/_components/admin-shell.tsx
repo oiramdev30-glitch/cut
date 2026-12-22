@@ -15,6 +15,7 @@ import {
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+import { AppToaster } from "@/app/_components/app-toaster";
 import { MobileMore } from "@/app/_components/mobile-more";
 import { NavLink } from "@/app/_components/nav-link";
 import { NavigationFeedback } from "@/app/_components/navigation-feedback";
@@ -186,6 +187,7 @@ export function AdminShell({
           </li>
         </ul>
       </nav>
+      <AppToaster />
       </div>
     </NavigationFeedback>
   );

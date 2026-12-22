@@ -3,6 +3,9 @@
 import { Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import { EmptyState } from "@/app/_components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +31,8 @@ export interface AvisoPanelItem extends AvisoEditable {
 interface AvisosPanelProps {
   avisos: AvisoPanelItem[];
   timezone: string;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
 }
 
 function formatFechaLocal(fecha: string | null): string | null {
@@ -59,7 +64,7 @@ function textoVigencia(item: AvisoPanelItem): string {
   return "Sin fecha límite";
 }
 
-function AvisoCard({ aviso }: { aviso: AvisoPanelItem }) {
+function AvisoCard({ aviso, hoy }: { aviso: AvisoPanelItem; hoy: string }) {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -67,16 +72,27 @@ function AvisoCard({ aviso }: { aviso: AvisoPanelItem }) {
 
   function run(
     action: (id: string) => Promise<AvisoAccionState>,
-    onSuccess?: () => void
-  ) {
+    onSuccess?: () => void,
+    mensajeExito?: string,
+  ): Promise<boolean> {
     setError(null);
-    startTransition(async () => {
-      const result = await action(aviso.id);
-      if (!result.ok) {
-        setError(result.error ?? "No pudimos completar la acción.");
-        return;
-      }
-      onSuccess?.();
+    return new Promise<boolean>((resolve) => {
+      startTransition(async () => {
+        const result = await action(aviso.id);
+        if (!result.ok) {
+          const mensajeError =
+            result.error ?? "No pudimos completar la acción.";
+          setError(mensajeError);
+          toast.error(mensajeError);
+          resolve(false);
+          return;
+        }
+        if (mensajeExito) {
+          toast.success(mensajeExito);
+        }
+        onSuccess?.();
+        resolve(true);
+      });
     });
   }
 
@@ -85,7 +101,11 @@ function AvisoCard({ aviso }: { aviso: AvisoPanelItem }) {
       {editing ? (
         <div className="space-y-3">
           <h3 className="text-sm font-semibold">Editar aviso</h3>
-          <AvisoForm aviso={aviso} onCancel={() => setEditing(false)} />
+          <AvisoForm
+            aviso={aviso}
+            hoy={hoy}
+            onCancel={() => setEditing(false)}
+          />
         </div>
       ) : (
         <div className="space-y-3">
@@ -129,41 +149,16 @@ function AvisoCard({ aviso }: { aviso: AvisoPanelItem }) {
               {aviso.activo ? "Desactivar" : "Activar"}
             </Button>
 
-            {confirmDelete ? (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() =>
-                    run(eliminarAvisoAction, () => setConfirmDelete(false))
-                  }
-                >
-                  Sí, eliminar
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => setConfirmDelete(false)}
-                >
-                  Cancelar
-                </Button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={pending}
-                onClick={() => setConfirmDelete(true)}
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-                Eliminar
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={pending}
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Eliminar
+            </Button>
           </div>
 
           {error ? (
@@ -171,13 +166,27 @@ function AvisoCard({ aviso }: { aviso: AvisoPanelItem }) {
               {error}
             </p>
           ) : null}
+
+          <ConfirmDialog
+            open={confirmDelete}
+            onOpenChange={setConfirmDelete}
+            variante="peligro"
+            titulo="¿Eliminar este aviso?"
+            texto="Tu aviso dejará de mostrarse en la página pública. Esta acción no se puede deshacer."
+            textoConfirmar="Sí, eliminar"
+            textoCargando="Eliminando..."
+            cargando={pending}
+            onConfirm={async () =>
+              run(eliminarAvisoAction, undefined, "Aviso eliminado.")
+            }
+          />
         </div>
       )}
     </article>
   );
 }
 
-export function AvisosPanel({ avisos, timezone }: AvisosPanelProps) {
+export function AvisosPanel({ avisos, timezone, hoy }: AvisosPanelProps) {
   return (
     <div className="space-y-6">
       <Card>
@@ -189,7 +198,7 @@ export function AvisosPanel({ avisos, timezone }: AvisosPanelProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <AvisoForm />
+          <AvisoForm hoy={hoy} />
         </CardContent>
       </Card>
 
@@ -210,7 +219,7 @@ export function AvisosPanel({ avisos, timezone }: AvisosPanelProps) {
         ) : (
           <div className="space-y-3">
             {avisos.map((aviso) => (
-              <AvisoCard key={aviso.id} aviso={aviso} />
+              <AvisoCard key={aviso.id} aviso={aviso} hoy={hoy} />
             ))}
           </div>
         )}

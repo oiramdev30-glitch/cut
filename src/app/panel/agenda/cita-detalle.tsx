@@ -13,10 +13,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { TimePicker } from "@/components/ui/time-picker";
 import {
   estadoBadgeVariant,
   formatFechaLabel,
@@ -41,10 +51,14 @@ interface CitaDetalleProps {
   cita: AgendaCita;
   timezone: string;
   fechaDia: string;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
   barberiaNombre: string;
   puedeEditar: boolean;
   iniciada: boolean;
   barberos: { id: string; nombre: string }[];
+  /** Paso de agenda resuelto por barbero, para la rejilla de horas. */
+  pasoPorBarbero?: Record<string, number>;
   compacto?: boolean;
 }
 
@@ -67,10 +81,12 @@ export function CitaDetalle({
   cita,
   timezone,
   fechaDia,
+  hoy,
   barberiaNombre,
   puedeEditar,
   iniciada,
   barberos,
+  pasoPorBarbero,
   compacto = false,
 }: CitaDetalleProps) {
   const router = useRouter();
@@ -112,21 +128,30 @@ export function CitaDetalle({
   function ejecutar(
     action: () => Promise<AgendaAccionState>,
     cerrar = false
-  ) {
+  ): Promise<boolean> {
     limpiarMensajes();
-    startTransition(async () => {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error ?? "No pudimos completar la acción.");
-        return;
-      }
+    return new Promise<boolean>((resolve) => {
+      startTransition(async () => {
+        const result = await action();
+        if (!result.ok) {
+          const mensajeError =
+            result.error ?? "No pudimos completar la acción.";
+          setError(mensajeError);
+          toast.error(mensajeError);
+          resolve(false);
+          return;
+        }
 
-      setMensaje(result.message ?? "Listo.");
-      router.refresh();
+        const mensaje = result.message ?? "Listo.";
+        setMensaje(mensaje);
+        toast.success(mensaje);
+        router.refresh();
 
-      if (cerrar) {
-        setOpen(false);
-      }
+        if (cerrar) {
+          setOpen(false);
+        }
+        resolve(true);
+      });
     });
   }
 
@@ -236,41 +261,15 @@ export function CitaDetalle({
                   </p>
                 ) : null}
 
-                {confirmandoCancelar ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border p-2">
-                    <span className="text-sm">¿Cancelar esta cita?</span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={pending}
-                      onClick={() =>
-                        ejecutar(() => cancelarCitaAction(cita.id), true)
-                      }
-                    >
-                      Sí, cancelar
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={pending}
-                      onClick={() => setConfirmandoCancelar(false)}
-                    >
-                      No
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    disabled={pending}
-                    onClick={() => setConfirmandoCancelar(true)}
-                  >
-                    Cancelar cita
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  disabled={pending}
+                  onClick={() => setConfirmandoCancelar(true)}
+                >
+                  Cancelar cita
+                </Button>
               </>
             ) : cita.estado === "completada" || cita.estado === "no_asistio" ? (
               <Button
@@ -331,33 +330,37 @@ export function CitaDetalle({
                   <div className="space-y-1">
                     <Label htmlFor={`re-barbero-${cita.id}`}>Barbero</Label>
                     <Select
-                      id={`re-barbero-${cita.id}`}
-                      value={reBarberoId}
-                      onChange={(event) => setReBarberoId(event.target.value)}
+                      value={reBarberoId || undefined}
+                      onValueChange={setReBarberoId}
                     >
-                      {barberos.map((barbero) => (
-                        <option key={barbero.id} value={barbero.id}>
-                          {barbero.nombre}
-                        </option>
-                      ))}
+                      <SelectTrigger id={`re-barbero-${cita.id}`}>
+                        <SelectValue placeholder="Elige un barbero" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {barberos.map((barbero) => (
+                          <SelectItem key={barbero.id} value={barbero.id}>
+                            {barbero.nombre}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`re-fecha-${cita.id}`}>Fecha</Label>
-                    <Input
+                    <DatePicker
                       id={`re-fecha-${cita.id}`}
-                      type="date"
                       value={reFecha}
-                      onChange={(event) => setReFecha(event.target.value)}
+                      hoy={hoy}
+                      onChange={setReFecha}
                     />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`re-hora-${cita.id}`}>Hora</Label>
-                    <Input
+                    <TimePicker
                       id={`re-hora-${cita.id}`}
-                      type="time"
                       value={reHora}
-                      onChange={(event) => setReHora(event.target.value)}
+                      onChange={setReHora}
+                      pasoMin={pasoPorBarbero?.[reBarberoId] ?? 15}
                     />
                   </div>
                   <div className="flex items-end">
@@ -399,6 +402,20 @@ export function CitaDetalle({
         {mensaje ? (
           <p className="text-sm text-muted-foreground">{mensaje}</p>
         ) : null}
+
+        <ConfirmDialog
+          open={confirmandoCancelar}
+          onOpenChange={setConfirmandoCancelar}
+          variante="peligro"
+          titulo="¿Cancelar esta cita?"
+          texto={`Se liberará el horario de ${cita.clienteNombre ?? "este cliente"}: ${formatFechaLabel(localInicio.fecha)} a las ${horaRango}. Esta acción no se puede deshacer.`}
+          textoConfirmar="Sí, cancelar"
+          textoCargando="Cancelando..."
+          cargando={pending}
+          onConfirm={async () =>
+            ejecutar(() => cancelarCitaAction(cita.id), true)
+          }
+        />
       </DialogContent>
     </Dialog>
   );

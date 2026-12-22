@@ -19,6 +19,7 @@ import { AnimatedNumber } from "@/app/_components/animated-number";
 import { EmptyState } from "@/app/_components/empty-state";
 import { Button } from "@/components/ui/button";
 import { formatFechaLabel } from "@/lib/agenda";
+import { resolverParametrosBarbero } from "@/lib/availability";
 import { citaEstadoLabel } from "@/lib/cita-status";
 import { primerNombre, saludo } from "@/lib/greeting";
 import { hrefAgenda } from "@/lib/navigation";
@@ -157,6 +158,14 @@ async function InicioContenido({
   const barberos = esBarberoActual
     ? todosLosBarberos.filter((barbero) => barbero.id === context.barberoId)
     : todosLosBarberos;
+  // Paso resuelto por barbero (solo presentación): rejilla del TimePicker.
+  // "Hoy" es `resumen.fechaHoy`, calculado en la zona de la barbería.
+  const pasoPorBarbero: Record<string, number> = Object.fromEntries(
+    todosLosBarberos.map((barbero) => [
+      barbero.id,
+      resolverParametrosBarbero(barberia, barbero).pasoMin,
+    ]),
+  );
 
   const puedeAgendar = puede(context, "agenda.gestionar", {
     barberiaId: barberia.id,
@@ -217,6 +226,8 @@ async function InicioContenido({
               nombre: servicio.nombre,
             }))}
             fecha={resumen.fechaHoy}
+            hoy={resumen.fechaHoy}
+            pasoPorBarbero={pasoPorBarbero}
             barberoInicial={barberoId}
             triggerSize="lg"
             triggerClassName="min-h-12 w-full"
@@ -426,6 +437,8 @@ async function InicioContenido({
                     nombre: servicio.nombre,
                   }))}
                   fecha={resumen.fechaHoy}
+                  hoy={resumen.fechaHoy}
+                  pasoPorBarbero={pasoPorBarbero}
                   barberoInicial={barberoId}
                   triggerLabel="Nueva cita"
                   triggerVariant="outline"

@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import type { AdminBarberiaFila } from "@/server/queries/admin";
 
@@ -62,6 +64,7 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
   const [path, setPath] = useState<string | null>(null);
   const [expiraAt, setExpiraAt] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [confirmarCambio, setConfirmarCambio] = useState(false);
 
   function generar() {
     setError(null);
@@ -71,10 +74,14 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
     startTransition(async () => {
       const result = await generarInvitacionAction(barberia.id);
       if (!result.ok || !result.token) {
-        setError(result.error ?? "No pudimos generar la invitación.");
+        const mensajeError =
+          result.error ?? "No pudimos generar la invitación.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
 
+      toast.success("Enlace de invitación generado.");
       setPath(`/invitacion/${result.token}`);
       setExpiraAt(result.expiraAt ?? null);
     });
@@ -87,29 +94,37 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
     startTransition(async () => {
       const result = await revocarInvitacionAction(barberia.id);
       if (!result.ok) {
-        setError(result.error ?? "No pudimos revocar la invitación.");
+        const mensajeError =
+          result.error ?? "No pudimos revocar la invitación.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
 
+      toast.success("Invitación revocada.");
       setPath(null);
       setExpiraAt(null);
     });
   }
 
-  function cambiar(activa: boolean) {
-    const mensaje = activa
-      ? "¿Reactivar esta barbería? Volverá a recibir reservas."
-      : "¿Suspender esta barbería? Dejará de aceptar reservas.";
-    if (!window.confirm(mensaje)) {
-      return;
-    }
-
+  function cambiar(activa: boolean): Promise<boolean> {
     setError(null);
-    startTransition(async () => {
-      const result = await cambiarEstadoAction(barberia.id, activa);
-      if (!result.ok) {
-        setError(result.error ?? "No pudimos cambiar el estado.");
-      }
+    return new Promise<boolean>((resolve) => {
+      startTransition(async () => {
+        const result = await cambiarEstadoAction(barberia.id, activa);
+        if (!result.ok) {
+          const mensajeError =
+            result.error ?? "No pudimos cambiar el estado.";
+          setError(mensajeError);
+          toast.error(mensajeError);
+          resolve(false);
+          return;
+        }
+        toast.success(
+          activa ? "Barbería reactivada." : "Barbería suspendida.",
+        );
+        resolve(true);
+      });
     });
   }
 
@@ -121,9 +136,11 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${path}`);
       setCopiado(true);
+      toast.success("Enlace copiado.");
       window.setTimeout(() => setCopiado(false), 2000);
     } catch {
       setCopiado(false);
+      toast.error("No pudimos copiar el enlace.");
     }
   }
 
@@ -219,7 +236,7 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
             variant="outline"
             className="min-h-11 flex-1 border-status-confirmed/40 bg-status-confirmed-bg text-status-confirmed hover:bg-status-confirmed-bg/80"
             disabled={pending}
-            onClick={() => cambiar(true)}
+            onClick={() => setConfirmarCambio(true)}
           >
             <Play aria-hidden="true" />
             Reactivar
@@ -231,7 +248,7 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
             variant="outline"
             className="min-h-11 flex-1 border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled hover:bg-status-cancelled-bg/80"
             disabled={pending}
-            onClick={() => cambiar(false)}
+            onClick={() => setConfirmarCambio(true)}
           >
             <Pause aria-hidden="true" />
             Suspender
@@ -276,6 +293,28 @@ export function BarberiaAcciones({ barberia }: BarberiaAccionesProps) {
           {error}
         </p>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmarCambio}
+        onOpenChange={setConfirmarCambio}
+        variante={barberia.estado === "suspendida" ? "exito" : "peligro"}
+        titulo={
+          barberia.estado === "suspendida"
+            ? "¿Reactivar esta barbería?"
+            : "¿Suspender esta barbería?"
+        }
+        texto={
+          barberia.estado === "suspendida"
+            ? "Volverá a recibir reservas en línea."
+            : "Dejará de aceptar reservas. Sus datos y su página se conservan."
+        }
+        textoConfirmar={
+          barberia.estado === "suspendida" ? "Sí, reactivar" : "Sí, suspender"
+        }
+        textoCargando="Guardando..."
+        cargando={pending}
+        onConfirm={async () => cambiar(barberia.estado === "suspendida")}
+      />
     </article>
   );
 }

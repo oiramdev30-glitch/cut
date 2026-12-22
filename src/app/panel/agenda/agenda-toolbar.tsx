@@ -4,10 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { hrefAgenda, type AgendaVista } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+
+/** Radix Select no admite valores vacíos; este centinela es "sin filtro". */
+const SIN_BARBERO = "__todos";
 
 interface AgendaToolbarProps {
   fecha: string;
@@ -54,13 +63,12 @@ export function AgendaToolbar({
           </Link>
         </Button>
 
-        <Input
-          type="date"
-          value={fecha}
+        <DatePicker
           aria-label="Fecha"
+          hoy={hoy}
+          value={fecha}
           className="min-w-0 flex-1"
-          onChange={(event) => {
-            const valor = event.target.value;
+          onChange={(valor) => {
             if (valor) {
               router.push(hrefAgenda(valor, vista, barberoId));
             }
@@ -124,20 +132,24 @@ export function AgendaToolbar({
 
         {!barberoFijo && barberos.length > 0 ? (
           <Select
-            value={barberoId ?? ""}
-            aria-label="Barbero"
-            className="h-9 min-w-0 flex-1"
-            onChange={(event) => {
-              const valor = event.target.value;
-              router.push(hrefAgenda(fecha, vista, valor || undefined));
+            value={barberoId ?? SIN_BARBERO}
+            onValueChange={(valor) => {
+              router.push(
+                hrefAgenda(fecha, vista, valor === SIN_BARBERO ? undefined : valor),
+              );
             }}
           >
-            <option value="">Todos los barberos</option>
-            {barberos.map((barbero) => (
-              <option key={barbero.id} value={barbero.id}>
-                {barbero.nombre}
-              </option>
-            ))}
+            <SelectTrigger aria-label="Barbero" className="min-w-0 flex-1">
+              <SelectValue placeholder="Todos los barberos" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SIN_BARBERO}>Todos los barberos</SelectItem>
+              {barberos.map((barbero) => (
+                <SelectItem key={barbero.id} value={barbero.id}>
+                  {barbero.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         ) : null}
       </div>

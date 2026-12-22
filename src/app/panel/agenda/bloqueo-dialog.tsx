@@ -23,6 +23,10 @@ interface BloqueoDialogProps {
   barberos: Opcion[];
   fecha: string;
   timezone: string;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
+  /** Paso de agenda de la barbería para la rejilla de horas. */
+  pasoMin?: number;
   triggerLabel?: string;
 }
 
@@ -30,6 +34,8 @@ export function BloqueoDialog({
   barberos,
   fecha,
   timezone,
+  hoy,
+  pasoMin,
   triggerLabel = "Bloquear",
 }: BloqueoDialogProps) {
   const [open, setOpen] = useState(false);
@@ -53,6 +59,8 @@ export function BloqueoDialog({
           barberos={barberos}
           fecha={fecha}
           timezone={timezone}
+          hoy={hoy}
+          pasoMin={pasoMin}
           onCreado={() => setOpen(false)}
         />
       </DialogContent>

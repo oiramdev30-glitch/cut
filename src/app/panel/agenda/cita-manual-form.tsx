@@ -3,11 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { TimePicker } from "@/components/ui/time-picker";
 
 import { crearCitaManualAction } from "./actions";
 
@@ -20,6 +30,10 @@ interface CitaManualFormProps {
   barberos: Opcion[];
   servicios: Opcion[];
   fecha: string;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
+  /** Paso de agenda resuelto por barbero, para la rejilla de horas. */
+  pasoPorBarbero?: Record<string, number>;
   barberoInicial?: string;
   onCreada?: () => void;
 }
@@ -28,6 +42,8 @@ export function CitaManualForm({
   barberos,
   servicios,
   fecha,
+  hoy,
+  pasoPorBarbero,
   barberoInicial,
   onCreada,
 }: CitaManualFormProps) {
@@ -71,10 +87,13 @@ export function CitaManualForm({
       });
 
       if (!result.ok) {
-        setError(result.error ?? "No pudimos crear la cita.");
+        const mensajeError = result.error ?? "No pudimos crear la cita.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
 
+      toast.success(result.message ?? "Cita creada.");
       setMensaje(result.message ?? "Cita creada.");
       setNombre("");
       setTelefono("");
@@ -89,50 +108,48 @@ export function CitaManualForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="cita-barbero">Barbero</Label>
-          <Select
-            id="cita-barbero"
-            value={barberoId}
-            onChange={(event) => setBarberoId(event.target.value)}
-          >
-            {barberos.map((barbero) => (
-              <option key={barbero.id} value={barbero.id}>
-                {barbero.nombre}
-              </option>
-            ))}
+          <Select value={barberoId || undefined} onValueChange={setBarberoId}>
+            <SelectTrigger id="cita-barbero">
+              <SelectValue placeholder="Elige un barbero" />
+            </SelectTrigger>
+            <SelectContent>
+              {barberos.map((barbero) => (
+                <SelectItem key={barbero.id} value={barbero.id}>
+                  {barbero.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor="cita-servicio">Servicio</Label>
           <Select
-            id="cita-servicio"
-            value={servicioId}
-            onChange={(event) => setServicioId(event.target.value)}
+            value={servicioId || undefined}
+            onValueChange={setServicioId}
           >
-            {servicios.map((servicio) => (
-              <option key={servicio.id} value={servicio.id}>
-                {servicio.nombre}
-              </option>
-            ))}
+            <SelectTrigger id="cita-servicio">
+              <SelectValue placeholder="Elige un servicio" />
+            </SelectTrigger>
+            <SelectContent>
+              {servicios.map((servicio) => (
+                <SelectItem key={servicio.id} value={servicio.id}>
+                  {servicio.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor="cita-fecha">Fecha</Label>
-          <Input
-            id="cita-fecha"
-            type="date"
-            value={fecha}
-            readOnly
-            className="bg-muted/40"
-          />
+          <DatePicker id="cita-fecha" value={fecha} hoy={hoy} readOnly />
         </div>
         <div className="space-y-1">
           <Label htmlFor="cita-hora">Hora</Label>
-          <Input
+          <TimePicker
             id="cita-hora"
-            type="time"
             value={hora}
-            onChange={(event) => setHora(event.target.value)}
-            required
+            onChange={setHora}
+            pasoMin={pasoPorBarbero?.[barberoId] ?? 15}
           />
         </div>
       </div>

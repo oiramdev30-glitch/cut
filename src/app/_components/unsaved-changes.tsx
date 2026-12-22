@@ -11,15 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import {
   estadoConfirmacionSalida,
   resultadoDecisionSalida,
@@ -192,39 +184,27 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   return (
     <UnsavedChangesContext.Provider value={value}>
       {children}
-      <Dialog
+      <ConfirmDialog
         open={confirmacion.visible}
         onOpenChange={(abierto) => {
           if (!abierto) {
             decidir("seguir_editando");
           }
         }}
-      >
-        <DialogContent className="panel-theme" role="alertdialog">
-          <DialogHeader>
-            <DialogTitle>Cambios sin guardar</DialogTitle>
-            <DialogDescription>{confirmacion.mensaje}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => decidir("seguir_editando")}
-            >
-              {confirmacion.botonSeguir}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-11"
-              onClick={() => decidir("descartar_cambios")}
-            >
-              {confirmacion.botonDescartar}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        variante="aviso"
+        titulo="Cambios sin guardar"
+        texto={confirmacion.mensaje}
+        textoConfirmar={confirmacion.botonDescartar}
+        textoCancelar={confirmacion.botonSeguir}
+        cerrarAlConfirmar={false}
+        onConfirm={() => {
+          // `decidir` ya cierra el diálogo cambiando `open`; se devuelve
+          // false para que ConfirmDialog no intente cerrarlo otra vez
+          // (eso se interpretaría como "seguir editando").
+          decidir("descartar_cambios");
+          return false;
+        }}
+      />
     </UnsavedChangesContext.Provider>
   );
 }

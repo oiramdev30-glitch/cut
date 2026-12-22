@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +39,7 @@ export function InvitacionBarbero({
   const [link, setLink] = useState<string | null>(null);
   const [expiraAt, setExpiraAt] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [confirmarDesligar, setConfirmarDesligar] = useState(false);
 
   function invitar() {
     setError(null);
@@ -46,10 +49,14 @@ export function InvitacionBarbero({
     startTransition(async () => {
       const result = await crearInvitacionAction(barberoId, email);
       if (!result.ok || !result.token) {
-        setError(result.error ?? "No pudimos crear la invitación.");
+        const mensajeError =
+          result.error ?? "No pudimos crear la invitación.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
 
+      toast.success("Invitación creada.");
       setLink(`${window.location.origin}/invitacion/${result.token}`);
       setExpiraAt(result.expiraAt ?? null);
       setEmail("");
@@ -64,8 +71,11 @@ export function InvitacionBarbero({
     try {
       await navigator.clipboard.writeText(link);
       setCopiado(true);
+      toast.success("Enlace copiado.");
     } catch {
-      setError("No pudimos copiar el enlace. Cópialo manualmente.");
+      const mensajeError = "No pudimos copiar el enlace. Cópialo manualmente.";
+      setError(mensajeError);
+      toast.error(mensajeError);
     }
   }
 
@@ -74,22 +84,32 @@ export function InvitacionBarbero({
     startTransition(async () => {
       const result = await revocarInvitacionAction(invitacionId);
       if (!result.ok) {
-        setError(result.error ?? "No pudimos revocar la invitación.");
+        const mensajeError =
+          result.error ?? "No pudimos revocar la invitación.";
+        setError(mensajeError);
+        toast.error(mensajeError);
+        return;
       }
+      toast.success("Invitación revocada.");
     });
   }
 
-  function desligar() {
-    if (!window.confirm("¿Desvincular a este barbero de su usuario?")) {
-      return;
-    }
-
+  function desligar(): Promise<boolean> {
     setError(null);
-    startTransition(async () => {
-      const result = await desligarBarberoAction(barberoId);
-      if (!result.ok) {
-        setError(result.error ?? "No pudimos desvincular al barbero.");
-      }
+    return new Promise<boolean>((resolve) => {
+      startTransition(async () => {
+        const result = await desligarBarberoAction(barberoId);
+        if (!result.ok) {
+          const mensajeError =
+            result.error ?? "No pudimos desvincular al barbero.";
+          setError(mensajeError);
+          toast.error(mensajeError);
+          resolve(false);
+          return;
+        }
+        toast.success("Barbero desvinculado.");
+        resolve(true);
+      });
     });
   }
 
@@ -105,7 +125,7 @@ export function InvitacionBarbero({
             variant="outline"
             size="sm"
             disabled={pending}
-            onClick={desligar}
+            onClick={() => setConfirmarDesligar(true)}
           >
             Desvincular usuario
           </Button>
@@ -188,6 +208,18 @@ export function InvitacionBarbero({
           {error}
         </p>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmarDesligar}
+        onOpenChange={setConfirmarDesligar}
+        variante="aviso"
+        titulo="¿Desvincular a este barbero?"
+        texto="Perderá el acceso al panel con su usuario. Su registro, horarios e historial se conservan."
+        textoConfirmar="Sí, desvincular"
+        textoCargando="Desvinculando..."
+        cargando={pending}
+        onConfirm={desligar}
+      />
     </div>
   );
 }

@@ -10,7 +10,8 @@ import {
   MessageCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,19 @@ export function CrearBarberiaForm() {
   );
   const [slug, setSlug] = useState("");
   const [copiado, setCopiado] = useState(false);
+  const ultimoStateRef = useRef<AdminCrearFormState>(initialState);
+
+  useEffect(() => {
+    if (ultimoStateRef.current === state) {
+      return;
+    }
+    ultimoStateRef.current = state;
+    if (state.error) {
+      toast.error(state.error);
+    } else if (state.ok) {
+      toast.success("Barbería creada.");
+    }
+  }, [state]);
 
   const path = state.token ? `/invitacion/${state.token}` : null;
   const vistaPrevia = `/${slug.trim() || "mi-barberia"}`;
@@ -57,9 +71,11 @@ export function CrearBarberiaForm() {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${path}`);
       setCopiado(true);
+      toast.success("Enlace copiado.");
       window.setTimeout(() => setCopiado(false), 2000);
     } catch {
       setCopiado(false);
+      toast.error("No pudimos copiar el enlace.");
     }
   }
 

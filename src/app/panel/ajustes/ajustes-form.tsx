@@ -1,10 +1,18 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import {
   actualizarAjustesAction,
@@ -33,6 +41,20 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
     actualizarAjustesAction,
     initialState
   );
+  const [paso, setPaso] = useState(String(barberia.pasoAgendaMin));
+  const ultimoStateRef = useRef<AjustesFormState>(initialState);
+
+  useEffect(() => {
+    if (ultimoStateRef.current === state) {
+      return;
+    }
+    ultimoStateRef.current = state;
+    if (state.error) {
+      toast.error(state.error);
+    } else if (state.ok) {
+      toast.success("Ajustes guardados.");
+    }
+  }, [state]);
 
   return (
     <form action={formAction} className="space-y-5">
@@ -75,15 +97,15 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="ajustes-paso">Paso de agenda</Label>
-          <select
-            id="ajustes-paso"
-            name="pasoAgendaMin"
-            defaultValue={barberia.pasoAgendaMin}
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            <option value={15}>15 minutos</option>
-            <option value={30}>30 minutos</option>
-          </select>
+          <Select name="pasoAgendaMin" value={paso} onValueChange={setPaso}>
+            <SelectTrigger id="ajustes-paso">
+              <SelectValue placeholder="Elige el paso" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="15">15 minutos</SelectItem>
+              <SelectItem value="30">30 minutos</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-2">

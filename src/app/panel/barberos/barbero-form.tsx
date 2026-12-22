@@ -1,10 +1,18 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import {
   actualizarBarberoAction,
@@ -35,6 +43,25 @@ export function BarberoForm({ barbero }: BarberoFormProps) {
   const [usaPasoBarberia, setUsaPasoBarberia] = useState(
     barbero ? barbero.pasoAgendaMin === null : true
   );
+  const [paso, setPaso] = useState(String(barbero?.pasoAgendaMin ?? 15));
+  const ultimoStateRef = useRef<BarberoFormState>(initialState);
+
+  useEffect(() => {
+    if (ultimoStateRef.current === state) {
+      return;
+    }
+    ultimoStateRef.current = state;
+    if (state.error) {
+      toast.error(state.error);
+    } else if (state.ok) {
+      toast.success("Barbero guardado.");
+      if (state.horariosDesalineados && state.horariosDesalineados > 0) {
+        toast.warning(
+          `Hay ${state.horariosDesalineados} horario(s) que ya no están alineados al paso de agenda.`,
+        );
+      }
+    }
+  }, [state]);
 
   return (
     <form action={formAction} className="space-y-4">
@@ -122,16 +149,20 @@ export function BarberoForm({ barbero }: BarberoFormProps) {
           <Label htmlFor={`barbero-paso-${barbero?.id ?? "nuevo"}`}>
             Paso de agenda (min)
           </Label>
-          <select
-            id={`barbero-paso-${barbero?.id ?? "nuevo"}`}
+          <Select
             name="pasoAgendaMin"
+            value={paso}
+            onValueChange={setPaso}
             disabled={usaPasoBarberia}
-            defaultValue={barbero?.pasoAgendaMin ?? "15"}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <option value="15">15 min</option>
-            <option value="30">30 min</option>
-          </select>
+            <SelectTrigger id={`barbero-paso-${barbero?.id ?? "nuevo"}`}>
+              <SelectValue placeholder="Elige el paso" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="15">15 min</SelectItem>
+              <SelectItem value="30">30 min</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

@@ -2,7 +2,17 @@
 
 import { useState, useTransition } from "react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TimePicker } from "@/components/ui/time-picker";
 import { DIAS_SEMANA, type Intervalo } from "@/lib/schedule";
 
 import {
@@ -11,6 +21,9 @@ import {
 } from "./actions";
 
 type Semana = Record<number, Intervalo[]>;
+
+/** Radix Select no admite valores vacíos; este centinela es "ninguno". */
+const SIN_ORIGEN = "__ninguno";
 
 interface BarberoOpcion {
   id: string;
@@ -122,6 +135,16 @@ export function HorarioEditor({
 
       const response = await guardarHorariosAction(barberoId, dias);
       setResultado(response);
+      if (response.ok) {
+        toast.success("Horarios guardados.");
+        if (response.citasFueraDeHorario) {
+          toast.warning(
+            `Hay ${response.citasFueraDeHorario} cita(s) fuera del nuevo horario. Revísalas en la agenda.`,
+          );
+        }
+      } else if (response.error) {
+        toast.error(response.error);
+      }
     });
   }
 
@@ -137,18 +160,24 @@ export function HorarioEditor({
             cambios.
           </p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <select
-              value={origen}
-              onChange={(event) => copiarDeBarbero(event.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            <Select
+              value={origen || SIN_ORIGEN}
+              onValueChange={(valor) =>
+                copiarDeBarbero(valor === SIN_ORIGEN ? "" : valor)
+              }
             >
-              <option value="">Elige un barbero</option>
-              {otrosBarberos.map((barbero) => (
-                <option key={barbero.id} value={barbero.id}>
-                  {barbero.nombre}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Copiar horario de otro barbero">
+                <SelectValue placeholder="Elige un barbero" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SIN_ORIGEN}>Elige un barbero</SelectItem>
+                {otrosBarberos.map((barbero) => (
+                  <SelectItem key={barbero.id} value={barbero.id}>
+                    {barbero.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       ) : null}
@@ -195,20 +224,14 @@ export function HorarioEditor({
                     >
                       Inicio
                     </label>
-                    <input
+                    <TimePicker
                       id={`inicio-${dia.dia}-${index}`}
-                      type="time"
                       value={intervalo.inicio}
-                      step={pasoAgendaMin * 60}
-                      onChange={(event) =>
-                        actualizarIntervalo(
-                          dia.dia,
-                          index,
-                          "inicio",
-                          event.target.value
-                        )
+                      pasoMin={pasoAgendaMin}
+                      onChange={(valor) =>
+                        actualizarIntervalo(dia.dia, index, "inicio", valor)
                       }
-                      className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      className="w-36"
                     />
                   </div>
                   <div className="space-y-1">
@@ -218,20 +241,14 @@ export function HorarioEditor({
                     >
                       Fin
                     </label>
-                    <input
+                    <TimePicker
                       id={`fin-${dia.dia}-${index}`}
-                      type="time"
                       value={intervalo.fin}
-                      step={pasoAgendaMin * 60}
-                      onChange={(event) =>
-                        actualizarIntervalo(
-                          dia.dia,
-                          index,
-                          "fin",
-                          event.target.value
-                        )
+                      pasoMin={pasoAgendaMin}
+                      onChange={(valor) =>
+                        actualizarIntervalo(dia.dia, index, "fin", valor)
                       }
-                      className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      className="w-36"
                     />
                   </div>
                   <Button

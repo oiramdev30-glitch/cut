@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
@@ -24,9 +25,11 @@ export function CopyPathButton({
         `${window.location.origin}${path}`
       );
       setCopied(true);
+      toast.success(copiadoLabel);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      toast.error("No pudimos copiar el enlace.");
     }
   }
 

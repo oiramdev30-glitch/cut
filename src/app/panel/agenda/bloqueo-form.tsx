@@ -3,11 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { TimePicker } from "@/components/ui/time-picker";
 import { formatFechaLabel } from "@/lib/agenda";
 import { utcToLocal } from "@/lib/time";
 import type { CitaAfectada } from "@/server/queries/agenda";
@@ -19,10 +28,17 @@ interface Opcion {
   nombre: string;
 }
 
+/** Radix Select no admite valores vacíos; este centinela es "todos". */
+const TODOS_LOS_BARBEROS = "__todos";
+
 interface BloqueoFormProps {
   barberos: Opcion[];
   fecha: string;
   timezone: string;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
+  /** Paso de agenda de la barbería para la rejilla de horas. */
+  pasoMin?: number;
   onCreado?: () => void;
 }
 
@@ -30,6 +46,8 @@ export function BloqueoForm({
   barberos,
   fecha,
   timezone,
+  hoy,
+  pasoMin = 15,
   onCreado,
 }: BloqueoFormProps) {
   const router = useRouter();
@@ -61,10 +79,13 @@ export function BloqueoForm({
       });
 
       if (!result.ok) {
-        setError(result.error ?? "No pudimos crear el bloqueo.");
+        const mensajeError = result.error ?? "No pudimos crear el bloqueo.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
 
+      toast.success(result.message ?? "Bloqueo creado.");
       const afectadasResult = result.citasAfectadas ?? [];
       setMensaje(result.message ?? "Bloqueo creado.");
       setAfectadas(afectadasResult);
@@ -82,26 +103,33 @@ export function BloqueoForm({
         <div className="space-y-1">
           <Label htmlFor="bloqueo-barbero">Barbero</Label>
           <Select
-            id="bloqueo-barbero"
-            value={barberoId}
-            onChange={(event) => setBarberoId(event.target.value)}
+            value={barberoId || TODOS_LOS_BARBEROS}
+            onValueChange={(valor) =>
+              setBarberoId(valor === TODOS_LOS_BARBEROS ? "" : valor)
+            }
           >
-            <option value="">Todos los barberos</option>
-            {barberos.map((barbero) => (
-              <option key={barbero.id} value={barbero.id}>
-                {barbero.nombre}
-              </option>
-            ))}
+            <SelectTrigger id="bloqueo-barbero">
+              <SelectValue placeholder="Todos los barberos" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS_LOS_BARBEROS}>
+                Todos los barberos
+              </SelectItem>
+              {barberos.map((barbero) => (
+                <SelectItem key={barbero.id} value={barbero.id}>
+                  {barbero.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor="bloqueo-fecha">Fecha</Label>
-          <Input
+          <DatePicker
             id="bloqueo-fecha"
-            type="date"
             value={fecha}
+            hoy={hoy}
             readOnly
-            className="bg-muted/40"
           />
         </div>
       </div>
@@ -121,22 +149,20 @@ export function BloqueoForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="bloqueo-inicio">Desde</Label>
-            <Input
+            <TimePicker
               id="bloqueo-inicio"
-              type="time"
               value={horaInicio}
-              onChange={(event) => setHoraInicio(event.target.value)}
-              required
+              onChange={setHoraInicio}
+              pasoMin={pasoMin}
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor="bloqueo-fin">Hasta</Label>
-            <Input
+            <TimePicker
               id="bloqueo-fin"
-              type="time"
               value={horaFin}
-              onChange={(event) => setHoraFin(event.target.value)}
-              required
+              onChange={setHoraFin}
+              pasoMin={pasoMin}
             />
           </div>
         </div>

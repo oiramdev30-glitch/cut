@@ -10,15 +10,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { cancelErrorMessage } from "@/lib/booking-errors";
 import { buildWhatsAppHref } from "@/lib/whatsapp";
 import type { CancelErrorCode } from "@/server/actions/types";
@@ -51,9 +46,9 @@ export function CancelForm({
     "Hola, necesito ayuda con la cancelación de mi cita."
   );
 
-  async function handleCancel() {
+  async function handleCancel(): Promise<boolean> {
     if (pending) {
-      return;
+      return false;
     }
 
     setPending(true);
@@ -65,15 +60,20 @@ export function CancelForm({
       if (result.ok) {
         setSuccess(true);
         setOpen(false);
+        toast.success("Cita cancelada.");
         router.refresh();
-        return;
+        return true;
       }
 
       setError(result.code);
+      toast.error(cancelErrorMessage(result.code));
       setOpen(false);
+      return true;
     } catch {
       setError("ERROR_INTERNO");
+      toast.error(cancelErrorMessage("ERROR_INTERNO"));
       setOpen(false);
+      return true;
     } finally {
       setPending(false);
     }
@@ -160,48 +160,28 @@ export function CancelForm({
         </div>
       ) : null}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-12 w-full border-status-cancelled bg-status-cancelled-bg text-status-cancelled hover:bg-status-cancelled-bg/80"
-          onClick={() => setOpen(true)}
-        >
-          <XCircle className="size-5" aria-hidden="true" />
-          Cancelar cita
-        </Button>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-12 w-full border-status-cancelled bg-status-cancelled-bg text-status-cancelled hover:bg-status-cancelled-bg/80"
+        onClick={() => setOpen(true)}
+      >
+        <XCircle className="size-5" aria-hidden="true" />
+        Cancelar cita
+      </Button>
 
-        <DialogContent className="top-auto bottom-0 left-1/2 w-full max-w-md translate-y-0 rounded-t-2xl border-x border-t border-b-0 p-4 pb-6">
-          <DialogHeader>
-            <DialogTitle className="text-xl">¿Cancelar tu cita?</DialogTitle>
-            <DialogDescription className="text-pretty">
-              Se liberará tu horario: {resumen}. Esta acción no se puede
-              deshacer.
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="gap-2 sm:flex-col">
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-12 w-full"
-              disabled={pending}
-              onClick={handleCancel}
-            >
-              {pending ? "Cancelando..." : "Sí, cancelar cita"}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-12 w-full"
-              disabled={pending}
-              onClick={() => setOpen(false)}
-            >
-              Mantener cita
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        variante="peligro"
+        titulo="¿Cancelar tu cita?"
+        texto={`Se liberará tu horario: ${resumen}. Esta acción no se puede deshacer.`}
+        textoConfirmar="Sí, cancelar cita"
+        textoCargando="Cancelando..."
+        textoCancelar="Mantener cita"
+        cargando={pending}
+        onConfirm={handleCancel}
+      />
 
       <p className="text-center text-[13px] text-muted-foreground text-pretty">
         Puedes cancelar sin costo hasta el límite de tiempo de la barbería.

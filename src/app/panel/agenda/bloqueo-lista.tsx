@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { formatFechaLabel } from "@/lib/agenda";
 import { utcToLocal } from "@/lib/time";
@@ -38,9 +40,13 @@ export function BloqueoLista({
     startTransition(async () => {
       const result = await eliminarBloqueoAction(bloqueoId);
       if (!result.ok) {
-        setError(result.error ?? "No pudimos eliminar el bloqueo.");
+        const mensajeError =
+          result.error ?? "No pudimos eliminar el bloqueo.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
+      toast.success("Bloqueo eliminado.");
       router.refresh();
     });
   }

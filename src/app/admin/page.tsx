@@ -28,6 +28,7 @@ import {
 } from "@/server/queries/admin";
 
 import { CitasSemanaChart } from "./_components/citas-semana-chart";
+import { FiltroSelect } from "./_components/filtro-select";
 import { KpiCard } from "./_components/kpi-card";
 import { AdminResumenSkeleton } from "./_components/skeletons";
 import { requireAdmin } from "./_lib/require-admin";
@@ -277,50 +278,35 @@ async function AdminContent({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className="space-y-1 text-xs text-muted-foreground">
               Estado
-              <select
+              <FiltroSelect
                 name="estado"
+                ariaLabel="Estado"
                 defaultValue={leidos.estado}
-                className="h-11 w-full rounded-md border border-input bg-secondary px-3 text-sm text-foreground"
-              >
-                <option value="">Todos</option>
-                {ESTADOS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                todosLabel="Todos"
+                options={ESTADOS}
+              />
             </label>
 
             <label className="space-y-1 text-xs text-muted-foreground">
               Plan
-              <select
+              <FiltroSelect
                 name="plan"
+                ariaLabel="Plan"
                 defaultValue={leidos.plan}
-                className="h-11 w-full rounded-md border border-input bg-secondary px-3 text-sm text-foreground"
-              >
-                <option value="">Todos</option>
-                {PLANES.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                todosLabel="Todos"
+                options={PLANES}
+              />
             </label>
 
             <label className="space-y-1 text-xs text-muted-foreground">
               Vencimiento
-              <select
+              <FiltroSelect
                 name="vista"
+                ariaLabel="Vencimiento"
                 defaultValue={leidos.vista}
-                className="h-11 w-full rounded-md border border-input bg-secondary px-3 text-sm text-foreground"
-              >
-                <option value="">Todas</option>
-                {VISTAS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                todosLabel="Todas"
+                options={VISTAS}
+              />
             </label>
           </div>
 

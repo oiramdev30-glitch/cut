@@ -1,11 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useActionState } from "react";
+import { useEffect, useId, useRef, useActionState, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 import {
@@ -24,22 +31,54 @@ export interface AvisoEditable {
 
 interface AvisoFormProps {
   aviso?: AvisoEditable;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
   onCancel?: () => void;
 }
 
 const initialState: AvisoFormState = {};
 
-export function AvisoForm({ aviso, onCancel }: AvisoFormProps) {
+export function AvisoForm({ aviso, hoy, onCancel }: AvisoFormProps) {
   const [state, formAction, pending] = useActionState(
     aviso ? actualizarAvisoAction : crearAvisoAction,
     initialState
   );
   const idBase = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  const [tipo, setTipo] = useState<"info" | "importante">(
+    aviso?.tipo ?? "info",
+  );
+  const [inicioFecha, setInicioFecha] = useState(aviso?.inicioFecha ?? "");
+  const [finFecha, setFinFecha] = useState(aviso?.finFecha ?? "");
+  const ultimoStateRef = useRef<AvisoFormState>(initialState);
 
   useEffect(() => {
     if (state.ok && !aviso) {
       formRef.current?.reset();
+    }
+  }, [state, aviso]);
+
+  // Al crear un aviso, los controles propios vuelven a su valor inicial.
+  // Se ajusta durante el render (patrón de React), no en un efecto.
+  const [estadoPrevio, setEstadoPrevio] = useState<AvisoFormState>(initialState);
+  if (estadoPrevio !== state) {
+    setEstadoPrevio(state);
+    if (state.ok && !aviso) {
+      setTipo("info");
+      setInicioFecha("");
+      setFinFecha("");
+    }
+  }
+
+  useEffect(() => {
+    if (ultimoStateRef.current === state) {
+      return;
+    }
+    ultimoStateRef.current = state;
+    if (state.error) {
+      toast.error(state.error);
+    } else if (state.ok) {
+      toast.success(aviso ? "Aviso actualizado." : "Aviso creado.");
     }
   }, [state, aviso]);
 
@@ -71,32 +110,43 @@ export function AvisoForm({ aviso, onCancel }: AvisoFormProps) {
         <div className="space-y-2">
           <Label htmlFor={idTipo}>Tipo</Label>
           <Select
-            id={idTipo}
             name="tipo"
-            defaultValue={aviso?.tipo ?? "info"}
+            value={tipo}
+            onValueChange={(valor) => setTipo(valor as "info" | "importante")}
           >
-            <option value="info">Informativo</option>
-            <option value="importante">Importante</option>
+            <SelectTrigger id={idTipo}>
+              <SelectValue placeholder="Elige el tipo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="info">Informativo</SelectItem>
+              <SelectItem value="importante">Importante</SelectItem>
+            </SelectContent>
           </Select>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor={idInicio}>Inicio (opcional)</Label>
-          <Input
+          <DatePicker
             id={idInicio}
             name="inicioFecha"
-            type="date"
-            defaultValue={aviso?.inicioFecha ?? ""}
+            value={inicioFecha}
+            hoy={hoy}
+            onChange={setInicioFecha}
+            placeholder="Sin inicio"
+            allowClear
           />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor={idFin}>Fin (opcional)</Label>
-          <Input
+          <DatePicker
             id={idFin}
             name="finFecha"
-            type="date"
-            defaultValue={aviso?.finFecha ?? ""}
+            value={finFecha}
+            hoy={hoy}
+            onChange={setFinFecha}
+            placeholder="Sin fin"
+            allowClear
           />
         </div>
       </div>

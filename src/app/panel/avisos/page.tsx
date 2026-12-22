@@ -16,6 +16,7 @@ export const metadata: Metadata = {
 
 async function AvisosContent() {
   const { barberia, database } = await requireDuenoPanel();
+  const hoy = utcToLocal(new Date(), barberia.timezone).fecha;
   const avisos = await listAvisosPanel(barberia.id, database);
 
   const items: AvisoPanelItem[] = avisos.map((aviso) => ({
@@ -37,7 +38,7 @@ async function AvisosContent() {
         title="Avisos"
         description="Publica avisos informativos para tus clientes."
       />
-      <AvisosPanel avisos={items} timezone={barberia.timezone} />
+      <AvisosPanel avisos={items} timezone={barberia.timezone} hoy={hoy} />
     </>
   );
 }

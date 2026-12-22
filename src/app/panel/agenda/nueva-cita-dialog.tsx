@@ -25,6 +25,10 @@ interface NuevaCitaDialogProps {
   barberos: Opcion[];
   servicios: Opcion[];
   fecha: string;
+  /** Hoy en la zona de la barbería ("YYYY-MM-DD"), calculado en servidor. */
+  hoy: string;
+  /** Paso de agenda resuelto por barbero, para la rejilla de horas. */
+  pasoPorBarbero?: Record<string, number>;
   barberoInicial?: string;
   triggerLabel?: string;
   triggerVariant?: "default" | "outline" | "secondary";
@@ -37,6 +41,8 @@ export function NuevaCitaDialog({
   barberos,
   servicios,
   fecha,
+  hoy,
+  pasoPorBarbero,
   barberoInicial,
   triggerLabel = "Nueva cita",
   triggerVariant = "default",
@@ -70,6 +76,8 @@ export function NuevaCitaDialog({
           barberos={barberos}
           servicios={servicios}
           fecha={fecha}
+          hoy={hoy}
+          pasoPorBarbero={pasoPorBarbero}
           barberoInicial={barberoInicial}
           onCreada={() => setOpen(false)}
         />

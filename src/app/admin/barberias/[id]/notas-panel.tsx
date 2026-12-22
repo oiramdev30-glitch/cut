@@ -2,7 +2,9 @@
 
 import { Pencil, Save, Trash2, X } from "lucide-react";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { NotaAdminItem } from "@/server/queries/admin";
@@ -31,6 +33,7 @@ export function NotasPanel({ barberiaId, notas }: NotasPanelProps) {
   const [nuevo, setNuevo] = useState("");
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [textoEdicion, setTextoEdicion] = useState("");
+  const [borrandoId, setBorrandoId] = useState<string | null>(null);
 
   function crear() {
     const texto = nuevo.trim();
@@ -43,9 +46,12 @@ export function NotasPanel({ barberiaId, notas }: NotasPanelProps) {
     startTransition(async () => {
       const result = await crearNotaAction(barberiaId, texto);
       if (!result.ok) {
-        setError(result.error ?? "No pudimos guardar la nota.");
+        const mensajeError = result.error ?? "No pudimos guardar la nota.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
+      toast.success("Nota guardada.");
       setNuevo("");
     });
   }
@@ -67,25 +73,33 @@ export function NotasPanel({ barberiaId, notas }: NotasPanelProps) {
     startTransition(async () => {
       const result = await editarNotaAction(barberiaId, notaId, texto);
       if (!result.ok) {
-        setError(result.error ?? "No pudimos editar la nota.");
+        const mensajeError = result.error ?? "No pudimos editar la nota.";
+        setError(mensajeError);
+        toast.error(mensajeError);
         return;
       }
+      toast.success("Nota actualizada.");
       setEditandoId(null);
       setTextoEdicion("");
     });
   }
 
-  function borrar(notaId: string) {
-    if (!window.confirm("¿Borrar esta nota? No se puede deshacer.")) {
-      return;
-    }
-
+  function borrar(notaId: string): Promise<boolean> {
     setError(null);
-    startTransition(async () => {
-      const result = await borrarNotaAction(barberiaId, notaId);
-      if (!result.ok) {
-        setError(result.error ?? "No pudimos borrar la nota.");
-      }
+    return new Promise<boolean>((resolve) => {
+      startTransition(async () => {
+        const result = await borrarNotaAction(barberiaId, notaId);
+        if (!result.ok) {
+          const mensajeError =
+            result.error ?? "No pudimos borrar la nota.";
+          setError(mensajeError);
+          toast.error(mensajeError);
+          resolve(false);
+          return;
+        }
+        toast.success("Nota borrada.");
+        resolve(true);
+      });
     });
   }
 
@@ -192,7 +206,7 @@ export function NotasPanel({ barberiaId, notas }: NotasPanelProps) {
                         size="sm"
                         className="min-h-10 border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled hover:bg-status-cancelled-bg/80"
                         disabled={pending}
-                        onClick={() => borrar(nota.id)}
+                        onClick={() => setBorrandoId(nota.id)}
                       >
                         <Trash2 aria-hidden="true" />
                         Borrar
@@ -211,6 +225,24 @@ export function NotasPanel({ barberiaId, notas }: NotasPanelProps) {
           {error}
         </p>
       ) : null}
+
+      <ConfirmDialog
+        open={borrandoId !== null}
+        onOpenChange={(abierto) => {
+          if (!abierto) {
+            setBorrandoId(null);
+          }
+        }}
+        variante="peligro"
+        titulo="¿Borrar esta nota?"
+        texto="La nota interna se eliminará. Esta acción no se puede deshacer."
+        textoConfirmar="Sí, borrar"
+        textoCargando="Borrando..."
+        cargando={pending}
+        onConfirm={async () =>
+          borrandoId ? borrar(borrandoId) : false
+        }
+      />
     </section>
   );
 }

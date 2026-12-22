@@ -11,6 +11,7 @@ import {
   type FormEvent,
 } from "react";
 
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -200,6 +201,7 @@ function MarcaCampos({ barberia, estado }: MarcaCamposProps) {
   const { borrador, setBorrador } = estado;
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [logoErrorLocal, setLogoErrorLocal] = useState<string | null>(null);
+  const [confirmarQuitarLogo, setConfirmarQuitarLogo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -359,7 +361,7 @@ function MarcaCampos({ barberia, estado }: MarcaCamposProps) {
                     variant="outline"
                     size="sm"
                     disabled={estado.guardando}
-                    onClick={handleQuitarLogo}
+                    onClick={() => setConfirmarQuitarLogo(true)}
                     className="min-h-11"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
@@ -574,6 +576,19 @@ function MarcaCampos({ barberia, estado }: MarcaCamposProps) {
           {errorGeneral}
         </p>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmarQuitarLogo}
+        onOpenChange={setConfirmarQuitarLogo}
+        variante="peligro"
+        titulo="¿Quitar el logo?"
+        texto="El logo actual dejará de mostrarse en tu página pública cuando guardes los cambios. Si cancelas, se conserva tu logo actual."
+        textoConfirmar="Sí, quitar logo"
+        onConfirm={() => {
+          handleQuitarLogo();
+          return true;
+        }}
+      />
     </form>
   );
 }

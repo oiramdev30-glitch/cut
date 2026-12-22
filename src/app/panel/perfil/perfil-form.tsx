@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,19 @@ export function PerfilForm({ nombre }: PerfilFormProps) {
     actualizarPerfilAction,
     initialState
   );
+  const ultimoStateRef = useRef<PerfilFormState>(initialState);
+
+  useEffect(() => {
+    if (ultimoStateRef.current === state) {
+      return;
+    }
+    ultimoStateRef.current = state;
+    if (state.error) {
+      toast.error(state.error);
+    } else if (state.ok) {
+      toast.success("Perfil actualizado.");
+    }
+  }, [state]);
 
   return (
     <form action={formAction} className="space-y-4">

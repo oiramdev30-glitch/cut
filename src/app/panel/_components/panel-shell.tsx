@@ -8,6 +8,7 @@ import {
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+import { AppToaster } from "@/app/_components/app-toaster";
 import { NavLink } from "@/app/_components/nav-link";
 import { NavigationFeedback } from "@/app/_components/navigation-feedback";
 import { UnsavedChangesProvider } from "@/app/_components/unsaved-changes";
@@ -166,6 +167,7 @@ export function PanelShell({
               })}
             </ul>
           </nav>
+          <AppToaster />
         </div>
       </NavigationFeedback>
     </UnsavedChangesProvider>

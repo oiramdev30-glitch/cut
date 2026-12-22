@@ -89,6 +89,52 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
   `panelNavGroups` en `src/lib/navigation.ts`. No agregues iconos ni estilos de
   interacción a los títulos de grupo.
 
+### Controles base: select, fecha, hora, confirmación y toast
+
+- `src/components/ui/select.tsx`: `Select` propio sobre el primitivo de
+  Radix (sin `<select>` nativo en el código). Trigger e ítems de al menos
+  44 px (`min-h-11`), icono `ChevronDown`, ítem activo resaltado con
+  `bg-brand-muted` y marca, teclado y `aria-*` de Radix, contenido con
+  `panel-theme` porque se portaliza. Radix no admite valores vacíos:
+  usa un centinela (`"__todos"`, `"__ninguno"`, `"__todos"` en filtros)
+  y mapéalo a `""`/`undefined` en el sitio de uso. Con `name`, el valor
+  viaja en formularios igual que antes (input oculto de Radix) y
+  `disabled` lo omite, como el `<select>` deshabilitado original.
+- `src/components/ui/date-picker.tsx`: `DatePicker` con Popover +
+  `react-day-picker` (español, semana desde lunes), hoja inferior en
+  móvil (`<640px`), día seleccionado en `brand`, hoy marcado y días
+  fuera de `[desde, hasta]` deshabilitados. Props obligatorias:
+  `hoy` ("YYYY-MM-DD") calculado en el servidor en la zona de la
+  barbería con `utcToLocal(new Date(), timezone)` de
+  `src/lib/time.ts` (o el `fechaHoy` que ya calculó el resumen);
+  nunca uses la fecha del navegador. El componente solo trabaja con
+  cadenas "YYYY-MM-DD" (conversión al mediodía UTC en
+  `src/lib/pickers.ts`). `allowClear` muestra "Limpiar" para campos
+  opcionales; con `name` emite un campo oculto para el `<form>`.
+- `src/components/ui/time-picker.tsx`: `TimePicker` con Popover y
+  rejilla de horas alineadas al paso de agenda (`pasoMin`, por defecto
+  15; en agenda/cita manual usa el paso resuelto del barbero que
+  calculó el servidor con `resolverParametrosBarbero`). Trabaja solo
+  con "HH:mm". `src/lib/pickers.ts` (`generarHorasPorPaso`,
+  `rangoFechas`, `esFechaEnRango`, `hoyEnZonaHoraria`) es la lógica
+  pura testeada; reutilízala en vez de recalcular rangos en pantallas.
+- `src/app/_components/confirm-dialog.tsx`: `ConfirmDialog` sobre
+  `AlertDialog` de Radix, variantes `peligro`/`aviso`/`exito`/`info`
+  con icono, botones de 44 px y estado de carga. `onConfirm` puede
+  devolver `false` para quedarse abierto tras un error (el error se
+  anuncia además con toast); `cerrarAlConfirmar={false}` cuando quien
+  confirma ya cierra el estado (salida con cambios sin guardar).
+  Úsalo para cancelar, archivar, eliminar, suspender, quitar logo,
+  desligar y salir con cambios; no uses confirmaciones nativas.
+- `src/app/_components/app-toaster.tsx`: Sonner con el tema oscuro,
+  montado una sola vez dentro de `.panel-theme` en `PanelShell`,
+  `AdminShell` y `PublicShell`. En móvil flota sobre la barra inferior
+  y la barra de guardado (`mobileOffset` con
+  `env(safe-area-inset-bottom) + 8rem`); en escritorio, abajo a la
+  derecha sobre la barra de guardado. Úsalo para "guardado",
+  "copiado" y errores de acciones, sin quitar los mensajes `role="alert"`
+  de campo.
+
 ## Pantallas públicas
 
 - Los mockups de Stitch viven en `docs/diseno/publico/` y son referencia visual;

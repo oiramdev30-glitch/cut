@@ -2,6 +2,7 @@ import { AtSign, MapPin, MessageCircle } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
+import { AppToaster } from "@/app/_components/app-toaster";
 import { iniciales } from "@/lib/iniciales";
 import { normalizarInstagram, temaAcento } from "@/lib/marca";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ export function PublicShell({
         </div>
         {children}
       </div>
+      <AppToaster />
     </div>
   );
 }
