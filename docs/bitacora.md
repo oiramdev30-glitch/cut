@@ -11,6 +11,9 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`. Tras autenticar, el login hace upsert explícito en `usuarios`; si falla, muestra un error neutral y no redirige. Los errores de Supabase se registran solo con `code`, `status` y `message`, y el parámetro `next` no permite volver a `/login`.
 - Alta de barberías solo desde `/admin`; un usuario autenticado sin membresía ve una pantalla neutral en `/panel`.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
+- Marca de la barbería en `/panel/marca` (solo dueño): logo en Supabase Storage validado por bytes reales (PNG/JPG/WebP, máximo 2 MB, sin SVG), color de acento con paleta sugerida y validación de contraste sobre fondo oscuro, descripción de hasta 280 caracteres e Instagram validado. La página pública `/[slug]` y las de confirmación/cancelación muestran logo o iniciales, descripción, enlace de Instagram y el color de acento acotado a esa página con variables CSS `--brand*`.
+- Avisos informativos en `/panel/avisos` (solo dueño): crear, editar, activar/desactivar y eliminar avisos con texto de 1 a 200 caracteres, tipo `info`/`importante` y rango opcional de fechas interpretado en la zona horaria de la barbería. En la página pública se muestran arriba de la reserva solo los activos y vigentes, con los `importante` primero y más destacados; no bloquean reservas.
+- Tablas `avisos` y `barberia_modulos` (esta última estructura para módulos futuros, con `moduloActivo` puro y sin módulos nuevos activos), migración `0008_ancient_joseph.sql` con RLS sin políticas en ambas tablas y columnas de marca en `barberias`.
 - Inicio del panel en `/panel`: resumen de citas de hoy, ingresos estimados, próxima cita, citas de la semana, primeros pasos y próximas citas. Las cifras del barbero se limitan a sus propias citas.
 - Agenda del panel en `/panel/agenda`: vista día/semana, cita manual, cambio de estado, notas, reprogramación, cancelación por negocio y bloqueos. El barbero ve solo su propia agenda.
 - Panel con tema oscuro "Navaja & Estilo": variables de color oscuras acotadas con `.panel-theme` (no dependen del sistema), tipografía Inter, iconos Lucide y acentos azul cobalto / rojo carmesí. El panel, `/admin` y las pantallas públicas de reserva, confirmación, cancelación, login e invitación comparten el tema y tokens; la raíz `/` conserva el tema base.
@@ -53,6 +56,7 @@ Definir en `.env.local` (no se trackea y nunca debe imprimirse ni commitearse):
 - `DATABASE_URL` (validada con Zod + `new URL()`; si es inválida falla con un mensaje que no incluye el valor)
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (solo servidor, para subir/quitar logos desde `/panel/marca`; nunca con prefijo `NEXT_PUBLIC_`, nunca se expone al cliente y se valida de forma perezosa en `src/server/storage.ts`)
 
 Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cause?.code` y un mensaje con cualquier `postgres://`/`postgresql://...` reemplazado por `postgresql://***`.
 
@@ -69,7 +73,8 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 - Las pruebas usan `TEST_DATABASE_URL` si existe; si no, `localhost:5433/cut_test`. La guarda en `tests/helpers/test-database-url.ts` se niega a correr si el host no es local o la base no termina en `_test`, para que `TRUNCATE` nunca toque Supabase.
 - `pnpm db:seed` se niega a correr si `DATABASE_URL` no es local. El seed demo solo sirve para Docker.
 - El SQL es fiel al esquema actual y no incluye todavía el hardening de FKs, checks y `NOT NULL` detectado en la auditoría.
-- `pnpm db:migrate` usa `MIGRATE_DATABASE_URL` (por defecto `localhost:5433/cut`) y se niega a correr si el host no es local. Supabase se actualiza pegando SQL a mano; **Supabase está en la migración 0007**. Para una migración nueva: `pnpm db:generate`, revisar el SQL generado y pegarlo en el SQL Editor de Supabase.
+- `pnpm db:migrate` usa `MIGRATE_DATABASE_URL` (por defecto `localhost:5433/cut`) y se niega a correr si el host no es local. Supabase se actualiza pegando SQL a mano; **Supabase está en la migración 0007** hasta que el usuario pegue el SQL de `0008_ancient_joseph.sql` (incluido abajo). Para una migración nueva: `pnpm db:generate`, revisar el SQL generado y pegarlo en el SQL Editor de Supabase.
+- La subida de logos en `/panel/marca` requiere `SUPABASE_SERVICE_ROLE_KEY` en `.env.local` y el bucket público `logos` de Supabase Storage. Si falta la variable o falla Storage, la acción devuelve `ALMACENAMIENTO_ERROR` sin mensajes con detalles internos. El límite del Server Action es de 3 MB (`next.config.ts`) y el logo se valida en servidor hasta 2 MB.
 - La página de detalle `/admin/barberias/[id]` calcula `ultimaActividad` con la última cita (`citas.inicio`) o la última membresía (`membresias.updated_at`); no existe un registro de sesiones, así que una barbería sin citas ni membresías aparece como "sin actividad registrada".
 
 ---
@@ -923,3 +928,74 @@ Los scripts de conexión usan `sanitizeConnectionError` para imprimir `error.cau
 **Commit(s):** `70f5690` (guarda, script y pruebas) y el commit de esta bitácora.
 
 **Pendientes o deuda:** `db:studio` sigue usando `DATABASE_URL` de `.env.local`; no se tocó porque solo `db:migrate` estaba en el alcance.
+
+---
+
+## Fase C: marca, avisos y módulos por barbería
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Implementar la personalización de marca por barbería (logo, color de acento, descripción e Instagram), avisos informativos con vigencia por fechas, la base de módulos por barbería, las páginas del panel solo para dueño, la integración en la página pública, pruebas completas, verificación y documentación con el SQL exacto para Supabase. Sin tocar lealtad, precios temporales, deploy ni Supabase.
+
+**Qué se hizo y cómo:**
+
+- Esquema Drizzle y migración `0008_ancient_joseph.sql`: columnas nullable en `barberias` (`logo_path`, `color_acento`, `descripcion`, `instagram`) con checks de hex, longitud de descripción (280) e Instagram (200); tabla `avisos` con enum `aviso_tipo` (`info`/`importante`), checks de texto (1–200) y `fin_at > inicio_at`, índice por `barberia_id` y FK; tabla `barberia_modulos` con PK compuesta `(barberia_id, modulo)` y check de longitud. RLS habilitado sin políticas en `avisos` y `barberia_modulos`. Se actualizó `truncateAll()` para las pruebas.
+- Librerías puras: `src/lib/marca.ts` (paleta sugerida, validación hex, contraste WCAG mínimo 3:1 contra `#0b0c0e`, variables CSS de tema, normalización de Instagram), `src/lib/modulos.ts` (`moduloActivo`), `src/lib/avisos.ts` (rango local→UTC y vigencia), `src/lib/image-upload.ts` (detección por firma real PNG/JPEG/WebP, dimensiones máximas 4096 px, máximo 2 MB, rechazo de SVG y bytes falsos), `src/lib/logo-url.ts` (bucket `logos`, validación de ruta por barbería y URL pública).
+- Permisos: acciones `marca.editar` y `avisos.gestionar` en `src/server/permissions.ts`, permitidas solo al dueño. `src/server/storage.ts` encapsula Supabase Storage con `import "server-only"`, lee `SUPABASE_SERVICE_ROLE_KEY` solo en servidor y se inyecta como interfaz `StorageLogo`.
+- Acciones de servidor en `src/server/actions/marca.ts` (actualizar marca, subir logo con nombre generado `<barberiaId>/<uuid>.<ext>` y borrado del logo anterior solo si la ruta pertenece a la barbería, quitar logo) y `src/server/actions/avisos.ts` (crear, actualizar, alternar activo, eliminar con Zod, filtro de tenant y fechas en zona horaria de la barbería). Consultas `listAvisosPanel` y `listAvisosVigentes` en `src/server/queries/avisos.ts`.
+- Panel: `/panel/marca` con formulario de logo (vista previa, subir y quitar), paleta y selector de color con aviso de contraste bajo, contador de descripción e Instagram; `/panel/avisos` con alta, edición, activación/desactivación y eliminación con confirmación en dos pasos. Ambas con Suspense, `loading.tsx` y esqueletos, y agregadas a la navegación (barra lateral y "Más" móvil) solo para dueños.
+- Página pública: cabecera con logo (`next/image` fijo con `unoptimized`) o iniciales, descripción y enlace de Instagram; color de acento aplicado solo con variables CSS inline en `PublicShell` (respaldo azul por defecto). `PublicNotices` muestra los avisos activos y vigentes arriba de la reserva, con estilo más prominente para `importante`, sin bloquearla. Confirmación y cancelación reciben los campos de marca mediante `PublicCita`.
+- Configuración: `next.config.ts` con `experimental.serverActions.bodySizeLimit: "3mb"` y `images.remotePatterns` derivado de `NEXT_PUBLIC_SUPABASE_URL`; `SUPABASE_SERVICE_ROLE_KEY` documentada en `.env.example`.
+- Pruebas nuevas en `tests/marca-avisos.test.ts` (24 pruebas): normalización y aislamiento de marca, validación de color/contraste/Instagram/descripción, firmas y límites de imágenes, nombres generados, reemplazo borra el anterior y fallos de Storage simulados, protección de rutas de logo ajenas, CRUD y aislamiento de avisos, solo dueño (`NO_AUTORIZADO`), fechas locales en `America/Mexico_City` y `America/Tijuana`, vigencias en límites exactos, orden de importantes, `moduloActivo` y PK compuesta de módulos. Se actualizaron `tests/permissions.test.ts` y `tests/navigation.test.ts`.
+
+**Pruebas:** 33 archivos y **389 pruebas passing** (365 previas + 24 nuevas).
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` sin errores.
+- `pnpm lint`: `$ eslint` sin errores ni advertencias.
+- `pnpm test --run`: 33 archivos, **389 pruebas passing**.
+- `pnpm build`: compila correctamente; 23 páginas generadas; `/panel/marca` y `/panel/avisos` quedan como Partial Prerender; sin `Blocking Route`.
+- Fuga de secretos: `git grep SUPABASE_SERVICE_ROLE_KEY` solo encuentra `.env.example` (placeholder); en `.next/static` no aparece la variable ni `service_role`. `.env.local` no tenía la variable definida al verificar.
+
+**SQL exacto para Supabase (pegar en el SQL Editor; Supabase sigue en 0007):**
+
+```sql
+CREATE TYPE "public"."aviso_tipo" AS ENUM('info', 'importante');
+CREATE TABLE "avisos" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"barberia_id" uuid NOT NULL,
+	"texto" text NOT NULL,
+	"tipo" "aviso_tipo" DEFAULT 'info' NOT NULL,
+	"inicio_at" timestamp with time zone,
+	"fin_at" timestamp with time zone,
+	"activo" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "avisos_texto_longitud" CHECK (char_length("avisos"."texto") BETWEEN 1 AND 200),
+	CONSTRAINT "avisos_fin_despues_inicio" CHECK ("avisos"."fin_at" IS NULL OR "avisos"."inicio_at" IS NULL OR "avisos"."fin_at" > "avisos"."inicio_at")
+);
+CREATE TABLE "barberia_modulos" (
+	"barberia_id" uuid NOT NULL,
+	"modulo" text NOT NULL,
+	"activo" boolean DEFAULT true NOT NULL,
+	CONSTRAINT "barberia_modulos_pk" PRIMARY KEY("barberia_id","modulo"),
+	CONSTRAINT "barberia_modulos_modulo_longitud" CHECK (char_length("barberia_modulos"."modulo") BETWEEN 1 AND 60)
+);
+ALTER TABLE "barberias" ADD COLUMN "logo_path" text;
+ALTER TABLE "barberias" ADD COLUMN "color_acento" text;
+ALTER TABLE "barberias" ADD COLUMN "descripcion" text;
+ALTER TABLE "barberias" ADD COLUMN "instagram" text;
+ALTER TABLE "avisos" ADD CONSTRAINT "avisos_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "barberia_modulos" ADD CONSTRAINT "barberia_modulos_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+CREATE INDEX "avisos_barberia_id_idx" ON "avisos" USING btree ("barberia_id");
+ALTER TABLE "barberias" ADD CONSTRAINT "barberias_color_acento_hex" CHECK ("barberias"."color_acento" IS NULL OR "barberias"."color_acento" ~ '^#[0-9A-Fa-f]{6}$');
+ALTER TABLE "barberias" ADD CONSTRAINT "barberias_descripcion_longitud" CHECK ("barberias"."descripcion" IS NULL OR char_length("barberias"."descripcion") <= 280);
+ALTER TABLE "barberias" ADD CONSTRAINT "barberias_instagram_longitud" CHECK ("barberias"."instagram" IS NULL OR char_length("barberias"."instagram") <= 200);
+ALTER TABLE "avisos" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
+```
+
+**Commit(s):** `275b25e` (esquema, lógica, panel, página pública y pruebas) y el commit de esta bitácora.
+
+**Pendientes o deuda:** pegar el SQL anterior en Supabase y crear el bucket público `logos` en Supabase Storage; definir `SUPABASE_SERVICE_ROLE_KEY` en `.env.local` y en el entorno de despliegue. No se implementaron lealtad, precios temporales ni módulos nuevos activos. Falta validar visualmente el panel y la página pública con una barbería real y un logo subido a Storage.
