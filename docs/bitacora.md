@@ -23,7 +23,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Panel y `/admin` con cascarón persistente: `PanelGuard`/`AdminGuard` viven en el layout bajo `<Suspense>` con `await connection()`, resuelven la sesión una sola vez por petición con `cache()` de React y montan `PanelShell`/`AdminShell` alrededor del contenido. Las páginas solo renderizan su contenido y los `loading.tsx` muestran esqueletos con la forma de cada módulo; el cascarón no se repinta al navegar. Ninguna ruta lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
-- Navegación móvil del panel con drawer lateral agrupado (`PanelMobileDrawer` + `PanelNavSections`): botón ☰ en la cabecera, secciones Operación, Tu negocio y Cuenta definidas una sola vez en `panelNavGroups` (`src/lib/navigation.ts`) y compartidas con el sidebar de escritorio; visibilidad por rol con `esDueno(context)` de `permissions.ts`; enlace público con copiar; barra inferior con Inicio, Agenda, Servicios y Horarios para el dueño; el drawer respeta `UnsavedChangesProvider` y solo se cierra tras confirmar la salida.
+- Navegación móvil del panel con drawer lateral agrupado (`PanelMobileDrawer` + `PanelNavSections`): botón ☰ en la cabecera, secciones Operación, Tu negocio y Cuenta definidas una sola vez en `panelNavGroups` (`src/lib/navigation.ts`) y compartidas con el sidebar de escritorio; visibilidad por rol con `esDueno(context)` de `permissions.ts`; enlace público con copiar; barra inferior con Inicio, Agenda, Servicios y Horarios para el dueño; el drawer respeta `UnsavedChangesProvider` y solo se cierra tras confirmar la salida. Los títulos de grupo son `<h3>` no interactivos (11 px, mayúsculas, `tracking-widest`, tono atenuado, sin icono), con `role="group"` y `aria-labelledby`, separados entre sí por `border-t` sutil.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
@@ -1081,3 +1081,31 @@ ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `101e31a` (código, pruebas, guía y decisiones) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar el drawer y las animaciones en móviles reales (Safari iOS/Android) y revisar si el panel de administración debe recibir el mismo patrón de drawer lateral.
+
+---
+
+## Títulos de grupo en la navegación
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Distinguir los títulos de grupo (Operación, Tu negocio, Cuenta) de las opciones del menú en el drawer móvil y el sidebar de escritorio: quitar su icono, aplicar una etiqueta de sección de 11 px en mayúsculas con `tracking-widest` y tono atenuado, alinear el título al borde del contenedor, dar más aire arriba de cada título y separar los grupos con un `border-t` sutil, marcar el grupo con `role="group"` y `aria-labelledby` sobre un `<h3>`, compartir el mismo componente y documentar el patrón en `docs/guia-visual.md`.
+
+**Qué se hizo y cómo:**
+
+- `src/app/panel/_components/panel-nav-sections.tsx`: nuevo `PanelNavGroupTitle` interno que renderiza un `<h3>` no interactivo con `pb-1.5 text-[11px] font-medium tracking-widest text-muted-foreground/70 uppercase select-none`, sin icono, fondo, hover, cursor, foco ni transición. Cada grupo es `<section role="group" aria-labelledby={headingId}>`; el `id` se genera con `useId()` para evitar colisiones entre drawer y sidebar. El primer grupo no lleva separador y los siguientes usan `mt-4 border-t border-border/60 pt-4` (16 px de aire arriba del título). Las opciones conservan `min-h-11 px-3 rounded-xl`, iconos y resaltado activo.
+- `src/app/panel/_components/panel-nav-icons.ts`: se retiró `PANEL_GROUP_ICONS` y los iconos que solo usaba (`Store`); `PANEL_ICONS` sigue siendo el mapa único de iconos de opciones.
+- `docs/guia-visual.md`: se documentó el patrón de títulos de grupo bajo la navegación.
+- Drawer móvil y sidebar de escritorio siguen usando el mismo `PanelNavSections` y los grupos de `panelNavGroups` en `src/lib/navigation.ts`; no se tocaron rutas, permisos, lógica ni `Suspense`/`await connection()`.
+
+**Pruebas:** 34 archivos y **410 pruebas passing** (sin pruebas nuevas; todas las previas siguen pasando).
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` sin salida ni errores.
+- `pnpm lint`: `$ eslint` sin salida ni errores.
+- `pnpm test --run`: 34 archivos, **410 pruebas passing** en 92.00 s, con PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: `✓ Compiled successfully in 1536ms`; 23/23 páginas generadas; todas las rutas del panel quedan como Partial Prerender (`◐`) y no aparece "Blocking Route".
+
+**Commit(s):** `88bf1fe` (títulos de grupo, iconos y guía visual) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar visualmente la jerarquía de títulos en móvil y escritorio reales.
