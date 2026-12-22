@@ -25,6 +25,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
 - Componentes base propios: `Select` de Radix en `src/components/ui/select.tsx` (sin `<select>` en el código, 44 px, ítem activo resaltado), `DatePicker` con `react-day-picker` (español, semana desde lunes, hoja inferior en móvil) y `TimePicker` en rejilla por paso de agenda, ambos con "hoy" siempre en la zona de la barbería vía `src/lib/time.ts` y cadenas "YYYY-MM-DD"/"HH:mm" (`src/lib/pickers.ts`); `ConfirmDialog` sobre `AlertDialog` en todas las confirmaciones existentes y toasts Sonner (`AppToaster`) en panel, admin y pantallas públicas, elevados sobre la barra inferior y la de guardado en móvil.
 - Guardado unificado también en `/panel/ajustes`, `/panel/perfil` y la edición de cada servicio en `/panel/servicios`: los tres corren como borrador con `FormularioConBarra`/`useBorrador` (comparadores puros en `src/lib/ajustes-borrador.ts`, `src/lib/perfil-borrador.ts` y `src/lib/servicio-borrador.ts`, con normalización de espacios, teléfono, números y precio en centavos), barra fija con "Guardar cambios" solo si hay diferencias reales, salida confirmada por `UnsavedChangesProvider` + `ConfirmDialog`, `beforeunload` y toasts del propio `useBorrador`. Servicios es lista: el alta conserva su formulario con botón propio y cada servicio se edita en `ServicioEditarDialog` (diálogo con `BarraGuardado` estática y confirmación al cerrar con cambios); activar/desactivar y archivar siguen inmediatos en la tarjeta.
+- Módulo opcional de lealtad (apagado por defecto, sin backfill): configuración solo del dueño en `/panel/promociones` (grupo Tu negocio) con guardado unificado y vista previa en vivo (`TarjetaLealtad`); al completar una cita se inserta un sello idempotente si el servicio cuenta, revertir una cita con sello canjeado se rechaza, y el canje consume exactamente la meta en una transacción con bloqueo del cliente dejando la cita con el total premiado. El cliente ve su tarjeta solo con el enlace privado `/tarjeta/[token]` (hash en BD, nunca por teléfono) y en su confirmación de reserva; el servidor rechaza todo con el módulo apagado. Supabase sigue en la migración 0008: hay que pegar el SQL de la `0009_nervous_bastion.sql` (incluido en la entrada de esta fase).
 - Navegación móvil del panel con drawer lateral agrupado (`PanelMobileDrawer` + `PanelNavSections`): botón ☰ en la cabecera, secciones Operación, Tu negocio y Cuenta definidas una sola vez en `panelNavGroups` (`src/lib/navigation.ts`) y compartidas con el sidebar de escritorio; visibilidad por rol con `esDueno(context)` de `permissions.ts`; enlace público con copiar; barra inferior con Inicio, Agenda, Servicios y Horarios para el dueño; el drawer respeta `UnsavedChangesProvider` y solo se cierra tras confirmar la salida. Los títulos de grupo son `<h3>` no interactivos (11 px, mayúsculas, `tracking-widest`, tono atenuado, sin icono), con `role="group"` y `aria-labelledby`, separados entre sí por `border-t` sutil.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
@@ -1209,3 +1210,130 @@ ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `6b08fd5` (código, pruebas, guía y decisiones) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar en navegador real el diálogo de edición de servicio (apertura, cierre con cambios y guardado) y la barra fija de Ajustes/Perfil en móvil; el registro de cambios sin guardar convive con varios diálogos montados en la lista de Servicios (solo se registra el editor con cambios), y conviene confirmarlo con una sesión real de dueño.
+
+---
+
+## Fase D: Promociones y tarjeta de lealtad (módulo opcional)
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Módulo opcional de lealtad apagado por defecto y rechazado en servidor si está apagado: esquema Drizzle con cinco tablas y RLS sin políticas (sin tocar Supabase ni correr `db:migrate` contra él; SQL exacto para pegar), lógica pura probada (sellar idempotente al completar, revertir con/sin canje, canje transaccional con bloqueo y concurrencia 2 = 1, meta cambiada, servicios seleccionados), interfaz en `/panel/promociones` solo dueño con guardado unificado y vista previa en vivo (`TarjetaLealtad`), progreso y canje en la agenda, tarjeta en la confirmación pública y ruta privada `/tarjeta/[token]`, y pruebas de aislamiento, permisos, token y admin sin datos de clientes. Sin puntos por monto, perfiles con login de cliente, recordatorios ni despliegue.
+
+**Qué se hizo y cómo:**
+
+- Esquema `src/db/schema/lealtad.ts` y migración `0009_nervous_bastion.sql`: `lealtad_config` (una por barbería), `lealtad_servicios`, `lealtad_sellos` (`cita_id` UNIQUE, `canje_id` nullable), `lealtad_canjes` (`cita_id` UNIQUE y snapshot del premio y totales) y `lealtad_tarjetas_acceso` (hash único por barbería/cliente), con FKs compuestas `(id, barberia_id)`, checks de meta/premio/color/icono y RLS habilitado sin políticas en las cinco tablas. La migración también crea `servicios_id_barberia_unique` y `citas_id_barberia_unique` (los índices van antes que las FK en el SQL). Sin backfill: ninguna barbería existente tiene filas hasta que el dueño guarda o activa.
+- Permisos `lealtad.configurar` (solo dueño), `lealtad.sellar` y `lealtad.canjear` (dueño y barbero propio) en `src/server/permissions.ts`; `barberiaId` y `rol` solo salen de `getSessionContext()`. La puerta del módulo (`getLealtadConfigActiva`) exige configuración activa **y** fila activa en `barberia_modulos` (`lealtad`): con cualquiera apagada el servidor responde `LEALTAD_APAGADA` y nada aparece en público ni en agenda.
+- Sellar dentro de la transacción de `marcarEstadoCita`: al completar se inserta el sello si el módulo está activo y algún servicio de la cita cuenta (idempotente por `cita_id`); al revertir de `completada` a `confirmada` se borra el sello no canjeado o se rechaza con `LEALTAD_YA_CANJEADO` abortando la transacción. El mensaje del panel anuncia "Sello de lealtad agregado" cuando se inserta.
+- Canje (`canjearPremioLealtad`) en una transacción con la fila del cliente bloqueada: revalida puerta y `confirmada` de la cita premiada, toma exactamente `metaCortes` sellos sin canjear (los más antiguos), registra el canje con snapshot, marca los sellos y deja la cita en el total premiado (0 gratis; porcentaje redondeado a centavos). La puerta se lee fuera de la transacción de reserva para que un entorno sin la migración aplicada no rompa reservar ni agendar.
+- Token privado: al reservar con el módulo activo, `createBookingRecord` rota el acceso de la tarjeta (`randomBytes(32)`, solo hash en BD) y devuelve el texto claro una vez; la acción pública lo guarda en cookie `httpOnly` (`cut_tarjeta_token`) y la confirmación muestra la tarjeta y el enlace `/tarjeta/[token]` con botón copiar (solo si el hash de la cookie coincide). `/tarjeta/[token]` busca exclusivamente por hash y muestra mensaje genérico si no sirve. Nunca por teléfono ni nombre.
+- Interfaz: `/panel/promociones` en el grupo Tu negocio (`promociones` solo dueño en `src/lib/navigation.ts`). Apagada: tarjeta explicativa con vista previa y botón "Activar tarjeta" (crea la configuración por defecto meta 10 / 10%). Encendida: `FormularioConBarra` con interruptor, meta 5/8/10/15/`Otro`, premio servicio gratis o descuento %, servicios que cuentan, color e icono, y `TarjetaLealtad` en vivo. La agenda muestra el progreso del cliente en el detalle de cita y, si está listo, "Tarjeta completa: canjear premio" con `ConfirmDialog` (variante éxito). La página de reserva no cambió.
+
+**Pruebas:** `tests/lealtad.test.ts` (19) y `tests/lealtad-pura.test.ts` (6), contra `cut_test`: configuración solo dueño y validaciones, módulo apagado (nada sella, canje rechazado, apagar/reactivar conserva datos), sellado idempotente, revertir con y sin canje, solo servicios seleccionados, canje exacto con descuento (total correcto), servicio gratis a 0, concurrencia (dos canjes simultáneos con sellos para uno = 1 ok en `Promise.all`, y misma cita = 1 ok), meta cambiada sin alterar históricos, aislamiento entre barberías (cita ajena `NO_ENCONTRADO`), token en claro nunca en BD y token ajeno sin revelar nada, sin acceso al reservar sin módulo, y resumen/detalle admin sin nombre/teléfono/sellos de clientes. Total del proyecto: 38 archivos y **463 pruebas passing** (las 438 previas siguen pasando; se actualizaron las expectativas de navegación y la matriz de permisos con el ítem y los permisos nuevos).
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` con salida limpia, `TYPECHECK_EXIT:0`.
+- `pnpm lint`: `$ eslint` con salida limpia, `LINT_EXIT:0`.
+- `pnpm test --run`: `Test Files 38 passed (38)` · `Tests 463 passed (463)` · `Duration 111.43s` (tras un ajuste de robustez pre-migración, nueva corrida: `Duration 138.33s`, mismos 463), contra PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: `✓ Compiled successfully in 2.6s`; TypeScript en 11.0 s; 25/25 páginas generadas; `/panel/promociones` y `/tarjeta/[token]` como Partial Prerender (`◐`), sin "Blocking Route".
+- Smoke con `next start -p 3100`: `/` 200, `/login` 200, `/panel/promociones` 307 sin sesión. El primer intento a `/tarjeta/[token]` evidenció que la app local apunta a Supabase (sin la 0009); tras blindar las lecturas públicas con el mensaje genérico, la misma ruta responde 200 sin errores en el log. `pnpm db:migrate` se aplicó solo en local (`cut`); **Supabase sigue en la migración 0008**.
+
+**SQL exacto para Supabase (pegar en el SQL Editor; es el contenido de `0009_nervous_bastion.sql` sin los comentarios `statement-breakpoint`):**
+
+```sql
+CREATE TYPE "public"."lealtad_premio_tipo" AS ENUM('servicio_gratis', 'descuento_porcentaje');
+CREATE TYPE "public"."lealtad_servicios_cuentan" AS ENUM('todos', 'seleccionados');
+CREATE TABLE "lealtad_canjes" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"barberia_id" uuid NOT NULL,
+	"cliente_id" uuid NOT NULL,
+	"cita_id" uuid NOT NULL,
+	"canjeado_por" uuid NOT NULL,
+	"sellos_usados" integer NOT NULL,
+	"premio_tipo" "lealtad_premio_tipo" NOT NULL,
+	"premio_porcentaje" integer,
+	"premio_servicio_id" uuid,
+	"premio_servicio_nombre" text,
+	"premio_texto" text,
+	"total_antes_centavos" integer NOT NULL,
+	"total_despues_centavos" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "lealtad_canjes_sellos_usados_positivos" CHECK ("lealtad_canjes"."sellos_usados" > 0),
+	CONSTRAINT "lealtad_canjes_totales_no_negativos" CHECK ("lealtad_canjes"."total_antes_centavos" >= 0 AND "lealtad_canjes"."total_despues_centavos" >= 0)
+);
+CREATE TABLE "lealtad_config" (
+	"barberia_id" uuid PRIMARY KEY NOT NULL,
+	"activa" boolean DEFAULT false NOT NULL,
+	"meta_cortes" integer NOT NULL,
+	"premio_tipo" "lealtad_premio_tipo" NOT NULL,
+	"premio_servicio_id" uuid,
+	"premio_porcentaje" integer,
+	"premio_texto" text,
+	"servicios_cuentan" "lealtad_servicios_cuentan" DEFAULT 'todos' NOT NULL,
+	"color_tarjeta" text NOT NULL,
+	"icono_sello" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "lealtad_config_meta_rango" CHECK ("lealtad_config"."meta_cortes" >= 2 AND "lealtad_config"."meta_cortes" <= 50),
+	CONSTRAINT "lealtad_config_premio_coherente" CHECK (("lealtad_config"."premio_tipo" = 'servicio_gratis' AND "lealtad_config"."premio_servicio_id" IS NOT NULL AND "lealtad_config"."premio_porcentaje" IS NULL) OR ("lealtad_config"."premio_tipo" = 'descuento_porcentaje' AND "lealtad_config"."premio_porcentaje" IS NOT NULL AND "lealtad_config"."premio_servicio_id" IS NULL)),
+	CONSTRAINT "lealtad_config_porcentaje_rango" CHECK ("lealtad_config"."premio_porcentaje" IS NULL OR ("lealtad_config"."premio_porcentaje" >= 1 AND "lealtad_config"."premio_porcentaje" <= 100)),
+	CONSTRAINT "lealtad_config_premio_texto_longitud" CHECK ("lealtad_config"."premio_texto" IS NULL OR char_length("lealtad_config"."premio_texto") <= 80),
+	CONSTRAINT "lealtad_config_color_hex" CHECK ("lealtad_config"."color_tarjeta" ~ '^#[0-9A-Fa-f]{6}$'),
+	CONSTRAINT "lealtad_config_icono_lista" CHECK ("lealtad_config"."icono_sello" IN ('tijeras', 'estrella', 'corona', 'destellos', 'premio', 'ticket'))
+);
+CREATE TABLE "lealtad_sellos" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"barberia_id" uuid NOT NULL,
+	"cliente_id" uuid NOT NULL,
+	"cita_id" uuid NOT NULL,
+	"canje_id" uuid,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE TABLE "lealtad_servicios" (
+	"barberia_id" uuid NOT NULL,
+	"servicio_id" uuid NOT NULL,
+	CONSTRAINT "lealtad_servicios_pk" PRIMARY KEY("barberia_id","servicio_id")
+);
+CREATE TABLE "lealtad_tarjetas_acceso" (
+	"barberia_id" uuid NOT NULL,
+	"cliente_id" uuid NOT NULL,
+	"token_hash" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "lealtad_tarjetas_acceso_pk" PRIMARY KEY("barberia_id","cliente_id")
+);
+CREATE UNIQUE INDEX "lealtad_canjes_cita_unique" ON "lealtad_canjes" USING btree ("cita_id");
+CREATE UNIQUE INDEX "lealtad_canjes_id_barberia_unique" ON "lealtad_canjes" USING btree ("id","barberia_id");
+CREATE INDEX "lealtad_canjes_barberia_cliente_idx" ON "lealtad_canjes" USING btree ("barberia_id","cliente_id");
+CREATE UNIQUE INDEX "lealtad_sellos_cita_unique" ON "lealtad_sellos" USING btree ("cita_id");
+CREATE UNIQUE INDEX "lealtad_sellos_id_barberia_unique" ON "lealtad_sellos" USING btree ("id","barberia_id");
+CREATE INDEX "lealtad_sellos_barberia_cliente_idx" ON "lealtad_sellos" USING btree ("barberia_id","cliente_id");
+CREATE INDEX "lealtad_sellos_canje_idx" ON "lealtad_sellos" USING btree ("canje_id");
+CREATE UNIQUE INDEX "lealtad_tarjetas_acceso_token_unique" ON "lealtad_tarjetas_acceso" USING btree ("token_hash");
+CREATE UNIQUE INDEX "servicios_id_barberia_unique" ON "servicios" USING btree ("id","barberia_id");
+CREATE UNIQUE INDEX "citas_id_barberia_unique" ON "citas" USING btree ("id","barberia_id");
+ALTER TABLE "lealtad_canjes" ADD CONSTRAINT "lealtad_canjes_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_canjes" ADD CONSTRAINT "lealtad_canjes_cliente_barberia_fk" FOREIGN KEY ("cliente_id","barberia_id") REFERENCES "public"."clientes"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_canjes" ADD CONSTRAINT "lealtad_canjes_cita_barberia_fk" FOREIGN KEY ("cita_id","barberia_id") REFERENCES "public"."citas"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_canjes" ADD CONSTRAINT "lealtad_canjes_canjeado_por_fk" FOREIGN KEY ("canjeado_por") REFERENCES "public"."usuarios"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_config" ADD CONSTRAINT "lealtad_config_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_config" ADD CONSTRAINT "lealtad_config_premio_servicio_fk" FOREIGN KEY ("premio_servicio_id","barberia_id") REFERENCES "public"."servicios"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_sellos" ADD CONSTRAINT "lealtad_sellos_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_sellos" ADD CONSTRAINT "lealtad_sellos_cliente_barberia_fk" FOREIGN KEY ("cliente_id","barberia_id") REFERENCES "public"."clientes"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_sellos" ADD CONSTRAINT "lealtad_sellos_cita_barberia_fk" FOREIGN KEY ("cita_id","barberia_id") REFERENCES "public"."citas"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_sellos" ADD CONSTRAINT "lealtad_sellos_canje_barberia_fk" FOREIGN KEY ("canje_id","barberia_id") REFERENCES "public"."lealtad_canjes"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_servicios" ADD CONSTRAINT "lealtad_servicios_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_servicios" ADD CONSTRAINT "lealtad_servicios_config_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."lealtad_config"("barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_servicios" ADD CONSTRAINT "lealtad_servicios_servicio_fk" FOREIGN KEY ("servicio_id","barberia_id") REFERENCES "public"."servicios"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_tarjetas_acceso" ADD CONSTRAINT "lealtad_tarjetas_acceso_barberia_fk" FOREIGN KEY ("barberia_id") REFERENCES "public"."barberias"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_tarjetas_acceso" ADD CONSTRAINT "lealtad_tarjetas_acceso_cliente_barberia_fk" FOREIGN KEY ("cliente_id","barberia_id") REFERENCES "public"."clientes"("id","barberia_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "lealtad_config" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "lealtad_servicios" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "lealtad_sellos" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "lealtad_canjes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "lealtad_tarjetas_acceso" ENABLE ROW LEVEL SECURITY;
+```
+
+**Commit(s):** `07c70ea` (esquema, lógica, interfaz y pruebas) y el commit de esta bitácora.
+
+**Pendientes o deuda:** pegar el SQL anterior en Supabase (sigue en la migración 0008) antes de activar el módulo en producción; validar en navegador real la pantalla de Promociones con guardado unificado, el canje desde la agenda y la tarjeta pública en móvil. No se implementaron puntos por monto, login de cliente, recordatorios ni reportes de canjes en admin (solo se verificó que ninguna consulta admin expone tarjetas ni datos de clientes).
