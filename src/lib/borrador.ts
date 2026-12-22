@@ -9,6 +9,28 @@ export function normalizarHexBorrador(valor: string): string {
   return valor.trim().toLowerCase();
 }
 
+/**
+ * Forma canónica de un número escrito en un borrador: "015", "15.0" y " 15 "
+ * equivalen a "15". Si no es un número finito se conserva el texto recortado
+ * para que la comparación lo trate como un valor distinto.
+ */
+export function normalizarNumeroBorrador(valor: string): string {
+  const texto = valor.trim();
+  if (texto === "") {
+    return "";
+  }
+
+  const numero = Number(texto);
+  return Number.isFinite(numero) ? String(numero) : texto;
+}
+
+export function sonNumerosIgualesBorrador(
+  primero: string,
+  segundo: string,
+): boolean {
+  return normalizarNumeroBorrador(primero) === normalizarNumeroBorrador(segundo);
+}
+
 export interface OpcionesEstadoBarra {
   hayCambios: boolean;
   guardando: boolean;

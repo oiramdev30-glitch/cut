@@ -1,65 +1,106 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { type FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ResultadoPaso } from "@/lib/borrador";
+import {
+  borradorPerfilInicial,
+  guardarPerfilBorrador,
+  sonIgualesPerfil,
+  type AccionesGuardadoPerfil,
+  type BorradorPerfil,
+} from "@/lib/perfil-borrador";
 
-import { actualizarPerfilAction, type PerfilFormState } from "./actions";
-
-const initialState: PerfilFormState = {};
+import {
+  FormularioConBarra,
+  type EstadoFormularioBorrador,
+  type ResultadoGuardarBorrador,
+} from "../_components/formulario-con-barra";
+import { actualizarPerfilAction } from "./actions";
 
 interface PerfilFormProps {
   nombre: string;
 }
 
-export function PerfilForm({ nombre }: PerfilFormProps) {
-  const [state, formAction, pending] = useActionState(
-    actualizarPerfilAction,
-    initialState
-  );
-  const ultimoStateRef = useRef<PerfilFormState>(initialState);
+const accionesPerfil: AccionesGuardadoPerfil = {
+  actualizar: async (campos) => {
+    const formData = new FormData();
+    formData.set("nombre", campos.nombre);
 
-  useEffect(() => {
-    if (ultimoStateRef.current === state) {
-      return;
+    const resultado = await actualizarPerfilAction({}, formData);
+    if (!resultado.ok) {
+      const paso: ResultadoPaso<undefined> = {
+        ok: false,
+        error: resultado.error ?? "No pudimos guardar tu perfil.",
+      };
+      return paso;
     }
-    ultimoStateRef.current = state;
-    if (state.error) {
-      toast.error(state.error);
-    } else if (state.ok) {
-      toast.success("Perfil actualizado.");
-    }
-  }, [state]);
+
+    return { ok: true };
+  },
+};
+
+function guardarPerfil(
+  borrador: BorradorPerfil,
+  guardado: BorradorPerfil,
+): Promise<ResultadoGuardarBorrador<BorradorPerfil>> {
+  return guardarPerfilBorrador({
+    borrador,
+    guardado,
+    acciones: accionesPerfil,
+  });
+}
+
+export function PerfilForm({ nombre }: PerfilFormProps) {
+  return (
+    <FormularioConBarra
+      valorInicial={borradorPerfilInicial(nombre)}
+      sonIguales={sonIgualesPerfil}
+      guardar={guardarPerfil}
+      destinoRegreso="/panel"
+      mensajeExito="Perfil actualizado."
+    >
+      {(estado) => <PerfilCampos estado={estado} />}
+    </FormularioConBarra>
+  );
+}
+
+interface PerfilCamposProps {
+  estado: EstadoFormularioBorrador<BorradorPerfil>;
+}
+
+function PerfilCampos({ estado }: PerfilCamposProps) {
+  const { borrador, setBorrador } = estado;
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void estado.guardarCambios();
+  }
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="perfil-nombre">Nombre</Label>
         <Input
           id="perfil-nombre"
-          name="nombre"
-          defaultValue={nombre}
+          value={borrador.nombre}
+          onChange={(event) =>
+            setBorrador((previo) => ({ ...previo, nombre: event.target.value }))
+          }
           maxLength={60}
           required
+          disabled={estado.guardando}
+          className="min-h-11"
         />
       </div>
 
-      {state.error ? (
+      {estado.error ? (
         <p className="text-sm text-destructive" role="alert">
-          {state.error}
+          {estado.error}
         </p>
       ) : null}
-
-      {state.ok ? (
-        <p className="text-sm text-muted-foreground">Perfil actualizado.</p>
-      ) : null}
-
-      <Button type="submit" disabled={pending}>
-        {pending ? "Guardando…" : "Guardar"}
-      </Button>
     </form>
   );
 }

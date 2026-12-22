@@ -154,8 +154,8 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
 
 ## Formularios con borrador y barra fija
 
-- Para pantallas que editan datos existentes (Marca, y más adelante Servicios,
-  Ajustes y Perfil) usa `FormularioConBarra` de
+- Para pantallas que editan datos existentes (Marca, Ajustes, Perfil y la
+  edición de cada servicio) usa `FormularioConBarra` de
   `src/app/panel/_components/formulario-con-barra.tsx`. Recibe:
   - `valorInicial`: copia inicial del borrador.
   - `sonIguales(borrador, guardado)`: comparación pura por valor; devuelve
@@ -188,6 +188,22 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
 - Para agregar una pantalla nueva no reescribas la barra: define su borrador,
   su comparador puro y su función de guardado en `src/lib/`, y envuelve la
   interfaz con `FormularioConBarra`.
+- Ajustes (`src/lib/ajustes-borrador.ts`) y Perfil
+  (`src/lib/perfil-borrador.ts`) son pantallas completas con
+  `FormularioConBarra` como Marca: un solo botón de guardado (el de la
+  barra), toasts de éxito/error del propio `useBorrador` y confirmación de
+  salida por `UnsavedChangesProvider`. Servicios es una lista: el alta
+  conserva su formulario con botón propio; cada edición vive en
+  `ServicioEditarDialog` (`src/app/panel/servicios/servicio-editar-dialog.tsx`)
+  con `useBorrador` y `BarraGuardado variante="estatica"` (sin flotar) con
+  `etiquetaRegresar="Cerrar"`; cerrar con cambios (X, Escape, clic fuera o
+  "Cerrar") pide `ConfirmDialog` con los textos puros de
+  `estadoConfirmacionSalida`. Los interruptores activar/desactivar y
+  archivar quedan fuera del diálogo como acciones inmediatas.
+- Los comparadores puros normalizan espacios en textos, el formato del
+  teléfono en Ajustes y los números por valor (`normalizarNumeroBorrador`
+  en `src/lib/borrador.ts`); el precio de un servicio se compara en
+  centavos. Volver al valor guardado deja la pantalla sin cambios.
 - La selección de archivos genera solo una vista previa local con
   `URL.createObjectURL` (revocada al cambiar o desmontar); la subida ocurre al
   guardar. No agregues botones de guardado por sección.

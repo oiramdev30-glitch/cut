@@ -204,6 +204,12 @@ export interface BarraGuardadoProps {
   mensajeExito?: string;
   onRegresar: () => void;
   onGuardar: () => void;
+  /**
+   * "fija" (por defecto, pantallas completas) o "estatica" (diálogos,
+   * donde la barra no debe flotar sobre la página).
+   */
+  variante?: "fija" | "estatica";
+  etiquetaRegresar?: string;
 }
 
 export function BarraGuardado({
@@ -213,13 +219,20 @@ export function BarraGuardado({
   mensajeExito = "Cambios guardados.",
   onRegresar,
   onGuardar,
+  variante = "fija",
+  etiquetaRegresar = "Regresar",
 }: BarraGuardadoProps) {
   const estado = estadoBarraGuardado({ hayCambios, guardando });
 
   return (
     <div
       data-estado={estado.estado}
-      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-64 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+      data-variante={variante}
+      className={
+        variante === "estatica"
+          ? "border-t border-border pt-4"
+          : "fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-64 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+      }
     >
       <div className="mx-auto w-full max-w-5xl">
         {exito ? (
@@ -239,7 +252,7 @@ export function BarraGuardado({
             className="min-h-11"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            Regresar
+            {etiquetaRegresar}
           </Button>
 
           {estado.mostrarGuardar ? (

@@ -847,3 +847,47 @@
   conservan intactos. El cableado nuevo es de props de servidor a
   cliente (`hoy`, `pasoPorBarbero`) ya calculadas con las funciones
   puras existentes.
+
+## Guardado unificado en Ajustes, Perfil y Servicios
+
+- Ajustes y Perfil reutilizan `FormularioConBarra`/`useBorrador` igual que
+  Marca (un solo botón de guardado: el de la barra fija; `Regresar` navega
+  a `/panel`). Las Server Actions no cambian: cada borrador construye el
+  mismo `FormData` de antes y llama a `actualizarAjustesAction` /
+  `actualizarPerfilAction` / `actualizarServicioAction` desde el cliente,
+  con los errores ya traducidos por esas acciones. Los toasts de guardado
+  y error salen del propio `useBorrador`; se retiraron los efectos
+  locales de toast que Ajustes, Perfil y Servicios tenían con
+  `useActionState`.
+- Comparación pura por formulario en `src/lib/ajustes-borrador.ts`,
+  `src/lib/perfil-borrador.ts` y `src/lib/servicio-borrador.ts` (mismo
+  patrón que `marca-borrador.ts`, funciones `guardar*Borrador` que no
+  llaman a la acción si no hay diferencias y devuelven el borrador como
+  nuevo estado guardado). Normalización: textos con espacios colapsados
+  (`normalizarEspacios`), teléfono sin separadores de formato en Ajustes,
+  números por valor (`normalizarNumeroBorrador`: "015" = "15") y precio de
+  servicio en centavos enteros (`parsePesosToCentavos`/`sonPreciosIgualesBorrador`).
+  Revertir un campo al valor guardado deja `hayCambios = false`, así que
+  la barra oculta "Guardar cambios" y el proveedor no bloquea la salida.
+- Servicios es una lista, por eso cada edición vive en
+  `ServicioEditarDialog`: un `Dialog` por servicio con `useBorrador` y
+  `BarraGuardado variante="estatica"` (nueva variante opcional de la barra:
+  sin `fixed`, con `etiquetaRegresar` configurable; el comportamiento por
+  defecto "fija" no cambia) y etiqueta "Cerrar". Cerrar con cambios
+  (X, Escape, clic fuera o "Cerrar") abre `ConfirmDialog` con
+  `estadoConfirmacionSalida` (Seguir editando / Descartar cambios);
+  guardar con éxito cierra el diálogo desde la propia función de guardado.
+  El alta de servicio conserva su formulario y botón propios, y
+  activar/desactivar/archivar siguen siendo acciones inmediatas en la
+  tarjeta (archivar ya pedía confirmación). El aviso existente de
+  `horariosDesalineados` (Barberos) no se tocó: sigue en pantalla y con
+  toast `warning`.
+- `UnsavedChangesProvider` cubre también el diálogo abierto: registra el
+  borrador de la edición en curso, así que `beforeunload`, el botón atrás
+  y la navegación del panel confirman la salida igual que en Marca;
+  descartar restaura el borrador antes de salir o de cerrar.
+- Pruebas puras en `tests/borradores-formularios.test.ts` (14): igualdad y
+  reversión sin cambios, normalización de espacios, teléfono, números y
+  precio en centavos por formulario, y que `guardar*Borrador` no llama a
+  la acción sin diferencias ni tras un error. No se tocaron validaciones,
+  permisos ni acciones del servidor.

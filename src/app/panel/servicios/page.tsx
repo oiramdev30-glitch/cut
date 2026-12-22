@@ -17,6 +17,7 @@ import { PanelPageHeader } from "../_components/page-header";
 import { ServiciosSkeleton } from "../_components/skeletons";
 import { requireDuenoPanel } from "../_lib/require-panel";
 import { ServicioAcciones } from "./servicio-acciones";
+import { ServicioEditarDialog } from "./servicio-editar-dialog";
 import { ServicioForm } from "./servicio-form";
 
 export const metadata: Metadata = {
@@ -95,21 +96,14 @@ async function ServiciosContent() {
                     {servicio.activo ? "Activo" : "Inactivo"}
                   </span>
                 </div>
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap items-start gap-2">
                   <ServicioAcciones
                     servicioId={servicio.id}
                     activo={servicio.activo}
                     archivado={false}
                   />
+                  <ServicioEditarDialog servicio={servicio} />
                 </div>
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-sm text-muted-foreground">
-                    Editar servicio
-                  </summary>
-                  <div className="pt-4">
-                    <ServicioForm servicio={servicio} />
-                  </div>
-                </details>
               </div>
             ))
           )}

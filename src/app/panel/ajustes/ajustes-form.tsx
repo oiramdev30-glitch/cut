@@ -1,9 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { type FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,11 +11,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  borradorAjustesInicial,
+  guardarAjustesBorrador,
+  sonIgualesAjustes,
+  type AccionesGuardadoAjustes,
+  type BorradorAjustes,
+} from "@/lib/ajustes-borrador";
+import type { ResultadoPaso } from "@/lib/borrador";
 
 import {
-  actualizarAjustesAction,
-  type AjustesFormState,
-} from "./actions";
+  FormularioConBarra,
+  type EstadoFormularioBorrador,
+  type ResultadoGuardarBorrador,
+} from "../_components/formulario-con-barra";
+import { actualizarAjustesAction } from "./actions";
 
 interface AjustesFormProps {
   barberia: {
@@ -34,38 +42,88 @@ interface AjustesFormProps {
   };
 }
 
-const initialState: AjustesFormState = {};
+const accionesAjustes: AccionesGuardadoAjustes = {
+  actualizar: async (campos) => {
+    const formData = new FormData();
+    formData.set("nombre", campos.nombre);
+    formData.set("telefono", campos.telefono);
+    formData.set("direccion", campos.direccion);
+    formData.set("pasoAgendaMin", campos.pasoAgendaMin);
+    formData.set("antelacionMinMin", campos.antelacionMinMin);
+    formData.set("anticipacionMaxDias", campos.anticipacionMaxDias);
+    formData.set("bufferMin", campos.bufferMin);
+    formData.set("horasLimiteCancelacion", campos.horasLimiteCancelacion);
+
+    const resultado = await actualizarAjustesAction({}, formData);
+    if (!resultado.ok) {
+      const paso: ResultadoPaso<undefined> = {
+        ok: false,
+        error: resultado.error ?? "No pudimos guardar los ajustes.",
+      };
+      return paso;
+    }
+
+    return { ok: true };
+  },
+};
+
+function guardarAjustes(
+  borrador: BorradorAjustes,
+  guardado: BorradorAjustes,
+): Promise<ResultadoGuardarBorrador<BorradorAjustes>> {
+  return guardarAjustesBorrador({
+    borrador,
+    guardado,
+    acciones: accionesAjustes,
+  });
+}
 
 export function AjustesForm({ barberia }: AjustesFormProps) {
-  const [state, formAction, pending] = useActionState(
-    actualizarAjustesAction,
-    initialState
+  return (
+    <FormularioConBarra
+      valorInicial={borradorAjustesInicial(barberia)}
+      sonIguales={sonIgualesAjustes}
+      guardar={guardarAjustes}
+      destinoRegreso="/panel"
+      mensajeExito="Ajustes guardados."
+    >
+      {(estado) => <AjustesCampos barberia={barberia} estado={estado} />}
+    </FormularioConBarra>
   );
-  const [paso, setPaso] = useState(String(barberia.pasoAgendaMin));
-  const ultimoStateRef = useRef<AjustesFormState>(initialState);
+}
 
-  useEffect(() => {
-    if (ultimoStateRef.current === state) {
-      return;
-    }
-    ultimoStateRef.current = state;
-    if (state.error) {
-      toast.error(state.error);
-    } else if (state.ok) {
-      toast.success("Ajustes guardados.");
-    }
-  }, [state]);
+interface AjustesCamposProps {
+  barberia: AjustesFormProps["barberia"];
+  estado: EstadoFormularioBorrador<BorradorAjustes>;
+}
+
+function AjustesCampos({ barberia, estado }: AjustesCamposProps) {
+  const { borrador, setBorrador } = estado;
+
+  function actualizar(
+    campo: keyof BorradorAjustes,
+    valor: string,
+  ) {
+    setBorrador((previo) => ({ ...previo, [campo]: valor }));
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void estado.guardarCambios();
+  }
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor="ajustes-nombre">Nombre de la barbería</Label>
         <Input
           id="ajustes-nombre"
-          name="nombre"
-          defaultValue={barberia.nombre}
+          value={borrador.nombre}
+          onChange={(event) => actualizar("nombre", event.target.value)}
           maxLength={120}
           required
+          disabled={estado.guardando}
+          className="min-h-11"
         />
       </div>
 
@@ -73,13 +131,15 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
         <Label htmlFor="ajustes-telefono">WhatsApp</Label>
         <Input
           id="ajustes-telefono"
-          name="telefono"
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          defaultValue={barberia.telefonoWhatsapp ?? ""}
+          value={borrador.telefono}
+          onChange={(event) => actualizar("telefono", event.target.value)}
           placeholder="33 1234 5678"
           required
+          disabled={estado.guardando}
+          className="min-h-11"
         />
       </div>
 
@@ -87,17 +147,23 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
         <Label htmlFor="ajustes-direccion">Dirección (opcional)</Label>
         <Input
           id="ajustes-direccion"
-          name="direccion"
           autoComplete="street-address"
-          defaultValue={barberia.direccion ?? ""}
+          value={borrador.direccion}
+          onChange={(event) => actualizar("direccion", event.target.value)}
           maxLength={200}
+          disabled={estado.guardando}
+          className="min-h-11"
         />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="ajustes-paso">Paso de agenda</Label>
-          <Select name="pasoAgendaMin" value={paso} onValueChange={setPaso}>
+          <Select
+            value={borrador.pasoAgendaMin}
+            onValueChange={(valor) => actualizar("pasoAgendaMin", valor)}
+            disabled={estado.guardando}
+          >
             <SelectTrigger id="ajustes-paso">
               <SelectValue placeholder="Elige el paso" />
             </SelectTrigger>
@@ -114,13 +180,17 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
           </Label>
           <Input
             id="ajustes-antelacion"
-            name="antelacionMinMin"
             type="number"
             inputMode="numeric"
             min={0}
             max={1440}
-            defaultValue={barberia.antelacionMinMin}
+            value={borrador.antelacionMinMin}
+            onChange={(event) =>
+              actualizar("antelacionMinMin", event.target.value)
+            }
             required
+            disabled={estado.guardando}
+            className="min-h-11"
           />
         </div>
 
@@ -130,13 +200,17 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
           </Label>
           <Input
             id="ajustes-anticipacion"
-            name="anticipacionMaxDias"
             type="number"
             inputMode="numeric"
             min={1}
             max={90}
-            defaultValue={barberia.anticipacionMaxDias}
+            value={borrador.anticipacionMaxDias}
+            onChange={(event) =>
+              actualizar("anticipacionMaxDias", event.target.value)
+            }
             required
+            disabled={estado.guardando}
+            className="min-h-11"
           />
         </div>
 
@@ -144,13 +218,15 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
           <Label htmlFor="ajustes-buffer">Buffer entre citas (min)</Label>
           <Input
             id="ajustes-buffer"
-            name="bufferMin"
             type="number"
             inputMode="numeric"
             min={0}
             max={60}
-            defaultValue={barberia.bufferMin}
+            value={borrador.bufferMin}
+            onChange={(event) => actualizar("bufferMin", event.target.value)}
             required
+            disabled={estado.guardando}
+            className="min-h-11"
           />
         </div>
 
@@ -160,13 +236,17 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
           </Label>
           <Input
             id="ajustes-cancelacion"
-            name="horasLimiteCancelacion"
             type="number"
             inputMode="numeric"
             min={0}
             max={72}
-            defaultValue={barberia.horasLimiteCancelacion}
+            value={borrador.horasLimiteCancelacion}
+            onChange={(event) =>
+              actualizar("horasLimiteCancelacion", event.target.value)
+            }
             required
+            disabled={estado.guardando}
+            className="min-h-11"
           />
         </div>
 
@@ -189,19 +269,11 @@ export function AjustesForm({ barberia }: AjustesFormProps) {
         </p>
       </div>
 
-      {state.error ? (
+      {estado.error ? (
         <p className="text-sm text-destructive" role="alert">
-          {state.error}
+          {estado.error}
         </p>
       ) : null}
-
-      {state.ok ? (
-        <p className="text-sm text-muted-foreground">Ajustes guardados.</p>
-      ) : null}
-
-      <Button type="submit" disabled={pending}>
-        {pending ? "Guardando..." : "Guardar ajustes"}
-      </Button>
     </form>
   );
 }
