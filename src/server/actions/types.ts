@@ -197,3 +197,34 @@ export type BorrarNotaAdminResult =
 export type PerfilBarberoResult =
   | { ok: true; barberoId: string; horariosDesalineados: number }
   | { ok: false; code: BarberoErrorCode };
+
+export type MarcaErrorCode =
+  | PanelErrorCode
+  | "COLOR_INVALIDO"
+  | "CONTRASTE_BAJO"
+  | "INSTAGRAM_INVALIDO"
+  | "ARCHIVO_INVALIDO"
+  | "ARCHIVO_MUY_GRANDE"
+  | "TIPO_INVALIDO"
+  | "DIMENSIONES_INVALIDAS"
+  | "ALMACENAMIENTO_ERROR";
+
+export type MarcaResult =
+  | { ok: true }
+  | { ok: false; code: MarcaErrorCode };
+
+export type LogoResult =
+  | { ok: true; logoPath: string | null }
+  | { ok: false; code: MarcaErrorCode };
+
+export type AvisoErrorCode =
+  | PanelErrorCode
+  | "FECHAS_INVALIDAS";
+
+export type AvisoMutationResult =
+  | { ok: true; avisoId: string }
+  | { ok: false; code: AvisoErrorCode };
+
+export type AvisoActionResult =
+  | { ok: true; avisoId: string; activo?: boolean }
+  | { ok: false; code: AvisoErrorCode };

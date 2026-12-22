@@ -17,6 +17,10 @@ export interface PublicCita {
   barberiaNombre: string;
   telefonoWhatsapp: string | null;
   direccion: string | null;
+  logoPath: string | null;
+  colorAcento: string | null;
+  descripcion: string | null;
+  instagram: string | null;
   clienteNombre: string | null;
   timezone: string;
   inicio: string;
@@ -34,6 +38,10 @@ const publicCitaSelection = {
   barberiaNombre: barberias.nombre,
   telefonoWhatsapp: barberias.telefonoWhatsapp,
   direccion: barberias.direccion,
+  logoPath: barberias.logoPath,
+  colorAcento: barberias.colorAcento,
+  descripcion: barberias.descripcion,
+  instagram: barberias.instagram,
   clienteNombre: clientes.nombre,
   timezone: barberias.timezone,
   inicio: citas.inicio,

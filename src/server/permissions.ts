@@ -12,7 +12,9 @@ export type PermisoAccion =
   | "barberos.gestionar"
   | "barberos.invitar"
   | "barberos.desligar"
-  | "ajustes.editar";
+  | "ajustes.editar"
+  | "marca.editar"
+  | "avisos.gestionar";
 
 export interface PermisoRecurso {
   barberiaId: string;
@@ -56,7 +58,7 @@ export function codigoDenegado(
  * - El dueño puede todo dentro de su barbería.
  * - El barbero solo puede operar sobre su propio barbero: su agenda, sus
  *   horarios, sus bloqueos y su perfil. No puede gestionar servicios,
- *   barberos, invitaciones ni ajustes.
+ *   barberos, invitaciones, ajustes, marca ni avisos.
  */
 export function puede(
   context: SessionContext | null,
@@ -97,6 +99,8 @@ export function puede(
     case "barberos.invitar":
     case "barberos.desligar":
     case "ajustes.editar":
+    case "marca.editar":
+    case "avisos.gestionar":
       return false;
   }
 }

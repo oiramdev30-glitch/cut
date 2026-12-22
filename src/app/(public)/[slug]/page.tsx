@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
+import { PublicNotices } from "@/app/_components/public-notices";
 import {
   PublicHeader,
   PublicHeaderSkeleton,
@@ -10,11 +11,13 @@ import {
 } from "@/app/_components/public-shell";
 import { Skeleton } from "@/app/_components/skeleton";
 import { buildDateStrip } from "@/lib/booking-dates";
+import { logoPublicUrl } from "@/lib/logo-url";
 import { now, utcToLocal } from "@/lib/time";
 import { buildWhatsAppHref } from "@/lib/whatsapp";
 import { getDatabase } from "@/server/db";
 import {
   getBarberiaBySlug,
+  listAvisosVigentes,
   listBarberos,
   listBarberosPorServicio,
   listServicios,
@@ -81,13 +84,17 @@ async function BookingContent({ params }: PageProps) {
     notFound();
   }
 
-  const [servicios, barberos, barberosPorServicio] = await Promise.all([
-    listServicios(barberia.id, database),
-    listBarberos(barberia.id, database),
-    listBarberosPorServicio(barberia.id, database),
-  ]);
+  const ahora = now();
 
-  const todayLocal = utcToLocal(now(), barberia.timezone).fecha;
+  const [servicios, barberos, barberosPorServicio, avisosVigentes] =
+    await Promise.all([
+      listServicios(barberia.id, database),
+      listBarberos(barberia.id, database),
+      listBarberosPorServicio(barberia.id, database),
+      listAvisosVigentes(barberia.id, database, ahora),
+    ]);
+
+  const todayLocal = utcToLocal(ahora, barberia.timezone).fecha;
   const dates = buildDateStrip(todayLocal, barberia.anticipacionMaxDias);
   const whatsappHref = buildWhatsAppHref(
     barberia.telefonoWhatsapp,
@@ -95,11 +102,21 @@ async function BookingContent({ params }: PageProps) {
   );
 
   return (
-    <PublicShell>
+    <PublicShell colorAcento={barberia.colorAcento}>
       <PublicHeader
         nombre={barberia.nombre}
         direccion={barberia.direccion}
         whatsappHref={whatsappHref}
+        logoUrl={logoPublicUrl(barberia.logoPath)}
+        descripcion={barberia.descripcion}
+        instagram={barberia.instagram}
+      />
+      <PublicNotices
+        avisos={avisosVigentes.map((aviso) => ({
+          id: aviso.id,
+          texto: aviso.texto,
+          tipo: aviso.tipo,
+        }))}
       />
       <BookingFlow
         barberia={{

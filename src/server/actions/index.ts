@@ -5,5 +5,7 @@ export * from "./barberos";
 export * from "./horarios";
 export * from "./ajustes";
 export * from "./agenda";
+export * from "./marca";
+export * from "./avisos";
 export * from "./invitaciones";
 export * from "./types";

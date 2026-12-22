@@ -1,30 +1,29 @@
-import { MapPin, MessageCircle } from "lucide-react";
+import { AtSign, MapPin, MessageCircle } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
+import { iniciales } from "@/lib/iniciales";
+import { normalizarInstagram, temaAcento } from "@/lib/marca";
 import { cn } from "@/lib/utils";
 
-export function iniciales(nombre: string): string {
-  const palabras = nombre
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2);
-
-  if (palabras.length === 0) {
-    return "B";
-  }
-
-  return palabras.map((palabra) => palabra[0]?.toUpperCase() ?? "").join("");
-}
+export { iniciales };
 
 interface PublicShellProps {
   children: ReactNode;
   className?: string;
+  colorAcento?: string | null;
 }
 
-export function PublicShell({ children, className }: PublicShellProps) {
+export function PublicShell({
+  children,
+  className,
+  colorAcento,
+}: PublicShellProps) {
+  const theme = temaAcento(colorAcento);
+
   return (
     <div
+      style={theme ?? undefined}
       className={cn(
         "panel-theme min-h-dvh bg-background text-foreground",
         className
@@ -45,28 +44,58 @@ interface PublicHeaderProps {
   nombre: string;
   direccion?: string | null;
   whatsappHref?: string | null;
+  logoUrl?: string | null;
+  descripcion?: string | null;
+  instagram?: string | null;
 }
 
 export function PublicHeader({
   nombre,
   direccion,
   whatsappHref,
+  logoUrl,
+  descripcion,
+  instagram,
 }: PublicHeaderProps) {
+  const instagramNormalizado = normalizarInstagram(instagram);
+  const instagramHref = instagramNormalizado.ok
+    ? instagramNormalizado.href
+    : null;
+  const instagramUsuario = instagramNormalizado.ok
+    ? instagramNormalizado.usuario
+    : null;
+
   return (
     <header className="flex flex-col gap-3 border-b border-border px-4 pt-6 pb-4">
       <div className="flex items-start gap-3">
-        <div
-          role="img"
-          aria-label={`Logo de ${nombre}`}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-brand/60 bg-brand-muted"
-        >
-          <span className="text-base font-semibold text-brand-bright">
-            {iniciales(nombre)}
-          </span>
-        </div>
+        {logoUrl ? (
+          <Image
+            src={logoUrl}
+            alt={`Logo de ${nombre}`}
+            width={48}
+            height={48}
+            unoptimized
+            className="size-12 shrink-0 rounded-full border border-brand/60 bg-brand-muted object-cover"
+          />
+        ) : (
+          <div
+            role="img"
+            aria-label={`Logo de ${nombre}`}
+            className="flex size-12 shrink-0 items-center justify-center rounded-full border border-brand/60 bg-brand-muted"
+          >
+            <span className="text-base font-semibold text-brand-bright">
+              {iniciales(nombre)}
+            </span>
+          </div>
+        )}
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-base font-semibold text-balance">{nombre}</span>
+          {descripcion ? (
+            <p className="text-[13px] leading-snug text-muted-foreground text-pretty">
+              {descripcion}
+            </p>
+          ) : null}
           {direccion ? (
             <div className="flex items-start gap-1.5 text-muted-foreground">
               <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -74,6 +103,17 @@ export function PublicHeader({
                 {direccion}
               </span>
             </div>
+          ) : null}
+          {instagramHref && instagramUsuario ? (
+            <a
+              href={instagramHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-brand-bright hover:underline"
+            >
+              <AtSign className="size-4 shrink-0" aria-hidden="true" />
+              @{instagramUsuario}
+            </a>
           ) : null}
         </div>
       </div>

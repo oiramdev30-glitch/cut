@@ -103,3 +103,26 @@ export function AjustesSkeleton() {
     </div>
   );
 }
+
+export function MarcaSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <HeaderSkeleton />
+      <Skeleton className="h-40 rounded-xl" />
+      <Skeleton className="h-80 rounded-xl" />
+    </div>
+  );
+}
+
+export function AvisosSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <HeaderSkeleton />
+      <Skeleton className="h-64 rounded-xl" />
+      <div className="space-y-3">
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,6 @@
 export * from "./barberias";
+export * from "./avisos";
+export * from "./barberia_modulos";
 export * from "./usuarios";
 export * from "./membresias";
 export * from "./invitaciones";

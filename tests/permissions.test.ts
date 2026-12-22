@@ -27,6 +27,8 @@ const ACCIONES_DUENO: PermisoAccion[] = [
   "barberos.invitar",
   "barberos.desligar",
   "ajustes.editar",
+  "marca.editar",
+  "avisos.gestionar",
 ];
 
 describe("permisos del panel", () => {
@@ -116,6 +118,8 @@ describe("permisos del panel", () => {
       "barberos.invitar",
       "barberos.desligar",
       "ajustes.editar",
+      "marca.editar",
+      "avisos.gestionar",
     ] as const) {
       expect(
         puede(CONTEXTO_BARBERO_A, accion, { barberiaId: BARBERIA_A })

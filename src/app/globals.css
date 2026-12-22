@@ -21,6 +21,10 @@
   --border: #e5e5e5;
   --input: #e5e5e5;
   --ring: #a3a3a3;
+  /* Acento por defecto (azul). La página pública lo sobrescribe en su raíz. */
+  --brand: #2563eb;
+  --brand-bright: #60a5fa;
+  --brand-muted: #172554;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -48,9 +52,9 @@
 }
 
 @theme inline {
-  --color-brand: #2563eb;
-  --color-brand-bright: #60a5fa;
-  --color-brand-muted: #172554;
+  --color-brand: var(--brand);
+  --color-brand-bright: var(--brand-bright);
+  --color-brand-muted: var(--brand-muted);
   --color-barber-red: #e11d48;
   --color-barber-red-muted: #2d1219;
   --color-status-confirmed: #34d399;

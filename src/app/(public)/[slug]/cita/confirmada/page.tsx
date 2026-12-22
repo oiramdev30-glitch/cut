@@ -16,6 +16,7 @@ import { Skeleton } from "@/app/_components/skeleton";
 import { formatLocalDateTime } from "@/lib/booking-dates";
 import { BOOKING_TOKEN_COOKIE } from "@/lib/booking-types";
 import { formatMxn } from "@/lib/format";
+import { logoPublicUrl } from "@/lib/logo-url";
 import { buildWhatsAppHref } from "@/lib/whatsapp";
 import { getDatabase } from "@/server/db";
 import {
@@ -61,11 +62,19 @@ function MissingBooking({
   nombre,
   telefono,
   direccion,
+  logoUrl,
+  colorAcento,
+  descripcion,
+  instagram,
 }: {
   slug: string;
   nombre: string;
   telefono: string | null;
   direccion: string | null;
+  logoUrl: string | null;
+  colorAcento: string | null;
+  descripcion: string | null;
+  instagram: string | null;
 }) {
   const whatsapp = buildWhatsAppHref(
     telefono,
@@ -73,11 +82,14 @@ function MissingBooking({
   );
 
   return (
-    <PublicShell>
+    <PublicShell colorAcento={colorAcento}>
       <PublicHeader
         nombre={nombre}
         direccion={direccion}
         whatsappHref={whatsapp}
+        logoUrl={logoUrl}
+        descripcion={descripcion}
+        instagram={instagram}
       />
       <main className="flex flex-1 flex-col gap-4 px-4 py-6">
         <h1 className="text-xl font-semibold">No encontramos tu reserva</h1>
@@ -135,6 +147,13 @@ async function ConfirmationContent({ params }: PageProps) {
   const cookieStore = await cookies();
   const token = cookieStore.get(BOOKING_TOKEN_COOKIE)?.value;
 
+  const marca = {
+    logoUrl: logoPublicUrl(barberia.logoPath),
+    colorAcento: barberia.colorAcento,
+    descripcion: barberia.descripcion,
+    instagram: barberia.instagram,
+  };
+
   if (!token) {
     return (
       <MissingBooking
@@ -142,6 +161,7 @@ async function ConfirmationContent({ params }: PageProps) {
         nombre={barberia.nombre}
         telefono={barberia.telefonoWhatsapp}
         direccion={barberia.direccion}
+        {...marca}
       />
     );
   }
@@ -159,6 +179,7 @@ async function ConfirmationContent({ params }: PageProps) {
         nombre={barberia.nombre}
         telefono={barberia.telefonoWhatsapp}
         direccion={barberia.direccion}
+        {...marca}
       />
     );
   }
@@ -171,11 +192,14 @@ async function ConfirmationContent({ params }: PageProps) {
   const rutaCancelar = `/cancelar/${token}`;
 
   return (
-    <PublicShell>
+    <PublicShell colorAcento={barberia.colorAcento}>
       <PublicHeader
-        nombre={cita.barberiaNombre}
-        direccion={cita.direccion}
+        nombre={barberia.nombre}
+        direccion={barberia.direccion}
         whatsappHref={whatsappBarberia}
+        logoUrl={marca.logoUrl}
+        descripcion={marca.descripcion}
+        instagram={marca.instagram}
       />
 
       <main className="flex flex-1 flex-col gap-6 px-4 py-6">

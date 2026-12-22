@@ -3,6 +3,8 @@ import {
   Clock,
   Ellipsis,
   House,
+  Megaphone,
+  Palette,
   Scissors,
   Settings,
   User,
@@ -35,6 +37,8 @@ const PANEL_ICONS: Record<PanelNavKey, LucideIcon> = {
   barberos: Users,
   horarios: Clock,
   perfil: User,
+  marca: Palette,
+  avisos: Megaphone,
   ajustes: Settings,
 };
 

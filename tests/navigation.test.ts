@@ -20,6 +20,8 @@ describe("navegación del panel", () => {
       "barberos",
       "horarios",
       "perfil",
+      "marca",
+      "avisos",
       "ajustes",
     ]);
   });
@@ -47,6 +49,8 @@ describe("navegación del panel", () => {
     expect(more.map((item) => item.key)).toEqual([
       "barberos",
       "perfil",
+      "marca",
+      "avisos",
       "ajustes",
     ]);
   });

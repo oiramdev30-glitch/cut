@@ -5,6 +5,8 @@ export type PanelNavKey =
   | "barberos"
   | "horarios"
   | "perfil"
+  | "marca"
+  | "avisos"
   | "ajustes";
 
 export type AdminNavKey = "barberias" | "auditoria";
@@ -27,12 +29,16 @@ const PANEL_NAV: NavItem<PanelNavKey>[] = [
   { key: "barberos", label: "Barberos", href: "/panel/barberos" },
   { key: "horarios", label: "Horarios", href: "/panel/horarios" },
   { key: "perfil", label: "Perfil", href: "/panel/perfil" },
+  { key: "marca", label: "Marca", href: "/panel/marca" },
+  { key: "avisos", label: "Avisos", href: "/panel/avisos" },
   { key: "ajustes", label: "Ajustes", href: "/panel/ajustes" },
 ];
 
 const PANEL_NAV_SOLO_DUENO: ReadonlySet<PanelNavKey> = new Set([
   "servicios",
   "barberos",
+  "marca",
+  "avisos",
   "ajustes",
 ]);
 

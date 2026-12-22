@@ -14,6 +14,7 @@ import { formatLocalDateTime } from "@/lib/booking-dates";
 import { GENERIC_CANCEL_MESSAGE } from "@/lib/booking-errors";
 import { citaEstadoLabel } from "@/lib/cita-status";
 import { formatMxn } from "@/lib/format";
+import { logoPublicUrl } from "@/lib/logo-url";
 import { buildWhatsAppHref } from "@/lib/whatsapp";
 import { getDatabase } from "@/server/db";
 import { getCitaByTokenHashGlobal } from "@/server/queries";
@@ -106,11 +107,14 @@ async function CancelContent({ params }: PageProps) {
   );
 
   return (
-    <PublicShell>
+    <PublicShell colorAcento={cita.colorAcento}>
       <PublicHeader
         nombre={cita.barberiaNombre}
         direccion={cita.direccion}
         whatsappHref={whatsapp}
+        logoUrl={logoPublicUrl(cita.logoPath)}
+        descripcion={cita.descripcion}
+        instagram={cita.instagram}
       />
 
       <main className="flex flex-1 flex-col gap-6 px-4 py-6">
