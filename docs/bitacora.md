@@ -23,6 +23,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Perfil del barbero en `/panel/perfil` para editar su nombre.
 - Panel y `/admin` con cascarón persistente: `PanelGuard`/`AdminGuard` viven en el layout bajo `<Suspense>` con `await connection()`, resuelven la sesión una sola vez por petición con `cache()` de React y montan `PanelShell`/`AdminShell` alrededor del contenido. Las páginas solo renderizan su contenido y los `loading.tsx` muestran esqueletos con la forma de cada módulo; el cascarón no se repinta al navegar. Ninguna ruta lee `Date.now()`/`new Date()` fuera de un hijo async.
 - Interfaz guiada por `docs/guia-visual.md`: navegación con estado activo optimista y barra fina de progreso, entrada escalonada, contadores, barras y diálogos animados con CSS (`motion` solo en `AnimatedNumber`), esqueletos con shimmer y estados vacíos con icono, mensaje y acción. Todo respeta `prefers-reduced-motion`.
+- Navegación móvil del panel con drawer lateral agrupado (`PanelMobileDrawer` + `PanelNavSections`): botón ☰ en la cabecera, secciones Operación, Tu negocio y Cuenta definidas una sola vez en `panelNavGroups` (`src/lib/navigation.ts`) y compartidas con el sidebar de escritorio; visibilidad por rol con `esDueno(context)` de `permissions.ts`; enlace público con copiar; barra inferior con Inicio, Agenda, Servicios y Horarios para el dueño; el drawer respeta `UnsavedChangesProvider` y solo se cierra tras confirmar la salida.
 - Motor puro de disponibilidad con pasos, buffer, antelación mínima, anticipación máxima, bloqueos y citas existentes.
 - Creación de citas centralizada en `src/server/bookings/core.ts`, compartida por la reserva pública, la cita manual y el cálculo de `fin` de la reprogramación.
 - Buffer de descanso y paso de agenda configurables por barbero (`barberos.buffer_min` y `barberos.paso_agenda_min`); si son nulos se usan los de la barbería.
@@ -1046,3 +1047,37 @@ ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `9dc57b5` (código, guía y decisiones) y el commit de esta bitácora.
 
 **Pendientes o deuda:** aplicar el mismo patrón a Servicios, Ajustes y Perfil cuando el usuario lo indique, sin reescribir la barra. Validar visualmente la barra fija y el diálogo de salida en móvil real.
+
+---
+
+## Navegación móvil: drawer lateral agrupado
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Reemplazar la hoja "Más opciones" del panel en móvil por un botón ☰ que abra un drawer lateral agrupado, dejar la barra inferior con Inicio, Agenda, Servicios y Horarios (según el rol), compartir los mismos grupos con el sidebar de escritorio desde una sola definición en `src/lib/navigation.ts`, respetar la confirmación de cambios sin guardar y animar la apertura/cierre sin tocar lógica, permisos ni acciones.
+
+**Qué se hizo y cómo:**
+
+- `src/lib/navigation.ts`: `panelNavGroups(esDueno)` define una sola vez los grupos Operación (Agenda, Servicios, Barberos, Horarios), Tu negocio (Marca, Avisos, Ajustes) y Cuenta (Perfil), filtrando por rol y omitiendo grupos vacíos; `panelInicioItem(esDueno)` expone Inicio por separado. La barra móvil conserva `panelMobileNav` (dueño: Inicio, Agenda, Servicios, Horarios; barbero: Inicio, Agenda, Horarios).
+- `src/app/panel/_components/panel-nav-sections.tsx`: renderiza los grupos con iconos Lucide, `min-h-11` (44 px), resaltado del ítem activo mediante `NavLink` y "Salir" dentro de Cuenta. Lo reutilizan el sidebar de escritorio y el drawer móvil.
+- `src/app/panel/_components/panel-nav-icons.ts`: mapa único de iconos Lucide para ítems y grupos.
+- `src/app/panel/_components/panel-mobile-drawer.tsx`: botón ☰ (`aria-label`) en la cabecera móvil y drawer construido con el primitivo `Dialog` de `radix-ui` (sin dependencias ni `sheet` nuevos). Aporta overlay atenuado, `role="dialog"`, `aria-modal`, `aria-label`, cierre al tocar fuera, con la X o con Escape, foco atrapado y devuelto, y bloqueo del scroll del fondo vía Radix. El encabezado muestra logo (`logoPublicUrl`) o iniciales, nombre de la barbería y correo; el pie muestra el enlace público con `CopyLinkButton`. Los enlaces usan `NavLink`, que consulta `useUnsavedChanges`: con cambios pendientes abre el diálogo y solo ejecuta `onNavigate` (cierre del drawer) si se confirma; si se cancela, el drawer sigue abierto.
+- `src/app/panel/_components/panel-shell.tsx`: se retiró `MobileMore` del panel; el sidebar de escritorio usa `panelInicioItem` + `PanelNavSections` con los mismos grupos. La barra inferior queda sin "Más" y conserva estado activo y la barra de progreso de `NavigationFeedback`.
+- `src/app/panel/_lib/panel-guard.tsx`: pasa `barberiaLogoUrl={logoPublicUrl(barberia.logoPath)}` al cascarón.
+- `src/app/globals.css`: animaciones CSS `drawer-in`/`drawer-out` (220/180 ms) y overlay `overlay-in`/`overlay-out` (180/160 ms) con easing `cubic-bezier(0.22, 1, 0.36, 1)`; `prefers-reduced-motion` las desactiva. Se conservaron Suspense y `await connection()` sin cambios.
+- `tests/navigation.test.ts`: 5 pruebas nuevas de grupos e ítems por rol, Inicio para ambos, cobertura sin duplicados entre Inicio/grupos/ítems y ausencia de claves, rutas o ítems repetidos en la barra móvil.
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Navegación móvil con drawer lateral agrupado". Una sola fuente de navegación en `navigation.ts`; visibilidad decidida en servidor con `esDueno(context)` de `permissions.ts` sin comparaciones de rol en la UI; drawer con Radix Dialog reutilizando tokens y componentes existentes.
+
+**Pruebas:** 34 archivos y **410 pruebas passing** (405 previas + 5 nuevas).
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` sin salida ni errores.
+- `pnpm lint`: `$ eslint` sin salida ni errores.
+- `pnpm test --run`: 34 archivos, **410 pruebas passing** en 82.66 s, con PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: `✓ Compiled successfully in 1246ms`; 23/23 páginas generadas; todas las rutas del panel quedan como Partial Prerender (`◐`) y no aparece "Blocking Route".
+
+**Commit(s):** `101e31a` (código, pruebas, guía y decisiones) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar el drawer y las animaciones en móviles reales (Safari iOS/Android) y revisar si el panel de administración debe recibir el mismo patrón de drawer lateral.
