@@ -677,3 +677,48 @@
 - `db:generate` sigue usando Drizzle Kit y `.env.local` porque solo genera SQL y no conecta a la base. `db:studio` no se tocó.
 - Supabase se actualiza pegando el SQL generado en el SQL Editor. Supabase está en la migración `0007`; para una migración nueva se corre `pnpm db:generate`, se revisa el archivo y se pega manualmente, sin ejecutar `pnpm db:migrate` contra el proyecto real.
 - La validación de `DATABASE_URL` ahora revisa corchetes solo en las credenciales (`userInfo`), no en toda la cadena, para permitir hosts IPv6 locales como `[::1]` sin dejar de detectar `[YOUR-PASSWORD]`.
+
+## Guardado unificado con borrador y barra fija en `/panel/marca`
+
+- El formulario completo de Marca funciona como un solo borrador: logo pendiente
+  (archivo nuevo o eliminación), color, descripción e Instagram. No hay
+  guardados ni subidas por sección; las acciones existentes
+  (`subirLogoAction`, `quitarLogoAction`, `actualizarMarcaAction`) se conservan
+  sin cambios y solo se invocan desde `Guardar cambios`.
+- La comparación vive en `src/lib/borrador.ts` y `src/lib/marca-borrador.ts`:
+  los textos colapsan espacios (`trim` + espacios internos) y el hex se compara
+  sin distinguir mayúsculas. Volver al valor guardado elimina los cambios. Un
+  archivo de logo pendiente o marcar `Quitar logo` sobre un logo existente
+  cuenta como cambio; `Quitar logo` sin logo guardado no.
+- Orden de guardado: primero se prevalidan color, descripción e Instagram con
+  las mismas funciones puras del servidor (sin subir el logo si los campos ya
+  son inválidos). Después se ejecuta el paso de logo (subir el último archivo
+  seleccionado o quitar el actual) y solo si tiene éxito se guardan los campos.
+  Si el logo falla, no se llama a `actualizarMarca` y el error se muestra en el
+  campo del logo conservando el borrador completo. La validación definitiva
+  sigue siendo la del servidor (firma real de bytes, 2 MB, nombre generado,
+  borrado del logo anterior, permisos y aislamiento por tenant).
+- Si el logo se guarda pero fallan los campos, se informa el fallo sin perder
+  las ediciones: el estado guardado actualiza solo el logo aplicado y el
+  borrador conserva color/descripción/Instagram para reintentar. Al reintentar
+  solo se guardan los campos, porque el logo ya quedó aplicado; si el fallo fue
+  en el logo, se conserva el archivo pendiente y se reintenta la subida. No se
+  hace rollback del logo porque Storage y la base no comparten transacción; la
+  estrategia prioriza no escribir campos si el logo falla y no perder el
+  borrador ante fallos parciales.
+- La barra fija y el diálogo de salida se modelan con funciones puras
+  (`estadoBarraGuardado`, `requiereConfirmacionSalida`,
+  `estadoConfirmacionSalida`, `resultadoDecisionSalida`) para poder probarlas.
+  El proveedor `UnsavedChangesProvider` (en `PanelShell`) registra el borrador
+  activo; `NavLink` consulta `useUnsavedChanges` para barra lateral, barra
+  inferior y `Más`, y el proveedor intercepta `popstate` con una entrada
+  centinela del historial y `beforeunload` para cierre/recarga de pestaña. El
+  diálogo es un `Dialog` en pantalla, nunca `alert`/`confirm`; `Regresar` sin
+  cambios navega directo y con cambios usa el mismo diálogo.
+- La vista previa del logo usa `URL.createObjectURL` local y se libera al
+  cambiar el archivo, quitarlo o desmontar el componente; seleccionar varios
+  archivos reemplaza el anterior y solo el último llega a guardarse.
+- El patrón es genérico (`FormularioConBarra`, `useBorrador`, `BarraGuardado`)
+  pero solo se cableó en `/panel/marca`; Servicios, Ajustes y Perfil quedan
+  para después sin reescribir la barra. No se tocaron Supabase, despliegue,
+  permisos ni reglas de negocio.

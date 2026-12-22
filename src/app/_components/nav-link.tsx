@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
 
 import { esRutaActiva } from "@/lib/navigation";
@@ -11,6 +11,7 @@ import {
   LinkStatusWatcher,
   useNavigationFeedback,
 } from "./navigation-feedback";
+import { useUnsavedChanges } from "./unsaved-changes";
 
 interface NavLinkProps {
   href: string;
@@ -30,7 +31,9 @@ export function NavLink({
   onNavigate,
 }: NavLinkProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { pendingHref, setPendingHref } = useNavigationFeedback();
+  const { hayCambios, solicitarNavegacion } = useUnsavedChanges();
   const activa = esRutaActiva(pathname, href) || pendingHref === href;
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -42,6 +45,16 @@ export function NavLink({
       event.shiftKey ||
       event.altKey
     ) {
+      return;
+    }
+
+    if (hayCambios) {
+      event.preventDefault();
+      solicitarNavegacion(() => {
+        setPendingHref(href);
+        onNavigate?.();
+        router.push(href);
+      });
       return;
     }
 

@@ -106,10 +106,12 @@ export function AjustesSkeleton() {
 
 export function MarcaSkeleton() {
   return (
-    <div className="space-y-4" aria-hidden="true">
+    <div className="space-y-6" aria-hidden="true">
       <HeaderSkeleton />
-      <Skeleton className="h-40 rounded-xl" />
-      <Skeleton className="h-80 rounded-xl" />
+      <Skeleton className="h-56 rounded-xl" />
+      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-56 rounded-xl" />
+      <Skeleton className="h-44 rounded-xl" />
     </div>
   );
 }

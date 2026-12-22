@@ -73,6 +73,46 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
 - Los esqueletos públicos conservan la forma de la tarjeta, el resumen y la
   rejilla de horarios; no uses un bloque genérico.
 
+## Formularios con borrador y barra fija
+
+- Para pantallas que editan datos existentes (Marca, y más adelante Servicios,
+  Ajustes y Perfil) usa `FormularioConBarra` de
+  `src/app/panel/_components/formulario-con-barra.tsx`. Recibe:
+  - `valorInicial`: copia inicial del borrador.
+  - `sonIguales(borrador, guardado)`: comparación pura por valor; devuelve
+    `true` si no hay cambios.
+  - `guardar(borrador, guardado)`: orquesta el guardado y devuelve
+    `{ ok: true, valor }` o `{ ok: false, error, campo?, codigo? }`. Puede
+    devolver `guardado`/`borrador` parciales si una parte ya se persistió.
+  - `destinoRegreso`: ruta a la que navega `Regresar` (`/panel` en Marca).
+  - `children`: render prop que recibe `borrador`, `setBorrador`, `hayCambios`,
+    `guardando`, `error`, `campoError`, `codigoError`, `exito`,
+    `guardarCambios`, `regresar` y `descartar`.
+- El hook `useBorrador` y `BarraGuardado` se exportan por separado por si una
+  pantalla necesita controlar el layout. La barra es fija: en móvil queda
+  arriba de la navegación inferior y respeta `env(safe-area-inset-bottom)`; en
+  escritorio queda al fondo a la derecha de la barra lateral. Sin cambios solo
+  muestra `Regresar` a la izquierda; con cambios agrega `Guardar cambios` a la
+  derecha con la animación `barra-accion` (desactivada con
+  `prefers-reduced-motion`). Mientras guarda muestra `Guardando...` y
+  deshabilita el botón. Deja espacio inferior en el contenido (`pb-24`).
+- Provisiona `UnsavedChangesProvider` en `PanelShell` (ya incluido). `NavLink`
+  consulta `useUnsavedChanges`: con cambios pendientes abre el diálogo en
+  pantalla `¿Seguro que quieres regresar? Se perderán los cambios no
+  guardados` con `Seguir editando` y `Descartar cambios`; el proveedor también
+  intercepta el botón/gesto de regresar del navegador y `beforeunload`.
+  Cualquier formulario que use `useBorrador` queda cubierto en barra lateral,
+  barra inferior y `Más`; no uses `alert`/`confirm`.
+- Las tarjetas van separadas y con aire: título de sección, descripción,
+  contenido y `space-y-6` entre tarjetas; controles táctiles de al menos 44 px
+  (`min-h-11`) y vista previa del logo cómoda (`size-28 sm:size-32`).
+- Para agregar una pantalla nueva no reescribas la barra: define su borrador,
+  su comparador puro y su función de guardado en `src/lib/`, y envuelve la
+  interfaz con `FormularioConBarra`.
+- La selección de archivos genera solo una vista previa local con
+  `URL.createObjectURL` (revocada al cambiar o desmontar); la subida ocurre al
+  guardar. No agregues botones de guardado por sección.
+
 ## Movimiento
 
 - Duración 150–300 ms para microinteracciones; hasta 700 ms para contadores.

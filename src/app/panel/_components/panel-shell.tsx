@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { MobileMore } from "@/app/_components/mobile-more";
 import { NavLink } from "@/app/_components/nav-link";
 import { NavigationFeedback } from "@/app/_components/navigation-feedback";
+import { UnsavedChangesProvider } from "@/app/_components/unsaved-changes";
 import { UserMenu } from "@/app/_components/user-menu";
 
 import { cerrarSesionAction } from "../actions";
@@ -77,8 +78,9 @@ export function PanelShell({
   const { primary, more } = panelMobileNav(esDueno);
 
   return (
-    <NavigationFeedback>
-      <div className="panel-theme min-h-dvh w-full overflow-x-hidden bg-background text-foreground md:flex">
+    <UnsavedChangesProvider>
+      <NavigationFeedback>
+        <div className="panel-theme min-h-dvh w-full overflow-x-hidden bg-background text-foreground md:flex">
       <aside className="hidden border-r border-border md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-4 md:overflow-y-auto md:px-4 md:py-6">
         <div className="flex items-center gap-3 px-2">
           <Emblema />
@@ -199,7 +201,8 @@ export function PanelShell({
           </li>
         </ul>
       </nav>
-      </div>
-    </NavigationFeedback>
+        </div>
+      </NavigationFeedback>
+    </UnsavedChangesProvider>
   );
 }
