@@ -22,6 +22,14 @@ export interface MobileNav<Key extends string = string> {
   more: NavItem<Key>[];
 }
 
+export type PanelNavGroupKey = "operacion" | "tu_negocio" | "cuenta";
+
+export interface NavGroup<Key extends string = string> {
+  key: PanelNavGroupKey;
+  label: string;
+  items: NavItem<Key>[];
+}
+
 const PANEL_NAV: NavItem<PanelNavKey>[] = [
   { key: "inicio", label: "Inicio", href: "/panel" },
   { key: "agenda", label: "Agenda", href: "/panel/agenda" },
@@ -55,6 +63,28 @@ const PANEL_MOBILE_BARBERO: readonly PanelNavKey[] = [
   "horarios",
 ];
 
+const PANEL_GROUP_DEFS: readonly {
+  key: PanelNavGroupKey;
+  label: string;
+  keys: readonly PanelNavKey[];
+}[] = [
+  {
+    key: "operacion",
+    label: "Operación",
+    keys: ["agenda", "servicios", "barberos", "horarios"],
+  },
+  {
+    key: "tu_negocio",
+    label: "Tu negocio",
+    keys: ["marca", "avisos", "ajustes"],
+  },
+  {
+    key: "cuenta",
+    label: "Cuenta",
+    keys: ["perfil"],
+  },
+];
+
 const ADMIN_NAV: NavItem<AdminNavKey>[] = [
   { key: "barberias", label: "Barberías", href: "/admin" },
   { key: "auditoria", label: "Auditoría", href: "/admin/auditoria" },
@@ -84,6 +114,29 @@ export function panelMobileNav(esDueno: boolean): MobileNav<PanelNavKey> {
     primary: items.filter((item) => primaryKeys.includes(item.key)),
     more: items.filter((item) => !primaryKeys.includes(item.key)),
   };
+}
+
+/**
+ * Grupos del menú lateral (drawer móvil y sidebar de escritorio). Es la única
+ * definición de secciones agrupadas; los ítems de gestión se filtran por rol
+ * y los grupos vacíos se omiten.
+ */
+export function panelNavGroups(esDueno: boolean): NavGroup<PanelNavKey>[] {
+  const items = panelNavItems(esDueno);
+
+  return PANEL_GROUP_DEFS.map((def) => ({
+    key: def.key,
+    label: def.label,
+    items: def.keys.flatMap((key) => {
+      const item = items.find((candidate) => candidate.key === key);
+      return item ? [item] : [];
+    }),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** Enlace de Inicio, que vive fuera de los grupos como acceso principal. */
+export function panelInicioItem(esDueno: boolean): NavItem<PanelNavKey> | null {
+  return panelNavItems(esDueno).find((item) => item.key === "inicio") ?? null;
 }
 
 export function adminNavItems(): NavItem<AdminNavKey>[] {

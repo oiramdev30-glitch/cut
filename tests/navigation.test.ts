@@ -5,7 +5,9 @@ import {
   adminNavItems,
   esRutaActiva,
   hrefAgenda,
+  panelInicioItem,
   panelMobileNav,
+  panelNavGroups,
   panelNavItems,
 } from "@/lib/navigation";
 
@@ -64,6 +66,97 @@ describe("navegación del panel", () => {
       "horarios",
     ]);
     expect(more.map((item) => item.key)).toEqual(["perfil"]);
+  });
+});
+
+describe("grupos del menú lateral", () => {
+  it("muestra los tres grupos completos al dueño", () => {
+    const groups = panelNavGroups(true);
+
+    expect(
+      groups.map((group) => ({
+        key: group.key,
+        label: group.label,
+        items: group.items.map((item) => item.key),
+      }))
+    ).toEqual([
+      {
+        key: "operacion",
+        label: "Operación",
+        items: ["agenda", "servicios", "barberos", "horarios"],
+      },
+      {
+        key: "tu_negocio",
+        label: "Tu negocio",
+        items: ["marca", "avisos", "ajustes"],
+      },
+      {
+        key: "cuenta",
+        label: "Cuenta",
+        items: ["perfil"],
+      },
+    ]);
+  });
+
+  it("deja al barbero solo sus secciones y omite grupos vacíos", () => {
+    const groups = panelNavGroups(false);
+
+    expect(
+      groups.map((group) => ({
+        key: group.key,
+        label: group.label,
+        items: group.items.map((item) => item.key),
+      }))
+    ).toEqual([
+      {
+        key: "operacion",
+        label: "Operación",
+        items: ["agenda", "horarios"],
+      },
+      {
+        key: "cuenta",
+        label: "Cuenta",
+        items: ["perfil"],
+      },
+    ]);
+  });
+
+  it("expone Inicio para ambos roles", () => {
+    expect(panelInicioItem(true)?.href).toBe("/panel");
+    expect(panelInicioItem(false)?.href).toBe("/panel");
+  });
+
+  it("no duplica ítems entre Inicio y los grupos", () => {
+    for (const esDueno of [true, false]) {
+      const inicio = panelInicioItem(esDueno);
+      const items = [
+        ...(inicio ? [inicio] : []),
+        ...panelNavGroups(esDueno).flatMap((group) => group.items),
+      ];
+      const keys = items.map((item) => item.key);
+      const hrefs = items.map((item) => item.href);
+
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(new Set(hrefs).size).toBe(hrefs.length);
+      expect(keys.sort()).toEqual(
+        panelNavItems(esDueno)
+          .map((item) => item.key)
+          .sort()
+      );
+    }
+  });
+
+  it("no duplica ítems en la navegación ni en la barra móvil", () => {
+    for (const esDueno of [true, false]) {
+      const navKeys = panelNavItems(esDueno).map((item) => item.key);
+      const navHrefs = panelNavItems(esDueno).map((item) => item.href);
+      const { primary, more } = panelMobileNav(esDueno);
+      const mobileKeys = [...primary, ...more].map((item) => item.key);
+
+      expect(new Set(navKeys).size).toBe(navKeys.length);
+      expect(new Set(navHrefs).size).toBe(navHrefs.length);
+      expect(new Set(mobileKeys).size).toBe(mobileKeys.length);
+    }
   });
 });
 

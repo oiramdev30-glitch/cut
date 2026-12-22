@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { logoPublicUrl } from "@/lib/logo-url";
 import { esDueno } from "@/server/permissions";
 
 import { PanelShell } from "../_components/panel-shell";
@@ -21,6 +22,7 @@ export async function PanelGuard({ children }: { children: ReactNode }) {
       slug={barberia.slug}
       esDueno={esDueno(context)}
       barberiaNombre={barberia.nombre}
+      barberiaLogoUrl={logoPublicUrl(barberia.logoPath)}
       usuarioEmail={usuario.email}
     >
       {children}

@@ -55,6 +55,21 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
   `src/app/admin/_components/skeletons.tsx`: esqueletos por módulo.
 - `src/app/panel/_components/panel-shell.tsx` y
   `src/app/admin/_components/admin-shell.tsx`: cascarón persistente.
+- `src/app/panel/_components/panel-mobile-drawer.tsx`,
+  `panel-nav-sections.tsx` y `panel-nav-icons.ts`: botón ☰ y drawer lateral móvil
+  con `role="dialog"`, secciones agrupadas, enlace público con copiar y cierre
+  con overlay, X, Escape y foco devuelto. El sidebar de escritorio reutiliza
+  `PanelNavSections` con los mismos grupos de `panelNavGroups` en
+  `src/lib/navigation.ts`; no dupliques listas de enlaces en pantallas ni
+  componentes. El servidor decide la visibilidad con `esDueno(context)` de
+  `src/server/permissions.ts` y pasa un booleano; la UI no compara roles.
+  En móvil la barra inferior muestra Inicio, Agenda, Servicios y Horarios para
+  el dueño (Inicio, Agenda y Horarios para el barbero) con el mismo estado
+  activo y `NavigationFeedback`; el resto vive en el drawer. Los objetivos
+  táctiles miden al menos 44 px y las animaciones de apertura/cierre duran
+  180–220 ms y se desactivan con `prefers-reduced-motion`. Los enlaces del
+  drawer usan `NavLink`, por lo que respetan `UnsavedChangesProvider` y solo
+  cierran el drawer después de confirmar la salida.
 
 ## Pantallas públicas
 

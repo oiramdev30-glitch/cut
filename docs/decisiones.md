@@ -722,3 +722,35 @@
   pero solo se cableó en `/panel/marca`; Servicios, Ajustes y Perfil quedan
   para después sin reescribir la barra. No se tocaron Supabase, despliegue,
   permisos ni reglas de negocio.
+
+## Navegación móvil con drawer lateral agrupado
+
+- La navegación del panel sigue teniendo una sola definición en
+  `src/lib/navigation.ts`: `panelNavGroups(esDueno)` agrupa los ítems en
+  Operación (Agenda, Servicios, Barberos, Horarios), Tu negocio (Marca, Avisos,
+  Ajustes) y Cuenta (Perfil). El drawer añade Salir en Cuenta y `PanelShell`
+  añade Inicio como acceso principal, por lo que sidebar de escritorio y drawer
+  móvil comparten `PanelNavSections` y no existen listas duplicadas.
+- La visibilidad por rol se resuelve en el servidor con `esDueno(context)` de
+  `src/server/permissions.ts`; el cascarón recibe un booleano y la UI no hace
+  comparaciones de rol nuevas. El barbero solo ve Agenda, Horarios y Perfil,
+  más Inicio; las secciones de gestión (Servicios, Barberos, Marca, Avisos y
+  Ajustes) quedan solo para el dueño.
+- En móvil (<768 px) se retiró la hoja "Más": la cabecera muestra un botón ☰
+  que abre `PanelMobileDrawer`, construido con el primitivo `Dialog` de
+  `radix-ui` (no se agregó dependencia ni `sheet` nuevo). Radix aporta
+  `role="dialog"`, foco atrapado y devuelto, Escape, clic en overlay, bloqueo
+  del scroll del fondo y cierre con la X. La barra inferior conserva cuatro
+  accesos para el dueño (Inicio, Agenda, Servicios, Horarios) y tres para el
+  barbero (Inicio, Agenda, Horarios), con `NavLink` y la barra de progreso de
+  `NavigationFeedback`.
+- El drawer usa `NavLink`, por lo que con cambios pendientes muestra el
+  diálogo de `UnsavedChangesProvider` antes de navegar. `onNavigate` (que cierra
+  el drawer) se ejecuta dentro de la acción confirmada: si se cancela, el
+  drawer permanece abierto y no se pierde el borrador.
+- La animación es CSS puro: overlay con `overlay-in`/`overlay-out` (180/160 ms)
+  y panel con `drawer-in`/`drawer-out` (220/180 ms) usando el easing
+  `cubic-bezier(0.22, 1, 0.36, 1)`; `prefers-reduced-motion` las desactiva.
+- Pruebas puras en `tests/navigation.test.ts` cubren grupos e ítems por rol,
+  Inicio, barra móvil y ausencia de ítems/claves/hrefs duplicados. No se
+  cambiaron Server Actions, permisos, validaciones ni lógica de negocio.
