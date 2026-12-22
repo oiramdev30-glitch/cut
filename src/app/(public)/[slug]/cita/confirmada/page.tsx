@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CopyPathButton } from "@/app/_components/copy-path-button";
+import { TarjetaLealtad } from "@/app/_components/tarjeta-lealtad";
 import {
   PublicHeader,
   PublicHeaderSkeleton,
@@ -14,7 +15,10 @@ import {
 } from "@/app/_components/public-shell";
 import { Skeleton } from "@/app/_components/skeleton";
 import { formatLocalDateTime } from "@/lib/booking-dates";
-import { BOOKING_TOKEN_COOKIE } from "@/lib/booking-types";
+import {
+  BOOKING_TOKEN_COOKIE,
+  TARJETA_TOKEN_COOKIE,
+} from "@/lib/booking-types";
 import { formatMxn } from "@/lib/format";
 import { logoPublicUrl } from "@/lib/logo-url";
 import { buildWhatsAppHref } from "@/lib/whatsapp";
@@ -23,6 +27,10 @@ import {
   getBarberiaBySlug,
   getCitaByTokenHash,
 } from "@/server/queries";
+import {
+  getProgresoLealtad,
+  tarjetaAccesoCoincide,
+} from "@/server/queries/lealtad";
 import { hashToken } from "@/server/tokens";
 
 interface PageProps {
@@ -52,6 +60,7 @@ function ConfirmationSkeleton() {
         <Skeleton className="mx-auto h-7 w-48" />
         <Skeleton className="h-64 w-full rounded-lg" />
         <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-44 w-full rounded-lg" />
       </div>
     </PublicShell>
   );
@@ -184,6 +193,27 @@ async function ConfirmationContent({ params }: PageProps) {
     );
   }
 
+  // La tarjeta es accesoria a la confirmación: si el módulo no está
+  // disponible, la confirmación se muestra sin ella.
+  const progresoLealtad = cita.clienteId
+    ? await getProgresoLealtad(barberia.id, cita.clienteId, database).catch(
+        () => null,
+      )
+    : null;
+  const tokenTarjeta = cookieStore.get(TARJETA_TOKEN_COOKIE)?.value;
+  const enlaceTarjeta =
+    progresoLealtad &&
+    tokenTarjeta &&
+    cita.clienteId &&
+    (await tarjetaAccesoCoincide(
+      barberia.id,
+      cita.clienteId,
+      hashToken(tokenTarjeta),
+      database,
+    ).catch(() => false))
+      ? `/tarjeta/${tokenTarjeta}`
+      : null;
+
   const local = formatLocalDateTime(cita.inicio, cita.timezone);
   const whatsapp = buildWhatsAppHref(
     cita.telefonoWhatsapp,
@@ -294,6 +324,36 @@ async function ConfirmationContent({ params }: PageProps) {
             </div>
           </article>
         </section>
+
+        {progresoLealtad ? (
+          <section aria-label="Tu tarjeta de lealtad" className="space-y-3">
+            <TarjetaLealtad
+              barberiaNombre={cita.barberiaNombre}
+              logoUrl={marca.logoUrl}
+              clienteNombre={cita.clienteNombre}
+              metaCortes={progresoLealtad.metaCortes}
+              sellosSinCanjear={progresoLealtad.sellosSinCanjear}
+              premioTexto={progresoLealtad.premioTexto}
+              colorTarjeta={progresoLealtad.colorTarjeta}
+              iconoSello={progresoLealtad.iconoSello}
+              listoParaCanje={progresoLealtad.listoParaCanje}
+            />
+            {enlaceTarjeta ? (
+              <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+                <p className="text-sm text-pretty">
+                  Guarda este enlace privado para ver tu tarjeta cuando
+                  quieras. Solo tú puedes abrirlo.
+                </p>
+                <div className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-secondary p-2 pl-3">
+                  <span className="truncate text-[13px] text-muted-foreground">
+                    {enlaceTarjeta}
+                  </span>
+                  <CopyPathButton path={enlaceTarjeta} label="Copiar enlace" />
+                </div>
+              </article>
+            ) : null}
+          </section>
+        ) : null}
 
         <section aria-label="Acciones siguientes" className="flex flex-col gap-2">
           {whatsapp ? (

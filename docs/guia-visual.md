@@ -126,6 +126,13 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
   confirma ya cierra el estado (salida con cambios sin guardar).
   Úsalo para cancelar, archivar, eliminar, suspender, quitar logo,
   desligar y salir con cambios; no uses confirmaciones nativas.
+- `src/app/_components/tarjeta-lealtad.tsx`: tarjeta visual de lealtad
+  (`TarjetaLealtad`): degradado con el color elegido, rejilla de sellos
+  (llenos con icono, vacíos con contorno punteado, el último con
+  `sello-pop`), premio destacado al final, "X de N" y estado
+  "¡Premio listo!". Logo o iniciales de la barbería y solo el nombre de
+  pila del cliente. La comparten la vista previa del panel, la
+  confirmación pública y `/tarjeta/[token]`.
 - `src/app/_components/app-toaster.tsx`: Sonner con el tema oscuro,
   montado una sola vez dentro de `.panel-theme` en `PanelShell`,
   `AdminShell` y `PublicShell`. En móvil flota sobre la barra inferior
@@ -204,6 +211,15 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
   teléfono en Ajustes y los números por valor (`normalizarNumeroBorrador`
   en `src/lib/borrador.ts`); el precio de un servicio se compara en
   centavos. Volver al valor guardado deja la pantalla sin cambios.
+- `/panel/promociones` (solo dueño, en el grupo Tu negocio) usa el mismo
+  patrón: apagada muestra una tarjeta explicativa con la vista previa y
+  el botón "Activar tarjeta"; encendida, formulario con borrador
+  (`src/lib/lealtad-borrador.ts`), interruptor de activación, meta con
+  opciones 5/8/10/15 y "Otro", premio (servicio gratis o descuento %),
+  servicios que cuentan, color e icono, y `TarjetaLealtad` en vivo a un
+  lado (se pliega en móvil). En la agenda, el detalle de cita muestra el
+  progreso del cliente y, si está listo, el botón "Tarjeta completa:
+  canjear premio" con `ConfirmDialog`.
 - La selección de archivos genera solo una vista previa local con
   `URL.createObjectURL` (revocada al cambiar o desmontar); la subida ocurre al
   guardar. No agregues botones de guardado por sección.

@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   Clock,
+  Gift,
   House,
   Megaphone,
   Palette,
@@ -22,5 +23,6 @@ export const PANEL_ICONS: Record<PanelNavKey, LucideIcon> = {
   perfil: User,
   marca: Palette,
   avisos: Megaphone,
+  promociones: Gift,
   ajustes: Settings,
 };

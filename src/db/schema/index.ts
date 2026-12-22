@@ -16,3 +16,4 @@ export * from "./bloqueos";
 export * from "./citas";
 export * from "./clientes";
 export * from "./cita_servicios";
+export * from "./lealtad";

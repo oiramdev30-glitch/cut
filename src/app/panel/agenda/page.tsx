@@ -26,6 +26,7 @@ import {
   listBloqueosProximos,
 } from "@/server/queries/agenda";
 import { listBarberos, listServicios } from "@/server/queries/catalog";
+import { getProgresosLealtad } from "@/server/queries/lealtad";
 import { getPrimerosPasos } from "@/server/queries/panel";
 import { dateSchema } from "@/server/validation";
 
@@ -311,6 +312,12 @@ async function DiaView({
     notFound();
   }
 
+  const progresosLealtad = await getProgresosLealtad(
+    barberiaId,
+    agenda.citas.flatMap((cita) => (cita.clienteId ? [cita.clienteId] : [])),
+    database,
+  ).catch(() => null);
+
   return (
     <Card>
       <CardHeader>
@@ -389,6 +396,19 @@ async function DiaView({
                 fechaDia={fecha}
                 hoy={hoy}
                 pasoPorBarbero={pasoPorBarbero}
+                lealtad={
+                  progresosLealtad && cita.clienteId
+                    ? {
+                        ...(progresosLealtad.porCliente[cita.clienteId] ?? {
+                          sellosSinCanjear: 0,
+                          metaCortes: 0,
+                          listoParaCanje: false,
+                          faltan: 0,
+                        }),
+                        premioTexto: progresosLealtad.premioTexto,
+                      }
+                    : null
+                }
                 barberiaNombre={barberiaNombre}
                 puedeEditar={puedeEditar}
                 iniciada={new Date(cita.inicio).getTime() <= ahora.getTime()}
@@ -435,6 +455,14 @@ async function SemanaView({
   if (!semana) {
     notFound();
   }
+
+  const progresosLealtad = await getProgresosLealtad(
+    barberiaId,
+    semana.dias.flatMap((dia) =>
+      dia.citas.flatMap((cita) => (cita.clienteId ? [cita.clienteId] : [])),
+    ),
+    database,
+  ).catch(() => null);
 
   return (
     <Card>
@@ -491,6 +519,21 @@ async function SemanaView({
                         fechaDia={dia.date}
                         hoy={hoy}
                         pasoPorBarbero={pasoPorBarbero}
+                        lealtad={
+                          progresosLealtad && cita.clienteId
+                            ? {
+                                ...(progresosLealtad.porCliente[
+                                  cita.clienteId
+                                ] ?? {
+                                  sellosSinCanjear: 0,
+                                  metaCortes: 0,
+                                  listoParaCanje: false,
+                                  faltan: 0,
+                                }),
+                                premioTexto: progresosLealtad.premioTexto,
+                              }
+                            : null
+                        }
                         barberiaNombre={barberiaNombre}
                         puedeEditar={puedeEditar}
                         iniciada={

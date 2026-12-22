@@ -31,6 +31,7 @@ export type CreateBookingResult =
       fin: string;
       totalCentavos: number;
       barberoId: string;
+      tarjetaToken: string | null;
     }
   | { ok: false; code: BookingErrorCode };
 
@@ -94,7 +95,10 @@ export type AgendaErrorCode =
   | "SLOT_TOMADO"
   | "TRANSICION_INVALIDA"
   | "TELEFONO_INVALIDO"
-  | "FUERA_DE_HORARIO";
+  | "FUERA_DE_HORARIO"
+  | "LEALTAD_APAGADA"
+  | "LEALTAD_SIN_SELLOS"
+  | "LEALTAD_YA_CANJEADO";
 
 export type CrearCitaManualResult =
   | {
@@ -109,7 +113,7 @@ export type CrearCitaManualResult =
   | { ok: false; code: AgendaErrorCode };
 
 export type AgendaActionResult =
-  | { ok: true; citaId?: string; bloqueoId?: string }
+  | { ok: true; citaId?: string; bloqueoId?: string; selloAgregado?: boolean }
   | { ok: false; code: AgendaErrorCode };
 
 export type CrearBloqueoResult =
@@ -228,3 +232,23 @@ export type AvisoMutationResult =
 export type AvisoActionResult =
   | { ok: true; avisoId: string; activo?: boolean }
   | { ok: false; code: AvisoErrorCode };
+
+export type LealtadErrorCode =
+  | PanelErrorCode
+  | "LEALTAD_APAGADA"
+  | "LEALTAD_SIN_SELLOS"
+  | "LEALTAD_YA_CANJEADO"
+  | "TRANSICION_INVALIDA";
+
+export type GuardarLealtadResult =
+  | { ok: true; activa: boolean }
+  | { ok: false; code: LealtadErrorCode };
+
+export type CanjearLealtadResult =
+  | {
+      ok: true;
+      canjeId: string;
+      totalCentavos: number;
+      totalAntesCentavos: number;
+    }
+  | { ok: false; code: LealtadErrorCode };

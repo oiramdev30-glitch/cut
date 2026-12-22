@@ -49,6 +49,7 @@ type AttemptResult =
       fin: string;
       totalCentavos: number;
       barberoId: string;
+      tarjetaToken: string | null;
     }
   | { kind: "slot_taken" }
   | { kind: "limit" }
@@ -176,6 +177,7 @@ export async function createBooking(
         fin: record.fin,
         totalCentavos: record.totalCentavos,
         barberoId: record.barberoId,
+        tarjetaToken: record.tarjetaToken,
       };
     }
 
@@ -215,6 +217,7 @@ export async function createBooking(
         fin: result.fin,
         totalCentavos: result.totalCentavos,
         barberoId: result.barberoId,
+        tarjetaToken: result.tarjetaToken,
       };
     }
 

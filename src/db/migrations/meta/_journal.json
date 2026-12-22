@@ -64,6 +64,13 @@
       "when": 1797972457851,
       "tag": "0008_ancient_joseph",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797981599399,
+      "tag": "0009_nervous_bastion",
+      "breakpoints": true
     }
   ]
 }

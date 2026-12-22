@@ -6,3 +6,4 @@ export * from "./citas";
 export * from "./panel";
 export * from "./avisos";
 export * from "./agenda";
+export * from "./lealtad";

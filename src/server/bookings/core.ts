@@ -1,8 +1,15 @@
 import { and, count, eq, gte } from "drizzle-orm";
 
-import { cita_servicios, citas, clientes } from "../../db/schema";
+import {
+  cita_servicios,
+  citas,
+  clientes,
+  lealtad_tarjetas_acceso,
+} from "../../db/schema";
 import type { Database } from "../db";
 import type { EffectiveService } from "../queries/catalog";
+import { getLealtadConfigActiva } from "../queries/lealtad";
+import { generateToken, hashToken } from "../tokens";
 
 export interface CreateBookingRecordInput {
   barberiaId: string;
@@ -29,6 +36,8 @@ export type CreateBookingRecordResult =
       fin: string;
       totalCentavos: number;
       barberoId: string;
+      /** Token privado de la tarjeta de lealtad si el módulo está activo. */
+      tarjetaToken: string | null;
     }
   | { ok: false; code: "LIMITE_CITAS" | "SLOT_TOMADO" | "ERROR_INTERNO" };
 
@@ -83,6 +92,14 @@ export async function createBookingRecord(
 ): Promise<CreateBookingRecordResult> {
   const fin = calcularFin(input.inicio, input.duracionMin, input.bufferMin);
   const totalCentavos = input.effective.precioCentavos;
+
+  // La puerta se lee antes de la transacción: si el módulo no está
+  // disponible (incluso antes de aplicar su migración), reservar no se
+  // afecta y simplemente no nace tarjeta para esta cita.
+  const lealtadActiva = await getLealtadConfigActiva(
+    input.barberiaId,
+    database,
+  ).catch(() => null);
 
   try {
     return await database.transaction(async (tx) => {
@@ -141,6 +158,32 @@ export async function createBookingRecord(
         precioCentavos: totalCentavos,
       });
 
+      // Con lealtad activa, la tarjeta del cliente nace con su enlace
+      // privado (token aleatorio; en BD solo el hash). Cada reserva rota
+      // el enlace y devuelve el texto claro una sola vez al llamador.
+      let tarjetaToken: string | null = null;
+      if (lealtadActiva) {
+        tarjetaToken = generateToken();
+        const tokenHash = hashToken(tarjetaToken);
+        await tx
+          .insert(lealtad_tarjetas_acceso)
+          .values({
+            barberiaId: input.barberiaId,
+            clienteId: cliente.id,
+            tokenHash,
+          })
+          .onConflictDoUpdate({
+            target: [
+              lealtad_tarjetas_acceso.barberiaId,
+              lealtad_tarjetas_acceso.clienteId,
+            ],
+            set: {
+              tokenHash,
+              updatedAt: new Date().toISOString(),
+            },
+          });
+      }
+
       return {
         ok: true,
         citaId: cita.id,
@@ -149,6 +192,7 @@ export async function createBookingRecord(
         fin: new Date(cita.fin).toISOString(),
         totalCentavos,
         barberoId: input.barberoId,
+        tarjetaToken,
       } as const;
     });
   } catch (error) {

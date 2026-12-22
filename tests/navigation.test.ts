@@ -24,6 +24,7 @@ describe("navegación del panel", () => {
       "perfil",
       "marca",
       "avisos",
+      "promociones",
       "ajustes",
     ]);
   });
@@ -53,6 +54,7 @@ describe("navegación del panel", () => {
       "perfil",
       "marca",
       "avisos",
+      "promociones",
       "ajustes",
     ]);
   });
@@ -88,7 +90,7 @@ describe("grupos del menú lateral", () => {
       {
         key: "tu_negocio",
         label: "Tu negocio",
-        items: ["marca", "avisos", "ajustes"],
+        items: ["marca", "avisos", "promociones", "ajustes"],
       },
       {
         key: "cuenta",

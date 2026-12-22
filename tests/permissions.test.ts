@@ -29,6 +29,9 @@ const ACCIONES_DUENO: PermisoAccion[] = [
   "ajustes.editar",
   "marca.editar",
   "avisos.gestionar",
+  "lealtad.configurar",
+  "lealtad.sellar",
+  "lealtad.canjear",
 ];
 
 describe("permisos del panel", () => {
@@ -77,6 +80,8 @@ describe("permisos del panel", () => {
       "horarios.ver",
       "horarios.editar",
       "perfil.editar",
+      "lealtad.sellar",
+      "lealtad.canjear",
     ] as const) {
       expect(
         puede(CONTEXTO_BARBERO_A, accion, {
@@ -120,6 +125,7 @@ describe("permisos del panel", () => {
       "ajustes.editar",
       "marca.editar",
       "avisos.gestionar",
+      "lealtad.configurar",
     ] as const) {
       expect(
         puede(CONTEXTO_BARBERO_A, accion, { barberiaId: BARBERIA_A })

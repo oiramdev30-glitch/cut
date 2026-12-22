@@ -21,6 +21,7 @@ export interface PublicCita {
   colorAcento: string | null;
   descripcion: string | null;
   instagram: string | null;
+  clienteId: string | null;
   clienteNombre: string | null;
   timezone: string;
   inicio: string;
@@ -42,6 +43,7 @@ const publicCitaSelection = {
   colorAcento: barberias.colorAcento,
   descripcion: barberias.descripcion,
   instagram: barberias.instagram,
+  clienteId: citas.clienteId,
   clienteNombre: clientes.nombre,
   timezone: barberias.timezone,
   inicio: citas.inicio,

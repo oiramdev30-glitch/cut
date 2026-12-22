@@ -6,6 +6,7 @@ import {
   boolean,
   timestamp,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const servicios = pgTable(
@@ -22,5 +23,8 @@ export const servicios = pgTable(
     createdAt: timestamp("created_at", { mode: "string", withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { mode: "string", withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("servicios_barberia_id_idx").on(table.barberiaId)]
+  (table) => [
+    index("servicios_barberia_id_idx").on(table.barberiaId),
+    uniqueIndex("servicios_id_barberia_unique").on(table.id, table.barberiaId),
+  ]
 );

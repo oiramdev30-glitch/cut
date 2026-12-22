@@ -23,12 +23,17 @@ import {
 } from "../bookings/core";
 import { codigoDenegado, esBarbero, puede } from "../permissions";
 import { listCitasAfectadas } from "../queries/agenda";
+import { getLealtadConfigActiva } from "../queries/lealtad";
 import { getBarberiaById } from "../queries/barberias";
 import { getBarberoById, getServicioForBarber } from "../queries/catalog";
 import type { SessionContext } from "../session";
 import { tenantFilter } from "../tenant";
 import { dateSchema, uuidSchema } from "../validation";
 import { cancelBookingByBusiness } from "./cancel";
+import {
+  eliminarSelloSiNoCanjeado,
+  sellarCitaSiAplica,
+} from "./lealtad";
 import type {
   AgendaActionResult,
   CrearBloqueoResult,
@@ -50,6 +55,9 @@ const crearCitaManualSchema = z.object({
 });
 
 const estadoSchema = z.enum(["completada", "no_asistio", "confirmada"]);
+
+/** Abortan la transacción del cambio de estado para rechazarlo sin escribir. */
+class SelloYaCanjeadoError extends Error {}
 
 const reprogramarSchema = z.object({
   barberoId: uuidSchema,
@@ -306,6 +314,7 @@ export async function marcarEstadoCita(
       estado: citas.estado,
       inicio: citas.inicio,
       barberoId: citas.barberoId,
+      clienteId: citas.clienteId,
     })
     .from(citas)
     .where(
@@ -346,28 +355,101 @@ export async function marcarEstadoCita(
     }
   }
 
+  // La puerta de lealtad se lee antes de la transacción: si el módulo no
+  // está disponible, el cambio de estado sigue su flujo normal.
+  const lealtadActivaPrevia =
+    input.estado === "completada" ||
+    (input.estado === "confirmada" && cita.estado === "completada")
+      ? await getLealtadConfigActiva(barberiaId, database).catch(() => null)
+      : null;
+
   try {
-    const [updated] = await database
-      .update(citas)
-      .set({ estado: input.estado })
-      .where(
-        tenantFilter(
-          barberiaId,
-          citas.barberiaId,
-          and(
-            eq(citas.id, input.citaId),
-            eq(citas.estado, cita.estado)
+    // El cambio de estado y su efecto en lealtad van en una sola
+    // transacción: al completar se sella (si aplica) y al deshacer una
+    // (estado previo capturado para el WHERE optimista)
+    // cita completada se quita el sello no canjeado; si el sello ya fue
+    // canjeado se aborta y se rechaza el cambio.
+    const resultado = await database.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(citas)
+        .set({ estado: input.estado })
+        .where(
+          tenantFilter(
+            barberiaId,
+            citas.barberiaId,
+            and(
+              eq(citas.id, input.citaId),
+              cita.estado === null
+                ? isNull(citas.estado)
+                : eq(citas.estado, cita.estado)
+            )
           )
         )
-      )
-      .returning({ id: citas.id });
+        .returning({ id: citas.id });
 
-    if (!updated) {
+      if (!updated) {
+        return { tipo: "transicion" as const };
+      }
+
+      let selloAgregado = false;
+
+      if (
+        input.estado === "completada" &&
+        lealtadActivaPrevia &&
+        cita.clienteId &&
+        puede(context, "lealtad.sellar", {
+          barberiaId,
+          barberoId: cita.barberoId,
+        })
+      ) {
+        const serviciosDeCita = await tx
+          .select({ servicioId: cita_servicios.servicioId })
+          .from(cita_servicios)
+          .where(eq(cita_servicios.citaId, cita.id));
+
+        const resultadoSello = await sellarCitaSiAplica(tx, {
+          barberiaId,
+          clienteId: cita.clienteId,
+          citaId: cita.id,
+          servicioIds: serviciosDeCita.map((fila) => fila.servicioId),
+        });
+        selloAgregado = resultadoSello === "insertado";
+      }
+
+      if (
+        input.estado === "confirmada" &&
+        cita.estado === "completada" &&
+        lealtadActivaPrevia
+      ) {
+        const resultadoSello = await eliminarSelloSiNoCanjeado(tx, {
+          barberiaId,
+          citaId: cita.id,
+        });
+        if (resultadoSello === "canjeado") {
+          throw new SelloYaCanjeadoError();
+        }
+      }
+
+      return {
+        tipo: "ok" as const,
+        citaId: updated.id,
+        selloAgregado,
+      };
+    });
+
+    if (resultado.tipo === "transicion") {
       return { ok: false, code: "TRANSICION_INVALIDA" };
     }
 
-    return { ok: true, citaId: updated.id };
+    return {
+      ok: true,
+      citaId: resultado.citaId,
+      selloAgregado: resultado.selloAgregado || undefined,
+    };
   } catch (error) {
+    if (error instanceof SelloYaCanjeadoError) {
+      return { ok: false, code: "LEALTAD_YA_CANJEADO" };
+    }
     if (isSlotTakenError(error)) {
       return { ok: false, code: "SLOT_TOMADO" };
     }

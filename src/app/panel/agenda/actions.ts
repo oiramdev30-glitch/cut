@@ -13,7 +13,9 @@ import {
   reprogramarCita,
 } from "@/server/actions/agenda";
 import type { AgendaErrorCode } from "@/server/actions/types";
+import { formatMxn } from "@/lib/format";
 import { getDatabase } from "@/server/db";
+import { canjearPremioLealtad } from "@/server/actions/lealtad";
 import type { CitaAfectada } from "@/server/queries/agenda";
 import { getSessionContext } from "@/server/session";
 import { dateSchema, uuidSchema } from "@/server/validation";
@@ -75,6 +77,12 @@ function errorForCode(code: AgendaErrorCode): string {
       return "Ese horario ya está ocupado. Elige otro.";
     case "TRANSICION_INVALIDA":
       return "Ese cambio no es válido para esta cita.";
+    case "LEALTAD_APAGADA":
+      return "La tarjeta de lealtad está apagada.";
+    case "LEALTAD_SIN_SELLOS":
+      return "Tu cliente aún no tiene sellos suficientes para el premio.";
+    case "LEALTAD_YA_CANJEADO":
+      return "El sello de esta cita ya se canjeó en un premio; no puedes deshacer la cita.";
     case "TELEFONO_INVALIDO":
       return "Escribe un WhatsApp válido de 10 dígitos.";
     default:
@@ -160,7 +168,35 @@ export async function marcarEstadoAction(
   }
 
   revalidatePath("/panel/agenda");
-  return { ok: true, message: "Estado actualizado." };
+  return {
+    ok: true,
+    message: result.selloAgregado
+      ? "Cita completada. Sello de lealtad agregado."
+      : "Estado actualizado.",
+  };
+}
+
+export async function canjearPremioAction(
+  citaId: string
+): Promise<AgendaAccionState> {
+  if (!uuidSchema.safeParse(citaId).success) {
+    return { ok: false, error: "La cita no es válida." };
+  }
+
+  const result = await canjearPremioLealtad(
+    { context: await getSessionContext(), citaId },
+    getDatabase()
+  );
+
+  if (!result.ok) {
+    return { ok: false, error: errorForCode(result.code) };
+  }
+
+  revalidatePath("/panel/agenda");
+  return {
+    ok: true,
+    message: `Premio canjeado. Nuevo total: ${formatMxn(result.totalCentavos)}.`,
+  };
 }
 
 export async function editarNotasAction(

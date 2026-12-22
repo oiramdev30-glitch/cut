@@ -104,6 +104,16 @@ export function AjustesSkeleton() {
   );
 }
 
+export function PromocionesSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <HeaderSkeleton />
+      <Skeleton className="h-64 rounded-xl" />
+      <Skeleton className="h-96 rounded-xl" />
+    </div>
+  );
+}
+
 export function MarcaSkeleton() {
   return (
     <div className="space-y-6" aria-hidden="true">

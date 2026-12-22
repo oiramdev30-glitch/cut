@@ -17,3 +17,5 @@ export type CreateBookingActionResult =
 
 export const BOOKING_TOKEN_COOKIE = "cut_booking_token";
 export const BOOKING_TOKEN_MAX_AGE_SECONDS = 10 * 60;
+
+export const TARJETA_TOKEN_COOKIE = "cut_tarjeta_token";

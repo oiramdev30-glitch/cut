@@ -891,3 +891,87 @@
   precio en centavos por formulario, y que `guardar*Borrador` no llama a
   la acción sin diferencias ni tras un error. No se tocaron validaciones,
   permisos ni acciones del servidor.
+
+## Fase D: Promociones y tarjeta de lealtad (módulo opcional)
+
+### Seguridad y puerta del módulo
+
+- Permisos nuevos en `src/server/permissions.ts`: `lealtad.configurar`
+  (solo dueño), `lealtad.sellar` y `lealtad.canjear` (dueño y barbero solo
+  sobre su propio barbero, como `agenda.gestionar`). `barberiaId` y `rol`
+  salen de `getSessionContext()`; ningún input del cliente los aporta.
+- El módulo está activo solo si `lealtad_config.activa` **y** la fila
+  `barberia_modulos` (`lealtad`) están activas (`getLealtadConfigActiva` en
+  `src/server/queries/lealtad.ts`); si falta cualquiera, el servidor
+  rechaza sellar/canjear con `LEALTAD_APAGADA` y nada se muestra en la
+  página pública ni en la agenda. Guardar desde el panel sincroniza ambas
+  banderas en la misma transacción; apagar conserva configuración, sellos
+  y canjes. Sin backfill: las barberías existentes arrancan sin filas.
+- Todo se filtra por `id` y `barberiaId` con `tenantFilter` y FKs
+  compuestas; lo ajeno responde `NO_ENCONTRADO` (oculto al barbero con
+  `codigoDenegado`). Validación con Zod + reglas puras de
+  `src/lib/lealtad.ts`; errores tipados `{ ok: false, code }`.
+- El cliente ve su tarjeta solo con el enlace privado
+  `/tarjeta/[token]`: `randomBytes(32)` en base64url al reservar (cookie
+  `httpOnly` `cut_tarjeta_token`, igual que el token de cancelación) y en
+  BD solo el hash SHA-256 (`lealtad_tarjetas_acceso`). Nunca se busca por
+  teléfono o nombre. Cada reserva rota el enlace (un solo hash vigente por
+  barbería/cliente). La página pública muestra solo el nombre de pila. El
+  admin de plataforma no consulta tarjetas ni datos de clientes: sus
+  consultas agregadas no cambiaron y una prueba serializa resumen y
+  detalle verificando que no aparecen nombre, teléfono ni sellos.
+
+### Esquema (migración 0009)
+
+- `lealtad_config` (PK `barberia_id`): `activa`, `meta_cortes` (check
+  2–50), `premio_tipo` (enum), `premio_servicio_id` (FK compuesta a
+  servicios) o `premio_porcentaje` (1–100) con check de coherencia según el
+  tipo, `premio_texto` (máx. 80), `servicios_cuentan` (enum),
+  `color_tarjeta` (hex) e `icono_sello` (lista cerrada por check).
+- `lealtad_servicios`: PK `(barberia_id, servicio_id)`, FKs a la barbería,
+  a su configuración y al servicio; solo se llena en modo
+  `seleccionados`.
+- `lealtad_sellos`: `cita_id` UNIQUE (sellar es idempotente), `canje_id`
+  nullable y FKs compuestas `(id, barberia_id)` a clientes, citas y canjes.
+- `lealtad_canjes`: `cita_id` UNIQUE (un premio por cita), `canjeado_por`
+  (usuario que canjeó, siempre un miembro autenticado), `sellos_usados` y
+  snapshot del premio y de los totales antes/después; el
+  `premio_servicio_id` del snapshot no lleva FK para sobrevivir a cambios
+  del catálogo.
+- `lealtad_tarjetas_acceso`: PK `(barberia_id, cliente_id)`, `token_hash`
+  único. RLS habilitado sin políticas en las cinco tablas (mismo criterio
+  que el resto: la frontera de tenant es el servidor). La migración
+  `0009_nervous_bastion.sql` agrega además los únicos compuestos
+  `servicios_id_barberia_unique` y `citas_id_barberia_unique` que exigen
+  las FK compuestas (índices creados antes que las FK en el SQL).
+  **Supabase sigue en la migración 0008**: el SQL exacto de la 0009 va en
+  la bitácora de esta fase para pegarlo; no se corrió
+  `db:migrate` contra Supabase.
+
+### Sellar, revertir y canjear
+
+- Sellar ocurre dentro de la transacción de `marcarEstadoCita` al pasar a
+  `completada`: si el módulo está activo, el cliente existe y algún
+  servicio de la cita cuenta (`todos` o está en `lealtad_servicios`), se
+  inserta el sello con conflicto ignorado por `cita_id`. Si la cita vuelve
+  de `completada` a `confirmada`, su sello **no canjeado** se elimina en la
+  misma transacción; si ya fue canjeado, la transacción aborta con
+  `LEALTAD_YA_CANJEADO` y el estado no cambia. Marcar `no_asistio` nunca
+  sella.
+- Progreso = sellos con `canje_id IS NULL` del cliente contra la meta
+  vigente (`progresoLealtad` puro). Cambiar `meta_cortes` no toca sellos
+  ni canjes: con 7 sellos y meta bajada a 5 el cliente queda listo; los
+  sellos extra tras un canje se conservan para el siguiente premio.
+- Canje en una transacción con la fila del cliente bloqueada
+  (`FOR UPDATE`): revalida la puerta del módulo, que la cita premiada siga
+  `confirmada` y sin canje previo, toma exactamente `meta_cortes` sellos
+  sin canjear (los más antiguos, bloqueados), inserta el canje con
+  snapshot, marca esos sellos y deja la cita con el total premiado (0 en
+  servicio gratis; porcentaje con redondeo a centavos). Dos canjes
+  simultáneos del mismo cliente se serializan en el bloqueo del cliente:
+  exactamente uno gana; el resto responde `LEALTAD_SIN_SELLOS` o
+  `LEALTAD_YA_CANJEADO`.
+- Sin puntos por monto, sin perfiles con login de cliente, sin
+  recordatorios ni despliegue. El flujo de reserva no cambió salvo crear
+  el acceso privado de la tarjeta cuando el módulo está activo (sin
+  módulo no se escribe nada de lealtad al reservar).

@@ -34,6 +34,7 @@ export const citas = pgTable(
   },
   (table) => [
     uniqueIndex("citas_token_hash_unique").on(table.tokenHash),
+    uniqueIndex("citas_id_barberia_unique").on(table.id, table.barberiaId),
     index("citas_barberia_id_idx").on(table.barberiaId),
     index("citas_barbero_id_idx").on(table.barberoId),
     index("citas_cliente_id_idx").on(table.clienteId),

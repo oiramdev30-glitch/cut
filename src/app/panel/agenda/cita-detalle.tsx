@@ -41,11 +41,19 @@ import type { AgendaCita } from "@/server/queries/agenda";
 
 import {
   cancelarCitaAction,
+  canjearPremioAction,
   editarNotasAction,
   marcarEstadoAction,
   reprogramarCitaAction,
   type AgendaAccionState,
 } from "./actions";
+
+export interface CitaLealtadProgreso {
+  sellosSinCanjear: number;
+  metaCortes: number;
+  listoParaCanje: boolean;
+  premioTexto: string;
+}
 
 interface CitaDetalleProps {
   cita: AgendaCita;
@@ -59,6 +67,8 @@ interface CitaDetalleProps {
   barberos: { id: string; nombre: string }[];
   /** Paso de agenda resuelto por barbero, para la rejilla de horas. */
   pasoPorBarbero?: Record<string, number>;
+  /** Progreso de lealtad del cliente cuando el módulo está activo. */
+  lealtad?: CitaLealtadProgreso | null;
   compacto?: boolean;
 }
 
@@ -87,6 +97,7 @@ export function CitaDetalle({
   iniciada,
   barberos,
   pasoPorBarbero,
+  lealtad = null,
   compacto = false,
 }: CitaDetalleProps) {
   const router = useRouter();
@@ -95,6 +106,7 @@ export function CitaDetalle({
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
+  const [confirmandoCanje, setConfirmandoCanje] = useState(false);
   const [mostrarNotas, setMostrarNotas] = useState(false);
   const [notas, setNotas] = useState(cita.notas ?? "");
   const [mostrarReprogramar, setMostrarReprogramar] = useState(false);
@@ -218,6 +230,43 @@ export function CitaDetalle({
           <Dato label="Total">{formatMxn(cita.totalCentavos ?? 0)}</Dato>
           {cita.notas ? <Dato label="Notas">{cita.notas}</Dato> : null}
         </dl>
+
+        {lealtad && cita.clienteNombre ? (
+          <section
+            aria-label="Tarjeta de lealtad del cliente"
+            className="space-y-2 rounded-xl border border-brand/40 bg-brand-muted p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">
+                Tarjeta de lealtad:{" "}
+                <span className="tabular-nums">
+                  {lealtad.sellosSinCanjear} de {lealtad.metaCortes}
+                </span>{" "}
+                sellos
+              </p>
+              {lealtad.listoParaCanje ? (
+                <Badge variant="default">¡Premio listo!</Badge>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Premio: {lealtad.premioTexto}
+            </p>
+            {puedeEditar &&
+            lealtad.listoParaCanje &&
+            cita.estado === "confirmada" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 w-full border-status-confirmed/50 bg-status-confirmed-bg text-status-confirmed hover:bg-status-confirmed-bg/80"
+                disabled={pending}
+                onClick={() => setConfirmandoCanje(true)}
+              >
+                Tarjeta completa: canjear premio
+              </Button>
+            ) : null}
+          </section>
+        ) : null}
 
         {whatsapp ? (
           <Button asChild variant="outline">
@@ -416,6 +465,22 @@ export function CitaDetalle({
             ejecutar(() => cancelarCitaAction(cita.id), true)
           }
         />
+
+        {lealtad ? (
+          <ConfirmDialog
+            open={confirmandoCanje}
+            onOpenChange={setConfirmandoCanje}
+            variante="exito"
+            titulo="¿Canjear el premio?"
+            texto={`Premio: ${lealtad.premioTexto}. Se aplicará a esta cita de ${cita.clienteNombre ?? "tu cliente"} y se consumirán ${lealtad.metaCortes} sellos de su tarjeta.`}
+            textoConfirmar="Sí, canjear premio"
+            textoCargando="Canjeando..."
+            cargando={pending}
+            onConfirm={async () =>
+              ejecutar(() => canjearPremioAction(cita.id), true)
+            }
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

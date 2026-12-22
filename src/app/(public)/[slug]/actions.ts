@@ -10,6 +10,7 @@ import type {
 import {
   BOOKING_TOKEN_COOKIE,
   BOOKING_TOKEN_MAX_AGE_SECONDS,
+  TARJETA_TOKEN_COOKIE,
 } from "@/lib/booking-types";
 import { isHoneypotFilled } from "@/lib/honeypot";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -170,6 +171,16 @@ export async function createBookingAction(
     path: "/",
     maxAge: BOOKING_TOKEN_MAX_AGE_SECONDS,
   });
+
+  if (result.tarjetaToken) {
+    cookieStore.set(TARJETA_TOKEN_COOKIE, result.tarjetaToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: BOOKING_TOKEN_MAX_AGE_SECONDS,
+    });
+  }
 
   return {
     ok: true,

@@ -14,7 +14,10 @@ export type PermisoAccion =
   | "barberos.desligar"
   | "ajustes.editar"
   | "marca.editar"
-  | "avisos.gestionar";
+  | "avisos.gestionar"
+  | "lealtad.configurar"
+  | "lealtad.sellar"
+  | "lealtad.canjear";
 
 export interface PermisoRecurso {
   barberiaId: string;
@@ -88,6 +91,8 @@ export function puede(
     case "horarios.ver":
     case "horarios.editar":
     case "perfil.editar":
+    case "lealtad.sellar":
+    case "lealtad.canjear":
       return recurso.barberoId === context.barberoId;
     case "bloqueos.gestionar":
       return (
@@ -101,6 +106,7 @@ export function puede(
     case "ajustes.editar":
     case "marca.editar":
     case "avisos.gestionar":
+    case "lealtad.configurar":
       return false;
   }
 }
