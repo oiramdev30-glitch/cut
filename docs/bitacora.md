@@ -11,7 +11,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Autenticación con Supabase (login y logout). El registro público está cerrado: la cuenta solo se crea desde una invitación válida en `/invitacion/[token]`. Tras autenticar, el login hace upsert explícito en `usuarios`; si falla, muestra un error neutral y no redirige. Los errores de Supabase se registran solo con `code`, `status` y `message`, y el parámetro `next` no permite volver a `/login`.
 - Alta de barberías solo desde `/admin`; un usuario autenticado sin membresía ve una pantalla neutral en `/panel`.
 - Panel del dueño con CRUD de servicios, barberos, horarios y ajustes en `/panel/servicios`, `/panel/barberos`, `/panel/horarios` y `/panel/ajustes`.
-- Marca de la barbería en `/panel/marca` (solo dueño): logo en Supabase Storage validado por bytes reales (PNG/JPG/WebP, máximo 2 MB, sin SVG), color de acento con paleta sugerida y validación de contraste sobre fondo oscuro, descripción de hasta 280 caracteres e Instagram validado. La página pública `/[slug]` y las de confirmación/cancelación muestran logo o iniciales, descripción, enlace de Instagram y el color de acento acotado a esa página con variables CSS `--brand*`.
+- Marca de la barbería en `/panel/marca` (solo dueño): logo en Supabase Storage validado por bytes reales (PNG/JPG/WebP, máximo 2 MB, sin SVG), color de acento con paleta sugerida y validación de contraste sobre fondo oscuro, descripción de hasta 280 caracteres e Instagram validado. La página pública `/[slug]` y las de confirmación/cancelación muestran logo o iniciales, descripción, enlace de Instagram y el color de acento acotado a esa página con variables CSS `--brand*`. El formulario completo funciona como un solo borrador con barra fija (`FormularioConBarra`/`useBorrador`), confirmación de salida con cambios (`UnsavedChangesProvider` + `useUnsavedChanges`) y guardado unificado que sube el logo o lo quita antes de aplicar los campos.
 - Avisos informativos en `/panel/avisos` (solo dueño): crear, editar, activar/desactivar y eliminar avisos con texto de 1 a 200 caracteres, tipo `info`/`importante` y rango opcional de fechas interpretado en la zona horaria de la barbería. En la página pública se muestran arriba de la reserva solo los activos y vigentes, con los `importante` primero y más destacados; no bloquean reservas.
 - Tablas `avisos` y `barberia_modulos` (esta última estructura para módulos futuros, con `moduloActivo` puro y sin módulos nuevos activos), migración `0008_ancient_joseph.sql` con RLS sin políticas en ambas tablas y columnas de marca en `barberias`.
 - Inicio del panel en `/panel`: resumen de citas de hoy, ingresos estimados, próxima cita, citas de la semana, primeros pasos y próximas citas. Las cifras del barbero se limitan a sus propias citas.
@@ -999,3 +999,50 @@ ALTER TABLE "barberia_modulos" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `275b25e` (esquema, lógica, panel, página pública y pruebas) y el commit de esta bitácora.
 
 **Pendientes o deuda:** pegar el SQL anterior en Supabase y crear el bucket público `logos` en Supabase Storage; definir `SUPABASE_SERVICE_ROLE_KEY` en `.env.local` y en el entorno de despliegue. No se implementaron lealtad, precios temporales ni módulos nuevos activos. Falta validar visualmente el panel y la página pública con una barbería real y un logo subido a Storage.
+
+---
+
+## Guardado unificado con barra de cambios en `/panel/marca`
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Convertir todo `/panel/marca` (logo, color, descripción e Instagram) en un solo borrador con barra fija de acciones, detección de cambios normalizada, vista previa local del logo, guardado ordenado sin perder el borrador ante errores, confirmación de salida en pantalla y bloqueo de navegación con cambios pendientes. Crear un componente reutilizable (`FormularioConBarra`/`useBorrador`/`BarraGuardado`) para Servicios, Ajustes y Perfil, separar la pantalla en tarjetas con más aire y agregar pruebas puras sin tocar la lógica de negocio ni la seguridad de la subida.
+
+**Qué se hizo y cómo:**
+
+- `src/lib/borrador.ts`: helpers puros de normalización (`normalizarEspacios`, `normalizarHexBorrador`), estado de la barra (`estadoBarraGuardado`), confirmación de salida (`requiereConfirmacionSalida`, `estadoConfirmacionSalida`, `resultadoDecisionSalida`) y ejecución ordenada de pasos (`ejecutarPasosEnOrden`), que se detiene en el primer fallo.
+- `src/lib/marca-borrador.ts`: borrador inicial, comparador `sonIgualesMarca` (logo pendiente o quitar logo cuentan como cambio; hex sin distinguir mayúsculas; textos con espacios colapsados), prevalidación con las funciones puras existentes y `guardarMarcaBorrador`. Estrategia: prevalidar campos, ejecutar primero el logo (subir el último archivo o quitar el actual) y solo si tiene éxito guardar color/descripción/Instagram. Si falla el logo, no se llama a `actualizarMarcaAction`; si el logo ya se aplicó y fallan los campos, se actualiza solo el logo guardado y se conservan las ediciones para reintentar.
+- `src/app/panel/_components/formulario-con-barra.tsx`: `useBorrador`, `BarraGuardado` y `FormularioConBarra` genéricos. La barra fija muestra solo `Regresar` sin cambios y agrega `Guardar cambios` con animación `barra-accion` (desactivada con `prefers-reduced-motion`) cuando hay cambios; muestra `Guardando...` y se deshabilita mientras envía; al terminar muestra confirmación y deja el nuevo estado guardado como referencia. En móvil queda sobre la navegación inferior con `env(safe-area-inset-bottom)` y deja espacio inferior en el contenido.
+- `src/app/_components/unsaved-changes.tsx`: `UnsavedChangesProvider` y `useUnsavedChanges`. Registra el borrador activo, intercepta `beforeunload` y el botón/gesto de regresar con una entrada centinela del historial, y muestra el diálogo en pantalla `¿Seguro que quieres regresar? Se perderán los cambios no guardados` con `Seguir editando` y `Descartar cambios` (sin `alert`/`confirm`). `NavLink` consulta el contexto para cubrir barra lateral, barra inferior y "Más"; `Regresar` usa la misma confirmación y sin cambios navega directo. El proveedor se monta en `PanelShell`.
+- `src/app/panel/marca/marca-form.tsx`: un solo formulario en cuatro tarjetas con aire (`Logo`, `Color de acento`, `Descripción`, `Redes`), vista previa del logo con `URL.createObjectURL` revocada al cambiar o desmontar, selección de archivo solo local hasta `Guardar cambios`, `Quitar logo` como eliminación pendiente (con opción de conservar) y errores del servidor mostrados en el campo correspondiente conservando el borrador. Se eliminaron los botones por sección y se reutilizan sin cambios `subirLogoAction`, `quitarLogoAction` y `actualizarMarcaAction`.
+- `src/app/globals.css`: animación `bar-action-in`/`.barra-accion` y su desactivación en `prefers-reduced-motion`.
+- `src/app/panel/_components/skeletons.tsx`: `MarcaSkeleton` con la forma de las cuatro tarjetas nuevas.
+- `docs/guia-visual.md`: se documenta el uso de `FormularioConBarra`, `useBorrador`, `BarraGuardado` y `UnsavedChangesProvider` para las próximas pantallas. `docs/decisiones.md`: se registra la estrategia de guardado ordenado y el manejo de fallos parciales.
+
+**Tabla de cambios en `/panel/marca`:**
+
+| Área | Antes | Ahora |
+| --- | --- | --- |
+| Guardado | Botones "Subir logo", "Quitar logo" y "Guardar marca" por sección | Un solo borrador y barra fija con `Regresar` y `Guardar cambios` |
+| Cambios | Sin detección global | Comparación por valor con hex normalizado y espacios colapsados; volver al inicio queda sin cambios |
+| Logo | Se subía o quitaba al instante | Vista previa local; archivo o eliminación se aplican solo al guardar; solo cuenta el último archivo |
+| Errores | Por sección y con estado local | Error en el campo; si falla el logo no se guardan los campos y se conserva el borrador |
+| Salida | Navegación directa | Diálogo en pantalla con cambios; `beforeunload`, enlaces del menú y botón atrás interceptados |
+| Diseño | Secciones apiladas y apretadas | Cuatro tarjetas separadas con `space-y-6`, títulos claros, controles de 44 px y logo `size-28 sm:size-32` |
+| Pruebas | Sin pruebas del borrador | 16 pruebas puras en `tests/marca-borrador.test.ts` |
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Guardado unificado con borrador y barra fija en `/panel/marca`". Se prioriza no escribir campos si el logo falla y no perder el borrador ante fallos parciales; no hay rollback del logo porque Storage y la base no comparten transacción.
+
+**Pruebas:** `tests/marca-borrador.test.ts` con 16 pruebas nuevas: detección de cambios (revertir, hex, espacios, logo pendiente, quitar logo), estado de la barra y confirmación de salida, y orden/errores del guardado (prevalidación, logo antes que campos, último archivo, logo falla sin tocar campos, quitar logo, fallo de campos tras logo y sin cambios). Total del proyecto: 34 archivos y **405 pruebas passing** (389 previas + 16 nuevas).
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` sin salida ni errores.
+- `pnpm lint`: `$ eslint` sin salida ni errores.
+- `pnpm test`: 34 archivos, **405 pruebas passing** en 87.24 s, con PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: compila correctamente; 23 páginas generadas, `/panel/marca` queda como Partial Prerender y no aparece `Blocking Route`.
+- Se conservaron `Suspense` y `await connection()` en el panel; no se tocaron permisos, validaciones ni la seguridad de la subida del logo.
+
+**Commit(s):** `9dc57b5` (código, guía y decisiones) y el commit de esta bitácora.
+
+**Pendientes o deuda:** aplicar el mismo patrón a Servicios, Ajustes y Perfil cuando el usuario lo indique, sin reescribir la barra. Validar visualmente la barra fija y el diálogo de salida en móvil real.
