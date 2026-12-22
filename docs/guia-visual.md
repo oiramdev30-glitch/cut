@@ -71,6 +71,24 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
   drawer usan `NavLink`, por lo que respetan `UnsavedChangesProvider` y solo
   cierran el drawer después de confirmar la salida.
 
+### Títulos de grupo de la navegación
+
+- Los títulos de grupo (Operación, Tu negocio, Cuenta) son etiquetas de sección
+  no interactivas: `<h3>` de 11 px, mayúsculas, `tracking-widest`, peso medio y
+  color `text-muted-foreground/70` (más tenue que las opciones), sin icono, sin
+  fondo, sin hover, sin `cursor-pointer`, sin foco y sin transición.
+- Van alineados al borde del contenedor (sin la sangría `px-3` de las opciones)
+  y usan `select-none`. Cada grupo es un `<section role="group">` con
+  `aria-labelledby` apuntando al `id` del `<h3>`.
+- Entre grupos hay `mt-4 border-t border-border/60 pt-4` (16 px de aire arriba
+  del título); el primer grupo no lleva separador. Las opciones conservan su
+  `min-h-11`, `px-3`, `rounded-xl` y el resaltado activo.
+- El patrón vive una sola vez en `PanelNavSections`
+  (`src/app/panel/_components/panel-nav-sections.tsx`) y lo comparten el drawer
+  móvil y el sidebar de escritorio; la fuente de datos sigue siendo
+  `panelNavGroups` en `src/lib/navigation.ts`. No agregues iconos ni estilos de
+  interacción a los títulos de grupo.
+
 ## Pantallas públicas
 
 - Los mockups de Stitch viven en `docs/diseno/publico/` y son referencia visual;

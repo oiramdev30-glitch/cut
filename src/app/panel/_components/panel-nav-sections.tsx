@@ -1,6 +1,7 @@
 "use client";
 
 import { LogOut } from "lucide-react";
+import { useId, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { NavGroup, PanelNavKey } from "@/lib/navigation";
@@ -9,12 +10,34 @@ import { cn } from "@/lib/utils";
 import { NavLink } from "@/app/_components/nav-link";
 
 import { cerrarSesionAction } from "../actions";
-import { PANEL_GROUP_ICONS, PANEL_ICONS } from "./panel-nav-icons";
+import { PANEL_ICONS } from "./panel-nav-icons";
 
 interface PanelNavSectionsProps {
   groups: NavGroup<PanelNavKey>[];
   onNavigate?: () => void;
   className?: string;
+}
+
+/**
+ * Título de sección no interactivo, compartido por el drawer móvil y el
+ * sidebar de escritorio. Sin icono, sin fondo y alineado al borde del
+ * contenedor para distinguirse de las opciones.
+ */
+function PanelNavGroupTitle({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  return (
+    <h3
+      id={id}
+      className="pb-1.5 text-[11px] font-medium tracking-widest text-muted-foreground/70 uppercase select-none"
+    >
+      {children}
+    </h3>
+  );
 }
 
 /**
@@ -26,17 +49,25 @@ export function PanelNavSections({
   onNavigate,
   className,
 }: PanelNavSectionsProps) {
+  const idBase = useId();
+
   return (
-    <div className={cn("space-y-5", className)}>
-      {groups.map((group) => {
-        const GroupIcon = PANEL_GROUP_ICONS[group.key];
+    <div className={cn(className)}>
+      {groups.map((group, index) => {
+        const headingId = `${idBase}-${group.key}`;
 
         return (
-          <section key={group.key}>
-            <h2 className="flex items-center gap-2 px-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-              <GroupIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <section
+            key={group.key}
+            role="group"
+            aria-labelledby={headingId}
+            className={cn(
+              index > 0 && "mt-4 border-t border-border/60 pt-4"
+            )}
+          >
+            <PanelNavGroupTitle id={headingId}>
               {group.label}
-            </h2>
+            </PanelNavGroupTitle>
             <ul className="space-y-1">
               {group.items.map((item) => {
                 const Icon = PANEL_ICONS[item.key];
