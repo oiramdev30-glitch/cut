@@ -56,18 +56,19 @@ export interface DatePickerProps {
 const DAY_PICKER_CLASSNAMES = {
   root: "w-full text-foreground outline-none",
   months: "flex flex-col",
-  month: "w-full space-y-3",
-  // Encabezado en una sola fila centrada: anterior, "Mes Año" y siguiente
-  // con gap-2. El nav usa `contents` para que las flechas participen en el
-  // flex del caption vía order; pr-11 deja libre la esquina del botón X.
-  month_caption: "flex h-9 items-center justify-center gap-2 pr-11",
-  caption_label: "order-2 text-sm font-semibold capitalize",
-  nav: "contents",
+  // Encabezado en una sola fila centrada con navLayout="around": anterior,
+  // "Mes Año" y siguiente en una fila (gap-2), y una cuarta columna de
+  // reserva a la derecha donde vive el botón X sin solaparse con nada.
+  month:
+    "grid w-full grid-cols-[2.25rem_1fr_2.25rem_2.75rem] items-center gap-x-2 gap-y-3",
+  month_caption: "contents",
+  caption_label:
+    "col-start-2 row-start-1 justify-self-center text-sm font-semibold whitespace-nowrap capitalize",
   button_previous:
-    "order-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
+    "col-start-1 row-start-1 flex size-9 items-center justify-center justify-self-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
   button_next:
-    "order-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
-  month_grid: "w-full border-collapse",
+    "col-start-3 row-start-1 flex size-9 items-center justify-center justify-self-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
+  month_grid: "col-span-full row-start-2 w-full border-collapse",
   weekdays: "flex",
   weekday:
     "flex-1 py-1 text-center text-[11px] font-medium tracking-wide text-muted-foreground uppercase",
@@ -175,6 +176,7 @@ export function DatePicker({
     <div ref={calendarioRef} className="space-y-3">
       <DayPicker
         mode="single"
+        navLayout="around"
         locale={es}
         weekStartsOn={1}
         timeZone="UTC"
