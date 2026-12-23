@@ -220,15 +220,32 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
   teléfono en Ajustes y los números por valor (`normalizarNumeroBorrador`
   en `src/lib/borrador.ts`); el precio de un servicio se compara en
   centavos. Volver al valor guardado deja la pantalla sin cambios.
-- `/panel/promociones` (solo dueño, en el grupo Tu negocio) usa el mismo
-  patrón: apagada muestra una tarjeta explicativa con la vista previa y
-  el botón "Activar tarjeta"; encendida, formulario con borrador
-  (`src/lib/lealtad-borrador.ts`), interruptor de activación, meta con
-  opciones 5/8/10/15 y "Otro", premio (servicio gratis o descuento %),
-  servicios que cuentan, color e icono, y `TarjetaLealtad` en vivo a un
-  lado (se pliega en móvil). En la agenda, el detalle de cita muestra el
+- `/panel/promociones` (solo dueño, en el grupo Tu negocio) abre con una
+  fila de módulos como tarjetas ("Tarjeta de lealtad" con su estado y
+  "Precios temporales" atenuada con "Próximamente", lista para sumar más).
+  Apagada: un solo hero con icono de regalo con halo, título, tres pasos
+  ("Sellan en cada corte", "Completan la meta", "Canjean su premio"),
+  botón "Activar tarjeta" y la vista previa de la tarjeta **dentro** del
+  hero con la etiqueta "Así la verán tus clientes", ligeramente inclinada
+  como ejemplo. Encendida: encabezado de sección con el interruptor
+  "Tarjeta activa" (apagar pide `ConfirmDialog` con el aviso "Tus datos
+  se conservan" y solo surte efecto al guardar), vista previa en vivo
+  arriba en móvil y sticky a la derecha en escritorio (`>=768px`, dos
+  columnas), y el formulario en tarjetas separadas — Meta con chips
+  grandes 5/8/10/15/Otro (con campo numérico 2–50 y ayuda), Premio con
+  conmutador de dos opciones y campos según elección, Servicios que
+  cuentan con "Todos"/"Seleccionados" y casillas con estilo propio
+  (`role="checkbox"`), Apariencia con paleta en círculos (anillo en el
+  elegido) e iconos en rejilla — todo con ayuda breve bajo cada campo y
+  objetivos de 44px. En la agenda, el detalle de cita muestra el
   progreso del cliente y, si está listo, el botón "Tarjeta completa:
   canjear premio" con `ConfirmDialog`.
+- `TarjetaLealtad` (20px de radio): degradado sutil del color elegido con
+  brillo radial, sellos grandes con transición al llenarse (el último con
+  `sello-pop`), sello final del premio destacado con borde de acento,
+  barra de progreso fina, "X de N" en pastilla legible y variantes
+  vacía / en progreso / completa ("¡Premio listo!" con destello
+  discreto `premio-destello`). Todo respeta `prefers-reduced-motion`.
 - La selección de archivos genera solo una vista previa local con
   `URL.createObjectURL` (revocada al cambiar o desmontar); la subida ocurre al
   guardar. No agregues botones de guardado por sección.

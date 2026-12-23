@@ -399,6 +399,20 @@
   animation: sello-pop 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* "¡Premio listo!": destello discreto y lento sobre la insignia. */
+@keyframes premio-destello {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.18);
+  }
+}
+
+.premio-destello {
+  animation: premio-destello 1.6s ease-in-out infinite alternate;
+}
+
 /* Drawer lateral del panel: desliza desde la izquierda en 180–220 ms. */
 @keyframes drawer-in {
   from {
@@ -456,6 +470,7 @@
   .bar-grow,
   .barra-accion,
   .sello-pop,
+  .premio-destello,
   [data-slot="panel-drawer"],
   [data-slot="panel-drawer-overlay"],
   [data-slot="alert-dialog-content"],

@@ -975,3 +975,37 @@
   recordatorios ni despliegue. El flujo de reserva no cambió salvo crear
   el acceso privado de la tarjeta cuando el módulo está activo (sin
   módulo no se escribe nada de lealtad al reservar).
+
+### Rediseño visual de `/panel/promociones`
+
+- Solo presentación: mismas acciones, borrador y validaciones de Fase D.
+  La pantalla abre con la fila de módulos como tarjetas ("Tarjeta de
+  lealtad" con su estado; "Precios temporales" atenuada con
+  "Próximamente"), pensada para sumar módulos sin rediseñar. Apagada, un
+  único hero (regalo con halo de acento, tres pasos con icono, botón
+  "Activar tarjeta") lleva la vista previa **dentro**, etiquetada "Así la
+  verán tus clientes" y apenas inclinada (`-rotate-1`, sombra), para que
+  se lea como ejemplo y no como estado real.
+- Activa: el interruptor sale de la primera tarjeta a un encabezado de
+  sección "Tarjeta activa"; apagar pide `ConfirmDialog` ("Tus datos se
+  conservan") y solo cambia el borrador — el apagado surte efecto al
+  guardar con la barra unificada. La vista previa va arriba en móvil y
+  sticky a la derecha en escritorio (dos columnas `>=768px`).
+- Controles nuevos, todos de 44px con foco visible y ARIA: meta en chips
+  `aria-pressed` (5/8/10/15/Otro con campo 2–50), premio y servicios-que-
+  cuentan como conmutadores `radiogroup`/`radio` de dos opciones,
+  servicios seleccionados como botones `role="checkbox"` con caja propia,
+  paleta en círculos con anillo y rejilla de iconos dibujados con el
+  propio icono de sello. Cada campo lleva ayuda breve; la barra de
+  guardado unificada no tapa la inferior (es fija sobre ella) y el
+  desplazamiento móvil de Sonner subió a
+  `env(safe-area-inset-bottom) + 8.75rem` para que ningún toast quede
+  bajo la barra inferior ni la de guardado en esta pantalla.
+- `TarjetaLealtad`: radio de 20px, degradado `color → color-mix(color 45%,
+  fondo)` con brillo radial, sellos de 44/48px con transición, premio
+  final con borde de acento y regalo en círculo, barra de progreso fina
+  (`progressbar` con valores), pastilla "X de N" y variantes
+  vacía/en progreso/completa ("¡Premio listo!" con destello lento
+  `premio-destello`). Animaciones desactivadas con
+  `prefers-reduced-motion`. El esqueleto de Promociones imita la forma
+  real (fila de módulos + vista previa + tarjetas).

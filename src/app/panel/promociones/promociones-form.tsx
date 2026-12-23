@@ -1,11 +1,20 @@
 "use client";
 
-import { Gift, Loader2, Power } from "lucide-react";
+import {
+  Check,
+  Flag,
+  Gift,
+  Loader2,
+  Percent,
+  Power,
+  Scissors,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import { TarjetaLealtad } from "@/app/_components/tarjeta-lealtad";
+import { ConfirmDialog } from "@/app/_components/confirm-dialog";
+import { iconoSelloDe, TarjetaLealtad } from "@/app/_components/tarjeta-lealtad";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -131,6 +140,66 @@ function premioDeBorrador(
   };
 }
 
+/**
+ * Fila de módulos de Promociones: la tarjeta de lealtad es el módulo
+ * actual; "Precios temporales" queda atenuado como próximamente. La
+ * estructura admite sumar tarjetas sin rediseñar la pantalla.
+ */
+function ModulosFila({ lealtadActiva }: { lealtadActiva: boolean }) {
+  return (
+    <div className="grid grid-cols-2 gap-3" aria-label="Módulos de promociones">
+      <div
+        aria-current="page"
+        className="rounded-2xl border border-brand/50 bg-brand-muted p-3"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="flex size-10 items-center justify-center rounded-full bg-brand/25 text-brand-bright">
+            <Gift className="size-5" aria-hidden="true" />
+          </span>
+          <span
+            className={cn(
+              "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              lealtadActiva
+                ? "border-status-confirmed/50 bg-status-confirmed-bg text-status-confirmed"
+                : "border-border bg-secondary text-muted-foreground",
+            )}
+          >
+            {lealtadActiva ? "Activa" : "Apagada"}
+          </span>
+        </div>
+        <p className="mt-2 text-sm font-semibold">Tarjeta de lealtad</p>
+        <p className="text-xs text-muted-foreground">
+          Sellos por corte y premio al completar.
+        </p>
+      </div>
+
+      <div
+        aria-disabled="true"
+        className="rounded-2xl border border-border bg-card p-3 opacity-60"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+            <Percent className="size-5" aria-hidden="true" />
+          </span>
+          <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            Próximamente
+          </span>
+        </div>
+        <p className="mt-2 text-sm font-semibold">Precios temporales</p>
+        <p className="text-xs text-muted-foreground">
+          Descuentos por temporada, muy pronto.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const PASOS_HERO = [
+  { icono: Scissors, texto: "Sellan en cada corte" },
+  { icono: Flag, texto: "Completan la meta" },
+  { icono: Gift, texto: "Canjean su premio" },
+] as const;
+
 export function PromocionesForm({
   config,
   serviciosIds,
@@ -176,71 +245,110 @@ export function PromocionesForm({
     }
 
     return (
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Gift className="size-5 text-brand-bright" aria-hidden="true" />
-              Tarjeta de lealtad
-            </CardTitle>
-            <CardDescription>
-              Tus clientes juntan sellos en cada corte completado y canjean
-              un premio al completar la meta. La tarjeta aparece en la
-              confirmación de su reserva y en su enlace privado.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              type="button"
-              onClick={activar}
-              disabled={activando}
-              className="min-h-11 w-full sm:w-auto"
-              aria-busy={activando}
-            >
-              {activando ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Power className="size-4" aria-hidden="true" />
-              )}
-              {activando ? "Activando..." : "Activar tarjeta"}
-            </Button>
+      <div className="space-y-4">
+        <ModulosFila lealtadActiva={false} />
+
+        <Card className="relative overflow-hidden">
+          <CardContent className="space-y-6 px-4 pt-8 pb-6 sm:px-6">
+            <div className="space-y-3 text-center">
+              <div className="relative mx-auto size-20">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-brand/30 blur-xl"
+                />
+                <span className="relative flex size-20 items-center justify-center rounded-full border border-brand/50 bg-brand-muted text-brand-bright">
+                  <Gift className="size-9" aria-hidden="true" />
+                </span>
+              </div>
+              <h2 className="text-xl font-semibold text-balance">
+                Premia a tus clientes frecuentes
+              </h2>
+              <p className="mx-auto max-w-md text-sm text-pretty text-muted-foreground">
+                Una tarjeta de sellos: cada corte suma y el premio llega
+                solo al completar la meta.
+              </p>
+            </div>
+
+            <ol className="mx-auto grid max-w-md grid-cols-3 gap-2">
+              {PASOS_HERO.map((paso) => (
+                <li
+                  key={paso.texto}
+                  className="flex flex-col items-center gap-2 text-center"
+                >
+                  <span className="flex size-11 items-center justify-center rounded-full border border-brand/40 bg-brand-muted text-brand-bright">
+                    <paso.icono className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-xs leading-tight font-medium text-pretty">
+                    {paso.texto}
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            <div className="text-center">
+              <Button
+                type="button"
+                onClick={activar}
+                disabled={activando}
+                className="min-h-12 w-full px-6 sm:w-auto"
+                aria-busy={activando}
+              >
+                {activando ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Power className="size-4" aria-hidden="true" />
+                )}
+                {activando ? "Activando..." : "Activar tarjeta"}
+              </Button>
+            </div>
+
+            <div className="space-y-3 border-t border-border pt-5">
+              <p className="text-center text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
+                Así la verán tus clientes
+              </p>
+              <div className="px-1 py-2">
+                <TarjetaLealtad
+                  className="-rotate-1 shadow-2xl"
+                  barberiaNombre={barberiaNombre}
+                  logoUrl={logoUrl}
+                  metaCortes={config?.metaCortes ?? 10}
+                  sellosSinCanjear={Math.min(3, config?.metaCortes ?? 10)}
+                  premioTexto={textoPremioLealtad(premioEjemplo)}
+                  colorTarjeta={config?.colorTarjeta ?? "#2563eb"}
+                  iconoSello={config?.iconoSello ?? "tijeras"}
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
-
-        <TarjetaLealtad
-          barberiaNombre={barberiaNombre}
-          logoUrl={logoUrl}
-          metaCortes={config?.metaCortes ?? 10}
-          sellosSinCanjear={Math.min(3, config?.metaCortes ?? 10)}
-          premioTexto={textoPremioLealtad(premioEjemplo)}
-          colorTarjeta={config?.colorTarjeta ?? "#2563eb"}
-          iconoSello={config?.iconoSello ?? "tijeras"}
-        />
       </div>
     );
   }
 
   return (
-    <FormularioConBarra
-      valorInicial={borradorPromocionInicial({
-        ...config,
-        serviciosIds,
-      })}
-      sonIguales={sonIgualesPromocion}
-      guardar={guardarPromocion}
-      destinoRegreso="/panel"
-      mensajeExito="Promoción guardada."
-    >
-      {(estado) => (
-        <PromocionCampos
-          estado={estado}
-          servicios={servicios}
-          barberiaNombre={barberiaNombre}
-          logoUrl={logoUrl}
-          metaGuardada={config.metaCortes}
-        />
-      )}
-    </FormularioConBarra>
+    <div className="space-y-4">
+      <ModulosFila lealtadActiva />
+      <FormularioConBarra
+        valorInicial={borradorPromocionInicial({
+          ...config,
+          serviciosIds,
+        })}
+        sonIguales={sonIgualesPromocion}
+        guardar={guardarPromocion}
+        destinoRegreso="/panel"
+        mensajeExito="Promoción guardada."
+      >
+        {(estado) => (
+          <PromocionCampos
+            estado={estado}
+            servicios={servicios}
+            barberiaNombre={barberiaNombre}
+            logoUrl={logoUrl}
+            metaGuardada={config.metaCortes}
+          />
+        )}
+      </FormularioConBarra>
+    </div>
   );
 }
 
@@ -260,7 +368,7 @@ function PromocionCampos({
   metaGuardada,
 }: PromocionCamposProps) {
   const { borrador, setBorrador } = estado;
-  const [mostrarVistaPrevia, setMostrarVistaPrevia] = useState(true);
+  const [confirmarApagar, setConfirmarApagar] = useState(false);
 
   function actualizar(campo: keyof BorradorPromocion, valor: string | boolean) {
     setBorrador((previo) => ({ ...previo, [campo]: valor }));
@@ -273,6 +381,14 @@ function PromocionCampos({
         ? [...previo.serviciosIds, servicioId].sort()
         : previo.serviciosIds.filter((id) => id !== servicioId),
     }));
+  }
+
+  function alternarActiva() {
+    if (borrador.activa) {
+      setConfirmarApagar(true);
+      return;
+    }
+    actualizar("activa", true);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -288,20 +404,49 @@ function PromocionCampos({
   const esGratis = borrador.premioTipo === "servicio_gratis";
   const colorValido = esHexValido(borrador.colorTarjeta);
 
+  const claseSegmento = (activo: boolean) =>
+    cn(
+      "min-h-11 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+      activo
+        ? "bg-brand text-white shadow-sm"
+        : "text-muted-foreground hover:text-foreground",
+    );
+
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <form onSubmit={handleSubmit} className="space-y-6">
+    <>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <aside className="order-1 space-y-2 lg:order-2 lg:sticky lg:top-24">
+          <p className="text-sm font-medium">Vista previa en vivo</p>
+          <TarjetaLealtad
+            barberiaNombre={barberiaNombre}
+            logoUrl={logoUrl}
+            clienteNombre="Tu cliente"
+            metaCortes={metaVista}
+            sellosSinCanjear={Math.min(3, metaVista)}
+            premioTexto={textoPremioLealtad(premio)}
+            colorTarjeta={colorValido ? borrador.colorTarjeta : "#2563eb"}
+            iconoSello={borrador.iconoSello}
+          />
+          <p className="text-xs text-muted-foreground">
+            Ejemplo con 3 sellos. Tus clientes ven su progreso real.
+          </p>
+        </aside>
+
+        <form
+          onSubmit={handleSubmit}
+          className="order-2 space-y-6 lg:order-1"
+        >
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between gap-3">
-              <span>Tarjeta de lealtad</span>
+              <span>Tarjeta activa</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={borrador.activa}
-                aria-label="Activar tarjeta de lealtad"
+                aria-label="Tarjeta activa"
                 disabled={estado.guardando}
-                onClick={() => actualizar("activa", !borrador.activa)}
+                onClick={alternarActiva}
                 className={cn(
                   "relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border border-border transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
                   borrador.activa ? "bg-brand" : "bg-secondary",
@@ -317,75 +462,122 @@ function PromocionCampos({
               </button>
             </CardTitle>
             <CardDescription>
-              Activa o apaga la tarjeta. Al apagarla se conservan sellos,
-              canjes y configuración: nada se muestra a tus clientes.
+              Si la apagas, tus clientes dejan de ver la tarjeta y no se
+              sellan nuevas citas. <strong>Tus datos se conservan.</strong>
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="lealtad-meta">Meta de cortes</Label>
-                <Select
-                  value={borrador.metaOpcion}
-                  onValueChange={(valor) => actualizar("metaOpcion", valor)}
-                  disabled={estado.guardando}
-                >
-                  <SelectTrigger id="lealtad-meta">
-                    <SelectValue placeholder="Elige la meta" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LEALTAD_META_OPCIONES.map((meta) => (
-                      <SelectItem key={meta} value={String(meta)}>
-                        {meta} cortes
-                      </SelectItem>
-                    ))}
-                    <SelectItem value={META_OTRO}>Otro</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+        </Card>
 
-              {borrador.metaOpcion === META_OTRO ? (
-                <div className="space-y-2">
-                  <Label htmlFor="lealtad-meta-otro">
-                    Tu meta (2 a 50)
-                  </Label>
-                  <Input
-                    id="lealtad-meta-otro"
-                    type="number"
-                    inputMode="numeric"
-                    min={2}
-                    max={50}
-                    value={borrador.metaOtro}
-                    onChange={(event) =>
-                      actualizar("metaOtro", event.target.value)
-                    }
-                    placeholder="Ej. 12"
+        <Card>
+          <CardHeader>
+            <CardTitle>Meta</CardTitle>
+            <CardDescription>
+              Cortes completados que el cliente necesita para su premio.
+              Cambiarla no borra sellos ni canjes.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Meta de cortes"
+            >
+              {LEALTAD_META_OPCIONES.map((meta) => {
+                const activo = borrador.metaOpcion === String(meta);
+                return (
+                  <button
+                    key={meta}
+                    type="button"
+                    aria-pressed={activo}
                     disabled={estado.guardando}
-                    className="min-h-11"
-                  />
-                </div>
-              ) : null}
+                    onClick={() => actualizar("metaOpcion", String(meta))}
+                    className={cn(
+                      "min-h-11 min-w-16 flex-1 rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:flex-none",
+                      activo
+                        ? "border-brand bg-brand text-white"
+                        : "border-border bg-secondary text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {meta} cortes
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={borrador.metaOpcion === META_OTRO}
+                disabled={estado.guardando}
+                onClick={() => actualizar("metaOpcion", META_OTRO)}
+                className={cn(
+                  "min-h-11 min-w-16 flex-1 rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:flex-none",
+                  borrador.metaOpcion === META_OTRO
+                    ? "border-brand bg-brand text-white"
+                    : "border-border bg-secondary text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Otro
+              </button>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="lealtad-premio-tipo">Premio</Label>
-              <Select
-                value={borrador.premioTipo}
-                onValueChange={(valor) => actualizar("premioTipo", valor)}
+            {borrador.metaOpcion === META_OTRO ? (
+              <div className="space-y-2">
+                <Label htmlFor="lealtad-meta-otro">Tu meta (2 a 50)</Label>
+                <Input
+                  id="lealtad-meta-otro"
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  max={50}
+                  value={borrador.metaOtro}
+                  onChange={(event) =>
+                    actualizar("metaOtro", event.target.value)
+                  }
+                  placeholder="Ej. 12"
+                  disabled={estado.guardando}
+                  className="min-h-11"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Un número entero entre 2 y 50 cortes.
+                </p>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Premio</CardTitle>
+            <CardDescription>
+              Lo que recibe el cliente al completar la meta.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div
+              role="radiogroup"
+              aria-label="Tipo de premio"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary p-1"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={esGratis}
                 disabled={estado.guardando}
+                onClick={() => actualizar("premioTipo", "servicio_gratis")}
+                className={claseSegmento(esGratis)}
               >
-                <SelectTrigger id="lealtad-premio-tipo">
-                  <SelectValue placeholder="Elige el premio" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="servicio_gratis">
-                    Servicio gratis
-                  </SelectItem>
-                  <SelectItem value="descuento_porcentaje">
-                    Descuento por porcentaje
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+                Servicio gratis
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!esGratis}
+                disabled={estado.guardando}
+                onClick={() =>
+                  actualizar("premioTipo", "descuento_porcentaje")
+                }
+                className={claseSegmento(!esGratis)}
+              >
+                Descuento %
+              </button>
             </div>
 
             {esGratis ? (
@@ -415,6 +607,9 @@ function PromocionCampos({
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">
+                  Esa cita premiada queda sin costo al canjear.
+                </p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -435,6 +630,9 @@ function PromocionCampos({
                   disabled={estado.guardando}
                   className="min-h-11"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Se aplica sobre el total de la cita al canjear.
+                </p>
               </div>
             )}
 
@@ -469,63 +667,97 @@ function PromocionCampos({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="lealtad-cuentan">Contar</Label>
-              <Select
-                value={borrador.serviciosCuentan}
-                onValueChange={(valor) =>
-                  actualizar("serviciosCuentan", valor)
-                }
+            <div
+              role="radiogroup"
+              aria-label="Servicios que cuentan"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary p-1"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={borrador.serviciosCuentan === "todos"}
                 disabled={estado.guardando}
+                onClick={() => actualizar("serviciosCuentan", "todos")}
+                className={claseSegmento(borrador.serviciosCuentan === "todos")}
               >
-                <SelectTrigger id="lealtad-cuentan">
-                  <SelectValue placeholder="Elige qué cuenta" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Todos los servicios</SelectItem>
-                  <SelectItem value="seleccionados">
-                    Solo los seleccionados
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+                Todos
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={borrador.serviciosCuentan === "seleccionados"}
+                disabled={estado.guardando}
+                onClick={() =>
+                  actualizar("serviciosCuentan", "seleccionados")
+                }
+                className={claseSegmento(
+                  borrador.serviciosCuentan === "seleccionados",
+                )}
+              >
+                Seleccionados
+              </button>
             </div>
 
             {borrador.serviciosCuentan === "seleccionados" ? (
-              <fieldset className="space-y-1">
-                <legend className="sr-only">Servicios seleccionados</legend>
+              <div className="space-y-2">
                 {servicios.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     Aún no tienes servicios activos.
                   </p>
                 ) : (
-                  servicios.map((servicio) => (
-                    <label
-                      key={servicio.id}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-sm transition-colors hover:bg-accent"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={borrador.serviciosIds.includes(servicio.id)}
-                        onChange={(event) =>
-                          alternarServicio(servicio.id, event.target.checked)
-                        }
+                  servicios.map((servicio) => {
+                    const marcado = borrador.serviciosIds.includes(servicio.id);
+                    return (
+                      <button
+                        key={servicio.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={marcado}
+                        aria-label={servicio.nombre}
                         disabled={estado.guardando}
-                        className="size-5 shrink-0 rounded border-input"
-                      />
-                      <span>{servicio.nombre}</span>
-                    </label>
-                  ))
+                        onClick={() => alternarServicio(servicio.id, !marcado)}
+                        className={cn(
+                          "flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+                          marcado
+                            ? "border-brand bg-brand-muted"
+                            : "border-border bg-secondary/50 hover:bg-accent",
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors",
+                            marcado
+                              ? "border-brand bg-brand text-white"
+                              : "border-input bg-transparent",
+                          )}
+                        >
+                          {marcado ? (
+                            <Check className="size-4" aria-hidden="true" />
+                          ) : null}
+                        </span>
+                        <span>{servicio.nombre}</span>
+                      </button>
+                    );
+                  })
                 )}
-              </fieldset>
-            ) : null}
+                <p className="text-xs text-muted-foreground">
+                  Elige al menos un servicio: los demás no suman sellos.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Cada cita completada de cualquier servicio suma un sello.
+              </p>
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Color e icono</CardTitle>
+            <CardTitle>Apariencia</CardTitle>
             <CardDescription>
-              Así se ve el sello en la tarjeta de tus clientes.
+              Color e icono del sello en la tarjeta de tus clientes.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -548,7 +780,7 @@ function PromocionCampos({
                       className={cn(
                         "flex size-11 items-center justify-center rounded-full border transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                         activo
-                          ? "border-white ring-2 ring-brand-bright"
+                          ? "border-white ring-2 ring-brand-bright ring-offset-2 ring-offset-card"
                           : "border-white/25",
                       )}
                       style={{ backgroundColor: sugerido.hex }}
@@ -571,26 +803,42 @@ function PromocionCampos({
                   {borrador.colorTarjeta || "#2563eb"}
                 </span>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Elige un color de la paleta o uno personalizado.
+              </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="lealtad-icono">Icono del sello</Label>
-              <Select
-                value={borrador.iconoSello}
-                onValueChange={(valor) => actualizar("iconoSello", valor)}
-                disabled={estado.guardando}
+              <Label>Icono del sello</Label>
+              <div
+                className="grid grid-cols-3 gap-2 sm:grid-cols-6"
+                role="group"
+                aria-label="Icono del sello"
               >
-                <SelectTrigger id="lealtad-icono">
-                  <SelectValue placeholder="Elige el icono" />
-                </SelectTrigger>
-                <SelectContent>
-                  {LEALTAD_ICONOS.map((icono) => (
-                    <SelectItem key={icono.id} value={icono.id}>
+                {LEALTAD_ICONOS.map((icono) => {
+                  const activo = borrador.iconoSello === icono.id;
+                  const Icono = iconoSelloDe(icono.id);
+                  return (
+                    <button
+                      key={icono.id}
+                      type="button"
+                      aria-pressed={activo}
+                      aria-label={icono.label}
+                      disabled={estado.guardando}
+                      onClick={() => actualizar("iconoSello", icono.id)}
+                      className={cn(
+                        "flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+                        activo
+                          ? "border-brand bg-brand-muted text-brand-bright ring-1 ring-brand"
+                          : "border-border bg-secondary/50 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <Icono className="size-5" aria-hidden="true" />
                       {icono.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {estado.error ? (
@@ -600,34 +848,22 @@ function PromocionCampos({
             ) : null}
           </CardContent>
         </Card>
-      </form>
+        </form>
+      </div>
 
-      <aside className="space-y-3 lg:sticky lg:top-24">
-        <button
-          type="button"
-          aria-expanded={mostrarVistaPrevia}
-          onClick={() => setMostrarVistaPrevia((valor) => !valor)}
-          className="min-h-11 text-sm font-medium text-brand-bright focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
-        >
-          {mostrarVistaPrevia ? "Ocultar vista previa" : "Ver vista previa"}
-        </button>
-        <div className={cn(!mostrarVistaPrevia && "hidden lg:block")}>
-          <p className="mb-2 text-sm font-medium">Vista previa</p>
-          <TarjetaLealtad
-            barberiaNombre={barberiaNombre}
-            logoUrl={logoUrl}
-            clienteNombre="Tu cliente"
-            metaCortes={metaVista}
-            sellosSinCanjear={Math.min(3, metaVista)}
-            premioTexto={textoPremioLealtad(premio)}
-            colorTarjeta={colorValido ? borrador.colorTarjeta : "#2563eb"}
-            iconoSello={borrador.iconoSello}
-          />
-          <p className="mt-2 text-xs text-muted-foreground">
-            Ejemplo con 3 sellos. Tus clientes ven su progreso real.
-          </p>
-        </div>
-      </aside>
-    </div>
+      <ConfirmDialog
+        open={confirmarApagar}
+        onOpenChange={setConfirmarApagar}
+        variante="aviso"
+        titulo="¿Apagar la tarjeta de lealtad?"
+        texto="Tus clientes dejarán de ver su tarjeta y no se sellarán nuevas citas. Tus datos se conservan: sellos, canjes y configuración seguirán guardados para cuando la reactives."
+        textoConfirmar="Sí, apagar"
+        textoCargando="Apagando..."
+        onConfirm={() => {
+          actualizar("activa", false);
+          return true;
+        }}
+      />
+    </>
   );
 }

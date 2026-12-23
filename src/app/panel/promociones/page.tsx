@@ -31,7 +31,7 @@ async function PromocionesContent() {
     <>
       <PanelPageHeader
         title="Promociones"
-        description="Premia a tus clientes frecuentes con una tarjeta de lealtad."
+        description="Tarjeta de lealtad para tus clientes frecuentes."
       />
       <PromocionesForm
         config={

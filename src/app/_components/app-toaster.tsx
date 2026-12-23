@@ -32,7 +32,7 @@ export function AppToaster() {
       }}
       offset={{ bottom: "5.5rem", right: "1.5rem" }}
       mobileOffset={{
-        bottom: "calc(env(safe-area-inset-bottom) + 8rem)",
+        bottom: "calc(env(safe-area-inset-bottom) + 8.75rem)",
         left: "1rem",
         right: "1rem",
       }}

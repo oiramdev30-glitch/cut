@@ -108,8 +108,14 @@ export function PromocionesSkeleton() {
   return (
     <div className="space-y-4" aria-hidden="true">
       <HeaderSkeleton />
-      <Skeleton className="h-64 rounded-xl" />
-      <Skeleton className="h-96 rounded-xl" />
+      <div className="grid grid-cols-2 gap-3">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+      </div>
+      <Skeleton className="h-56 rounded-[20px]" />
+      <Skeleton className="h-40 rounded-2xl" />
+      <Skeleton className="h-48 rounded-2xl" />
+      <Skeleton className="h-40 rounded-2xl" />
     </div>
   );
 }
