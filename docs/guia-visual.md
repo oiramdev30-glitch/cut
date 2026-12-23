@@ -103,7 +103,16 @@ Tipografía: Inter en `.panel-theme`; jerarquía `text-2xl` (título de pantalla
 - `src/components/ui/date-picker.tsx`: `DatePicker` con Popover +
   `react-day-picker` (español, semana desde lunes), hoja inferior en
   móvil (`<640px`), día seleccionado en `brand`, hoy marcado y días
-  fuera de `[desde, hasta]` deshabilitados. Props obligatorias:
+  fuera de `[desde, hasta]` deshabilitados. Encabezado en una sola fila
+  centrada (flecha anterior de 36px con icono de 16px, "Mes Año", flecha
+  siguiente, `gap-2`); el botón cerrar (X) va aislado en la esquina
+  superior derecha (36px) sin solaparse con flechas ni título, tanto en
+  el popover de escritorio como en la hoja móvil. Al abrir, el foco va
+  al día seleccionado (o a hoy) y el anillo solo aparece con
+  `focus-visible` (teclado). El pie ("Hoy"/"Limpiar") deja margen inferior
+  con `env(safe-area-inset-bottom)`. Es el único calendario de la app:
+  cualquier ajuste de encabezado se hace ahí, sin duplicar estilos.
+  Props obligatorias:
   `hoy` ("YYYY-MM-DD") calculado en el servidor en la zona de la
   barbería con `utcToLocal(new Date(), timezone)` de
   `src/lib/time.ts` (o el `fechaHoy` que ya calculó el resumen);

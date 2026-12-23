@@ -1,9 +1,9 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
 import { DayPicker, type Matcher } from "react-day-picker";
 import { es } from "react-day-picker/locale/es";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Dialog,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -56,14 +57,16 @@ const DAY_PICKER_CLASSNAMES = {
   root: "w-full text-foreground outline-none",
   months: "flex flex-col",
   month: "w-full space-y-3",
-  month_caption:
-    "relative flex h-11 items-center justify-center px-10",
-  caption_label: "text-sm font-semibold capitalize",
-  nav: "absolute inset-x-0 top-0 flex h-11 items-center justify-between",
+  // Encabezado en una sola fila centrada: anterior, "Mes Año" y siguiente
+  // con gap-2. El nav usa `contents` para que las flechas participen en el
+  // flex del caption vía order; pr-11 deja libre la esquina del botón X.
+  month_caption: "flex h-9 items-center justify-center gap-2 pr-11",
+  caption_label: "order-2 text-sm font-semibold capitalize",
+  nav: "contents",
   button_previous:
-    "flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
+    "order-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
   button_next:
-    "flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
+    "order-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
   month_grid: "w-full border-collapse",
   weekdays: "flex",
   weekday:
@@ -122,6 +125,20 @@ export function DatePicker({
   const [interno, setInterno] = useState(defaultValue);
   const [abierto, setAbierto] = useState(false);
   const esMovil = useEsMovil();
+  const calendarioRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * Foco inicial al abrir: el día seleccionado (o hoy), no la primera
+   * flecha. El anillo solo aparece con `focus-visible` (teclado), nunca al
+   * abrir con toque o clic.
+   */
+  function enfocarDiaInicial(event: { preventDefault: () => void }) {
+    event.preventDefault();
+    const boton = calendarioRef.current?.querySelector<HTMLElement>(
+      'td[data-selected="true"] button, td[data-today="true"] button, td[data-day] button:not([disabled])',
+    );
+    boton?.focus({ preventScroll: true });
+  }
 
   const actual = value ?? interno;
   const seleccionada = esFechaValida(actual)
@@ -155,7 +172,7 @@ export function DatePicker({
   }
 
   const calendario = (
-    <div className="space-y-3">
+    <div ref={calendarioRef} className="space-y-3">
       <DayPicker
         mode="single"
         locale={es}
@@ -174,7 +191,7 @@ export function DatePicker({
         classNames={DAY_PICKER_CLASSNAMES}
         aria-label="Calendario"
       />
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-3 pb-[env(safe-area-inset-bottom)]">
         {esFechaValida(hoy) && esFechaEnRango(hoy, desde, hasta) ? (
           <button
             type="button"
@@ -249,7 +266,10 @@ export function DatePicker({
           <span onClick={() => setAbierto(true)} className="block w-full">
             {trigger}
           </span>
-          <DialogContent className="panel-theme top-auto bottom-0 left-1/2 w-full max-w-md translate-y-0 rounded-t-2xl rounded-b-none border-x border-t border-b-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <DialogContent
+            onOpenAutoFocus={enfocarDiaInicial}
+            className="panel-theme top-auto bottom-0 left-1/2 w-full max-w-md translate-y-0 rounded-t-2xl rounded-b-none border-x border-t border-b-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] [&>button]:top-3 [&>button]:right-3 [&>button]:flex [&>button]:size-9 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:opacity-100 [&>button]:transition-colors [&>button]:hover:bg-accent [&>button]:hover:opacity-100 [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-ring [&>button]:focus-visible:outline-none"
+          >
             <DialogHeader className="sr-only">
               <DialogTitle>Elige una fecha</DialogTitle>
               <DialogDescription>
@@ -262,7 +282,20 @@ export function DatePicker({
       ) : (
         <Popover open={abierto} onOpenChange={setAbierto}>
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent align="start" className="w-auto p-3">
+          <PopoverContent
+            align="start"
+            onOpenAutoFocus={enfocarDiaInicial}
+            className="relative w-auto p-3"
+          >
+            <PopoverClose asChild>
+              <button
+                type="button"
+                aria-label="Cerrar calendario"
+                className="absolute top-2 right-2 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </PopoverClose>
             {calendario}
           </PopoverContent>
         </Popover>
