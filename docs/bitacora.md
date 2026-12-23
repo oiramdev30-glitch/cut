@@ -1337,3 +1337,33 @@ ALTER TABLE "lealtad_tarjetas_acceso" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `07c70ea` (esquema, lógica, interfaz y pruebas) y el commit de esta bitácora.
 
 **Pendientes o deuda:** pegar el SQL anterior en Supabase (sigue en la migración 0008) antes de activar el módulo en producción; validar en navegador real la pantalla de Promociones con guardado unificado, el canje desde la agenda y la tarjeta pública en móvil. No se implementaron puntos por monto, login de cliente, recordatorios ni reportes de canjes en admin (solo se verificó que ninguna consulta admin expone tarjetas ni datos de clientes).
+
+---
+
+## Ajuste del encabezado del DatePicker
+
+**Fecha:** 2026-12-22
+
+**Qué se pidió:** Encabezado del calendario en una sola fila centrada (anterior, "Mes Año", siguiente con `gap-2`), flechas de 36px con icono de 16px y hover sutil, botón cerrar (X) aislado en la esquina superior derecha sin solaparse (hoja móvil y popover de escritorio), foco inicial al abrir en el día seleccionado (o hoy) con anillo solo `focus-visible`, margen inferior del pie con `env(safe-area-inset-bottom)`, mismo cambio en cualquier otro selector de fecha desde el componente compartido, y verificación completa con commit + push. Solo presentación: sin cambiar lógica ni la zona horaria de las fechas.
+
+**Qué se hizo y cómo:**
+
+- Todo el cambio vive en el único calendario de la app, `src/components/ui/date-picker.tsx` (`git grep` de `DayPicker`/`react-day-picker` en `src` solo encuentra ese archivo; no hay otro selector de fecha ni `<input type="date">` restante). Los `classNames` de `react-day-picker` ahora arman una sola fila: `month_caption` flex centrado con `gap-2` y `pr-11`, `nav` con `contents` para que las flechas participen como ítems flex ordenados (`order-1` anterior, `order-2` título, `order-3` siguiente), botones `size-9` (36px) redondos con `[&_svg]:size-4` (16px), hover `bg-accent` y foco solo `focus-visible`.
+- Cerrar aislado: en escritorio se agregó un `PopoverClose` propio (botón circular de 36px, `absolute top-2 right-2`, icono `X` de 16px) dentro del popover (`relative`); en móvil, el cierre integrado del `DialogContent` de la hoja inferior se reposiciona y estila con variantes directas (`[&>button]:top-3/right-3/size-9/rounded-full/hover:bg-accent`, foco solo visible). El `pr-11` del encabezado deja libre la esquina para que ni flechas ni título se solapen con la X en ningún modo.
+- Foco inicial: `onOpenAutoFocus` en popover y hoja intercepta el foco automático y enfoca el botón del día `td[data-selected]` (o `td[data-today]`, o el primer día habilitado) con `preventScroll`; ya no cae en la primera flecha. El anillo sigue siendo solo `focus-visible`, así que abrir con toque o clic no lo muestra y abrir con teclado sí. No se usa el `autoFocus` interno de DayPicker porque prioriza hoy sobre el seleccionado.
+- Pie: la fila "Hoy"/"Limpiar" suma `pb-[env(safe-area-inset-bottom)]` (la hoja móvil ya traía el margen inferior del sistema en su contenedor), para que no quede bajo controles flotantes ni la barra del sistema. La zona horaria no cambió: `hoy` sigue llegando como prop calculada en servidor con `src/lib/time.ts` y el calendario sigue en UTC al mediodía.
+- `docs/guia-visual.md`: el bullet de `DatePicker` documenta la fila centrada, la X aislada, el foco inicial y el margen inferior.
+
+**Pruebas:** sin pruebas nuevas (cambio de presentación sobre un componente sin cobertura de render; la lógica pura de fechas no se tocó). La suite previa pasa completa.
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` con salida limpia, `TYPECHECK_EXIT:0`.
+- `pnpm lint`: `$ eslint` con salida limpia, `LINT_EXIT:0`.
+- `pnpm test --run`: `Test Files 38 passed (38)` · `Tests 463 passed (463)` · `Duration 113.93s`, contra PostgreSQL de pruebas `localhost:5433/cut_test`.
+- `pnpm build`: compila correctamente; 25/25 páginas; `/panel/promociones` y `/tarjeta/[token]` como Partial Prerender (`◐`), sin "Blocking Route".
+- Solo presentación: el diff toca únicamente `src/components/ui/date-picker.tsx` y `docs/guia-visual.md`; sin cambios de lógica, zona horaria, permisos ni acciones.
+
+**Commit(s):** `2c94bbb` (encabezado, cierre, foco y margen del pie) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar visualmente el encabezado, la X y el foco inicial en navegador real (escritorio y móvil Safari iOS/Android); el comportamiento de `focus-visible` tras apertura táctil vs. teclado depende del navegador y aquí se apoya en la heurística estándar del navegador.
