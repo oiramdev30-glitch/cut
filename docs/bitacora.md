@@ -1395,3 +1395,49 @@ ALTER TABLE "lealtad_tarjetas_acceso" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `8bf01b1` (corrección del encabezado) y el commit de esta bitácora.
 
 **Pendientes o deuda:** revalidar visualmente con la captura del usuario en navegador real (la corrección se apoya en la estructura DOM verificada de la librería y en el CSS generado, sin sesión autenticada en el CLI para abrir el selector).
+
+---
+
+## Rediseño visual de `/panel/promociones`
+
+**Fecha:** 2026-12-23
+
+**Qué se pidió:** Reestructurar `/panel/promociones` mobile-first (390px) sin tocar lógica, acciones, validaciones ni permisos: encabezado con fila de módulos en tarjetas ("Tarjeta de lealtad" activa y "Precios temporales" atenuada "Próximamente"), estado apagado en una sola tarjeta hero con icono de regalo con halo, tres pasos y vista previa dentro del hero como ejemplo inclinado, estado activo con interruptor "Tarjeta activa" con confirmación al apagar ("Tus datos se conservan"), vista previa en vivo arriba/sticky, formulario en tarjetas (meta en chips, premio conmutado, servicios con casillas propias, apariencia con paleta e iconos en rejilla), barra de guardado unificada sin tapar la inferior, y mejora de `TarjetaLealtad` (20px, degradado sutil, brillo, sellos grandes con transición, premio destacado, barra de progreso, variantes vacía/progreso/completa, `prefers-reduced-motion`). Toasts nunca tapados por la barra inferior, esqueletos con la forma real y objetivos de 44px.
+
+**Qué se hizo y cómo:**
+
+- Encabezado: se conserva `PanelPageHeader` ("Promociones" + subtítulo de una línea) y debajo va `ModulosFila` en `promociones-form.tsx`: tarjeta de lealtad con insignia de estado (`aria-current="page"`) y tarjeta "Precios temporales" atenuada (`opacity-60`, insignia "Próximamente", `aria-disabled`), lista para sumar módulos sin rediseñar.
+- Apagada: un solo hero — regalo grande con halo (`blur` de acento tras el círculo), título "Premia a tus clientes frecuentes", una línea de texto, tres pasos con icono (Scissors "Sellan en cada corte", Flag "Completan la meta", Gift "Canjean su premio"), botón principal "Activar tarjeta" (misma acción inmediata de Fase D) y, dentro del hero, la vista previa con la etiqueta "Así la verán tus clientes", `-rotate-1` y sombra como ejemplo.
+- Activa: encabezado de sección propio con el interruptor "Tarjeta activa"; apagarlo abre `ConfirmDialog` (variante aviso, "Tus datos se conservan…") y solo cambia el borrador: el apagado surte efecto al `Guardar cambios` de la barra unificada. La vista previa va arriba del formulario en móvil y `sticky` a la derecha en escritorio (dos columnas `>=768px`). Formularios por tarjeta: Meta en chips grandes `aria-pressed` (5/8/10/15/Otro con campo numérico 2–50 y ayuda), Premio con conmutador `radiogroup`/`radio` de dos opciones y campos según elección (servicio con `Select` compartido o % numérico), Servicios que cuentan con conmutador "Todos"/"Seleccionados" y casillas propias (`role="checkbox"`, caja con marca, fila de 44px), Apariencia con paleta en círculos (anillo en el elegido) e iconos de sello en rejilla dibujados con el icono real. Todo reutiliza `FormularioConBarra`/`BarraGuardado`, `Select`, `ConfirmDialog` y toasts existentes, con ayuda breve bajo cada campo.
+- `TarjetaLealtad`: radio de 20px, degradado `color → color-mix(color 45%, #0b0c0e)` con brillo radial superior, sellos de 44/48px con `transition-all` (el último con `sello-pop`), premio final con borde de acento blanco y regalo en círculo, barra de progreso fina (`role="progressbar"`), pastilla "X de N" legible, variante vacía ("Aún sin sellos…"), en progreso y completa ("¡Premio listo!" con destello discreto `premio-destello`). Ambas animaciones se desactivan con `prefers-reduced-motion`. Acepta `className` (el hero la inclina).
+- Toasts: el desplazamiento móvil global de Sonner sube a `env(safe-area-inset-bottom) + 8.75rem`, para que ningún toast quede bajo la barra inferior ni la barra de guardado en esta pantalla. `PromocionesSkeleton` imita la forma real (módulos + tarjeta + tarjetas de formulario).
+
+**Tabla de qué cambió:**
+
+| Elemento | Antes | Ahora |
+| --- | --- | --- |
+| Encabezado | Solo título/descripción de página | Fila de módulos: Lealtad (con estado) + Precios temporales "Próximamente" |
+| Apagada | Tarjeta explicativa + tarjeta de ejemplo separada | Hero único (halo, 3 pasos, Activar) con la vista previa dentro, inclinada y etiquetada como ejemplo |
+| Apagar | Interruptor en la primera tarjeta, efecto al guardar | Encabezado "Tarjeta activa" con `ConfirmDialog` ("Tus datos se conservan") antes de cambiar el borrador |
+| Meta | `Select` 5/8/10/15/Otro | Chips grandes `aria-pressed`; "Otro" revela campo 2–50 con ayuda |
+| Premio | `Select` de tipo + campos condicionales | Conmutador de dos opciones con campos según elección y ayudas |
+| Servicios que cuentan | `Select` + checkboxes nativos | Conmutador Todos/Seleccionados + casillas propias `role="checkbox"` |
+| Apariencia | Paleta + `Select` de icono | Círculos con anillo + rejilla de iconos reales |
+| Vista previa | A la derecha, plegable en móvil | Arriba en móvil (siempre visible); sticky a la derecha en escritorio |
+| `TarjetaLealtad` | 16px de radio, degradado a negro, sellos 40/44px | 20px, degradado sutil con brillo, sellos 44/48px con transición, barra de progreso, premio destacado, variantes y destello |
+| Toasts en móvil | `8rem + safe-area` | `8.75rem + safe-area` (nunca bajo barra inferior ni de guardado) |
+
+**Decisiones relevantes:** `docs/decisiones.md`, sección "Rediseño visual de `/panel/promociones`". Sin cambios de lógica, acciones, validaciones ni permisos; el borrador, comparadores y guardado de Fase D quedan intactos.
+
+**Pruebas:** sin pruebas nuevas (solo presentación). La suite previa pasa completa.
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` con salida limpia, `TC:0`.
+- `pnpm lint`: `$ eslint` con salida limpia, `LINT:0`.
+- `pnpm test --run`: `Test Files 38 passed (38)` · `Tests 463 passed (463)` · `Duration 139.42s`, contra PostgreSQL de pruebas `localhost:5433/cut_test` (Docker no estaba corriendo al inicio: se levantó Docker Desktop y `cut-db` antes de la corrida).
+- `pnpm build`: compila correctamente; `/panel/promociones` y `/tarjeta/[token]` como Partial Prerender (`◐`), sin "Blocking Route"; `next-env.d.ts` restaurado (artefacto de build, no se commitea).
+
+**Commit(s):** `7d3b5fe` (rediseño, tarjeta, toasts, guía y decisiones) y el commit de esta bitácora.
+
+**Pendientes o deuda:** validar visualmente la pantalla a 390px y en escritorio real (hero inclinado, sticky de la vista previa y confirmación al apagar) con sesión de dueño, no ejercitable desde el CLI.
