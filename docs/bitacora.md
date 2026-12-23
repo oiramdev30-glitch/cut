@@ -1367,3 +1367,31 @@ ALTER TABLE "lealtad_tarjetas_acceso" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `2c94bbb` (encabezado, cierre, foco y margen del pie) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar visualmente el encabezado, la X y el foco inicial en navegador real (escritorio y móvil Safari iOS/Android); el comportamiento de `focus-visible` tras apertura táctil vs. teclado depende del navegador y aquí se apoya en la heurística estándar del navegador.
+
+---
+
+## Corrección del encabezado del DatePicker (captura del usuario)
+
+**Fecha:** 2026-12-23
+
+**Qué se reportó:** En la captura, el título "Diciembre 2026" se veía solo y centrado, pero las flechas aparecían apiladas abajo a la izquierda, fuera del encabezado, en vez de la fila anterior/título/siguiente pedida.
+
+**Causa:** En `react-day-picker` v10 el `Nav` clásico no vive dentro del caption del mes, sino como hermano del mes dentro de `Months`; al aplicarle `display: contents` con `order`, sus botones cayeron como ítems flex-column de `Months` y quedaron debajo de la rejilla.
+
+**Qué se hizo y cómo:**
+
+- `src/components/ui/date-picker.tsx`: se activa `navLayout="around"` de DayPicker, que sí renderiza el botón anterior y el siguiente dentro de cada `Month`. El mes pasa a una rejilla de cuatro columnas (`2.25rem 1fr 2.25rem 2.75rem`): anterior en la columna 1, título ("Mes Año") centrado en la 2, siguiente en la 3 (todos en la fila 1, `gap-x-2`), la última columna queda de reserva para la X aislada, y la rejilla de días ocupa `col-span-full` en la fila 2. `month_caption` usa `contents` para que solo el `CaptionLabel` sea el ítem del título. Se mantienen las flechas de 36px con icono de 16px, el foco inicial al día seleccionado/hoy, el pie con `env(safe-area-inset-bottom)` y sin tocar lógica ni zona horaria.
+- Verificación de la estructura contra el fuente instalado de la librería (`DayPicker.js`: con `navLayout="around"` el botón anterior va antes del caption y el siguiente después, dentro del `Month`) y del CSS generado en el build (la regla del día seleccionado `[&>button]:bg-brand` está presente en el chunk CSS).
+
+**Pruebas:** sin cambios de lógica; la suite previa pasa completa.
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` con salida limpia, `TYPECHECK_EXIT:0`.
+- `pnpm lint`: `$ eslint` con salida limpia, `LINT_EXIT:0`.
+- `pnpm test --run`: `Test Files 38 passed (38)` · `Tests 463 passed (463)` · `Duration 125.88s`.
+- `pnpm build`: compila correctamente; las rutas del panel y `/tarjeta/[token]` quedan como Partial Prerender (`◐`), sin "Blocking Route".
+
+**Commit(s):** `8bf01b1` (corrección del encabezado) y el commit de esta bitácora.
+
+**Pendientes o deuda:** revalidar visualmente con la captura del usuario en navegador real (la corrección se apoya en la estructura DOM verificada de la librería y en el CSS generado, sin sesión autenticada en el CLI para abrir el selector).
