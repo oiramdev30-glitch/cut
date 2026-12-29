@@ -33,6 +33,7 @@ Registro cronológico de qué se hizo y cómo. Para el porqué de las decisiones
 - Aislamiento multi-tenant en consultas y acciones mediante `src/server/tenant.ts`.
 - `DATABASE_URL` se valida con Zod + `new URL()` al conectar y al arrancar el runtime Node; los errores de conexión se enmascaran para no filtrar la cadena ni la contraseña.
 - Pruebas de integración contra PostgreSQL en Docker, con base `cut_test` recreada en cada corrida.
+- `README.md` orientado a reclutadores y visitantes del repo: qué es Cut, funcionalidades por rol, garantías técnicas (multi-tenant, anti-doble-reserva, motor puro, seguridad), stack, rutas, ejecución local con la demo `/demo`, verificación, estructura y limitaciones conocidas; sin URLs de demo ni capturas inventadas (no hay despliegue público enlazado todavía).
 
 ### Comandos para levantar el proyecto
 
@@ -1441,3 +1442,33 @@ ALTER TABLE "lealtad_tarjetas_acceso" ENABLE ROW LEVEL SECURITY;
 **Commit(s):** `7d3b5fe` (rediseño, tarjeta, toasts, guía y decisiones) y el commit de esta bitácora.
 
 **Pendientes o deuda:** validar visualmente la pantalla a 390px y en escritorio real (hero inclinado, sticky de la vista previa y confirmación al apagar) con sesión de dueño, no ejercitable desde el CLI.
+
+---
+
+## README del repo para visitantes y reclutadores
+
+**Fecha:** 2026-12-29
+
+**Qué se pidió:** Dejar listo `README.md` para que las empresas que vean el CV entren al repo y entiendan de qué trata el proyecto. El README anterior solo listaba comandos sueltos, sin describir el producto.
+
+**Qué se hizo y cómo:**
+
+- Se leyó el estado actual de `docs/bitacora.md`, `docs/decisiones.md` y `docs/guia-visual.md`, más `package.json`, `.env.example` y `scripts/seed.ts`, para documentar solo funciones, rutas y comandos reales (sin demo pública desplegada, sin capturas y sin datos de contacto inventados).
+- `README.md` reescrito en español con: problema que resuelve; funcionalidades por rol (cliente en `/[slug]`, dueño y barbero en `/panel/*`, plataforma en `/admin/*`); garantías técnicas con evidencia en el código (aislamiento multi-tenant por `getSessionContext()` + `tenant.ts` + FKs compuestas + RLS, constraint de exclusión anti-traslape, disponibilidad en 7 consultas con núcleo único en `src/server/bookings/core.ts`, motor puro en `src/lib/availability/`, dinero en centavos, `timestamptz` solo vía `src/lib/time.ts`, tokens con hash SHA-256 e invitaciones transaccionales, `DATABASE_URL` validada y saneada); stack con versiones reales de `package.json`; tabla de rutas; ejecución local con la demo `/demo` del seed y el bootstrap de Supabase/`pnpm admin:crear` para panel y admin; tabla de variables de entorno; estructura del repo; proceso de trabajo con enlaces a bitácora, decisiones, guía visual y mockups; y sección honesta de estado y limitaciones conocidas (sin recordatorios automáticos, rate limiting en memoria, invitaciones por enlace, migración `0009` pendiente de pegar en Supabase).
+- Comentario HTML invisible al inicio del README como recordatorio para agregar URL de demo y capturas cuando existan.
+
+**Decisiones relevantes:** ninguna de arquitectura (solo documentación). Se evitó afirmar un número de pruebas en el README para que no envejezca; la verificación de esta tarea quedó registrada aquí.
+
+**Pruebas:** sin pruebas nuevas (solo documentación). `git grep -E "@ts-ignore|: any|as any" -- src tests` sin resultados, que respalda lo afirmado en el README.
+
+**Verificación:**
+
+- `pnpm typecheck`: `$ tsc --noEmit` sin salida, `TYPECHECK_EXIT:0`.
+- `pnpm lint`: `$ eslint` sin salida, `LINT_EXIT:0`.
+- `pnpm test --run`: `Test Files 38 passed (38)` · `Tests 463 passed (463)` · `Duration 150.27s`, contra PostgreSQL de pruebas `localhost:5433/cut_test` (Docker Desktop se levantó y `cut-db` quedó `healthy` en el puerto 5433).
+- `pnpm build`: compila correctamente; 25/25 páginas generadas; panel, admin y rutas públicas como Partial Prerender (`◐`), sin "Blocking Route".
+- `git status`: solo cambian `README.md` y esta bitácora; sin artefactos de build (`next-env.d.ts` intacto).
+
+**Commit(s):** el de esta documentación (README + bitácora).
+
+**Pendientes o deuda:** al desplegar, agregar la URL pública de demo y capturas de la reserva y del panel donde quedó marcado el comentario HTML inicial; sumar un contacto (correo/LinkedIn) cuando el usuario lo indique. No se modificó código, lógica, permisos ni interfaz.
